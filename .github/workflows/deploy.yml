@@ -111,10 +111,11 @@ jobs:
           [[ "$TF_VAR_database_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_DATABASE_SECRET_VERSION must be a positive integer.'
           [[ "$TF_VAR_auth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_AUTH_SECRET_VERSION must be a positive integer.'
           [[ "$TF_VAR_google_oauth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_GOOGLE_OAUTH_SECRET_VERSION must be a positive integer.'
-          [[ "$PUBLIC_HOST" =~ ^immune-graph-([0-9]+)\.([a-z0-9-]+)\.run\.app$ ]] || fail 'Check GCP_PUBLIC_HOST.'
+          expected_host=immuneroutes.org
+          if [[ "$TF_VAR_environment" == staging ]]; then expected_host=staging.immuneroutes.org; fi
+          [[ "$PUBLIC_HOST" == "$expected_host" ]] || fail 'GCP_PUBLIC_HOST must match the selected environment.'
+          [[ "$STATE_BUCKET" =~ ^immune-graph-tfstate-([0-9]+)$ ]] || fail 'Check GCP_STATE_BUCKET.'
           project_number="${BASH_REMATCH[1]}"
-          [[ "${BASH_REMATCH[2]}" == "$TF_VAR_region" && "$STATE_BUCKET" == "immune-graph-tfstate-$project_number" ]] ||
-            fail 'GCP_PUBLIC_HOST, GCP_REGION and GCP_STATE_BUCKET must describe the same target.'
           [[ "$IDENTITY_PROVIDER" == "projects/$project_number/locations/global/workloadIdentityPools/immune-graph-github/providers/$TF_VAR_environment" ]] ||
             fail 'GCP_WORKLOAD_IDENTITY_PROVIDER must match the selected environment and project number.'
           [[ "$DEPLOY_ACCOUNT" == "immune-graph-deploy@$TF_VAR_project_id.iam.gserviceaccount.com" ]] ||
@@ -123,6 +124,7 @@ jobs:
           repo="$registry/$TF_VAR_project_id/immune-graph/immune-graph"
           {
             echo "REGISTRY=$registry"
+            echo "CLOUD_RUN_URL=https://immune-graph-$project_number.$TF_VAR_region.run.app"
             echo "REPOSITORY=$repo"
             echo "IMAGE=$repo:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           } >> "$GITHUB_ENV"
@@ -197,7 +199,8 @@ jobs:
             -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$TF_VAR_environment"
           terraform plan -input=false -lock-timeout=3m -out="$plan"
           # Refuse destructive changes and mismatched targets before applying.
-          terraform show -json "$plan" | jq -e --arg host "$PUBLIC_HOST" \
+          terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
+          jq -e --arg host "$PUBLIC_HOST" --arg runURL "$CLOUD_RUN_URL" \
             --arg target "$TF_VAR_environment" \
             --arg databaseVersion "$TF_VAR_database_secret_version" \
             --arg authVersion "$TF_VAR_auth_secret_version" \
@@ -207,14 +210,26 @@ jobs:
             (.variables.auth_secret_version.value | tostring) == $authVersion and
             (.variables.google_oauth_secret_version.value | tostring) == $googleVersion and
             .planned_values.outputs.public_host.value == $host and
-            all(.resource_changes[]?; (.change.actions | index("delete")) == null)'
+            .planned_values.outputs.cloud_run_url.value == $runURL and
+            all(.resource_changes[]?; (.change.actions | index("delete")) == null)' "$TF_DATA_DIR/plan.json"
+          first_deploy=$(jq -r 'any(.resource_changes[]?;
+            .address == "google_cloud_run_v2_service.app" and .change.actions == ["create"])' "$TF_DATA_DIR/plan.json")
           terraform apply -input=false -lock-timeout=3m "$plan"
           [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
           url=$(terraform output -raw service_url)
           [[ "$url" == "https://$PUBLIC_HOST" ]] || exit 1
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "first_deploy=$first_deploy" >> "$GITHUB_OUTPUT"
 
       - name: Verify the public revision
         env:
           SERVICE_URL: ${{ steps.apply.outputs.url }}
-        run: node scripts/smoke.mjs "$SERVICE_URL"
+          FIRST_DEPLOY: ${{ steps.apply.outputs.first_deploy }}
+        run: |
+          # A new service must exist before its domain can be mapped to Cloud Run.
+          if [[ "$FIRST_DEPLOY" == true ]]; then
+            node scripts/smoke.mjs "$CLOUD_RUN_URL" "$PUBLIC_HOST"
+            echo "Verify $SERVICE_URL after DNS and TLS setup (HOSTING.md, step 6)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            node scripts/smoke.mjs "$SERVICE_URL"
+          fi

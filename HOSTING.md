@@ -2,7 +2,11 @@
 
 **Deploy staging first.** Test the atlas and Google sign-in, then repeat steps 2–6 for production. You can start with Google only, without Resend or a custom sender domain. [Add verified email login later](#optional-email-and-password-setup). Use two Google Cloud projects, two Neon projects and two GitHub environments. Each has its own database, identities, credentials, state and public HTTPS address. Both Cloud Run services are named `immune-graph`. Terraform creates them during release.
 
+The app and deployment checks pin [staging.immuneroutes.org](https://staging.immuneroutes.org) to staging and [immuneroutes.org](https://immuneroutes.org) to production. [Cloud Run domain mapping](https://docs.cloud.google.com/run/docs/mapping-custom-domains) avoids a dedicated load balancer for this showcase. Choose a supported region such as `us-central1`. Google labels direct mapping Preview and recommends a global external Application Load Balancer for production. Revisit this before commercial launch.
+
 ## 1. Prepare once
+
+In [Google Search Console](https://search.google.com/search-console), sign in as the Google account that runs Terraform locally. Add a **Domain** property for `immuneroutes.org`, publish its TXT record in the registrar's DNS settings, click **Verify** and keep the TXT record. The same owner can map both hosts.
 
 - Use a trusted, reviewed checkout of [maieutiquer/immune-graph](https://github.com/maieutiquer/immune-graph) on `main`. Run commands from the repository root in **Bash** on your Mac. Install the versions in [`.node-version`](./.node-version) and [`packageManager`](./package.json) using [pnpm's installation guide](https://pnpm.io/installation).
 - With [Homebrew](https://brew.sh), install any missing tools. Match [Terraform 1.17.3](https://releases.hashicorp.com/terraform/1.17.3/) if Homebrew installs a newer minor version. [Google login](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login) opens a browser and replaces the local Application Default Credentials Terraform uses.
@@ -201,7 +205,7 @@ Alternatively use **Settings → Environments → target → Environment variabl
 
 1. Review the printed commit and check its [CI](https://github.com/maieutiquer/immune-graph/actions/workflows/ci.yml) result. Open [Actions → Deploy → Run workflow](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml).
 2. Choose branch `main` and environment `staging` first. Paste the SHA into `approved_sha`, leave `rollback_digest` blank and start the run. Approve if prompted. Allow a few minutes for new Google permissions to propagate.
-3. GitHub tests and builds an image for this hostname, signs in through federation and applies [the service configuration](./infrastructure/terraform/service) by digest. Save the successful run's digest. Production uses a separate build from the same reviewed commit. If `main` advanced, review and test its new tip on staging first.
+3. GitHub tests and builds an image for this hostname, signs in through federation and applies [the service configuration](./infrastructure/terraform/service) by digest. On creation the smoke test targets the new `run.app` endpoint with the intended browser origin. Complete DNS and TLS in step 6. Subsequent releases test the custom URL directly. Save the successful run's digest. Production uses a separate build from the same reviewed commit. If `main` advanced, review and test its new tip on staging first.
 
 ## 6. Revoke temporary access and verify
 
@@ -212,7 +216,16 @@ bootstrap apply -var-file="$vars"
 echo "$url"
 ```
 
-Open the printed address. Check `/healthz` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
+**First domain setup for this environment.** In `$boot/$vars` set `enable_domain_mapping = true` and keep `first_deploy = false`. Review the plan for the matching hostname. Keep this setting enabled in future applies.
+
+```bash
+bootstrap apply -var-file="$vars"
+bootstrap output domain_records
+```
+
+In Porkbun **Domain Management → immuneroutes.org → DNS**, publish every returned record for this environment. Use the root (blank host) for production and `staging` for staging. Replace only conflicting parking records. Preserve ownership TXT records and mail settings. Wait for Cloud Run to issue its managed TLS certificate, then run `pnpm run smoke "$url"` and open that HTTPS address. Back up the updated bootstrap state.
+
+Check `/healthz` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
 
 Sign in with Google, save a bookmark, sign out, then sign back in to resume. No email code is needed. Leave Google OAuth in **Testing** during your own tests. The GitHub environment name and Google's publishing status are separate. Before opening Google login to the public, review [Google's production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) and [brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification). Google can require proof of domain ownership for public branding independently of email delivery.
 
@@ -220,7 +233,7 @@ Sign in with Google, save a bookmark, sign out, then sign back in to resume. No 
 
 ## Optional email and password setup
 
-Use one recognizable domain you control for both senders. Your site can stay on `run.app`. If you need a domain, compare registration **and renewal** at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/). The [numeric .xyz program](https://gen.xyz/1111b) advertises six to nine digits for $0.99/year, subject to availability and registrar pricing. A recognizable sender is preferable for account emails.
+Use separate sending subdomains of `immuneroutes.org` to isolate mail settings from the website.
 
 1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Replace `example.org` with your domain. Verify `staging-auth.example.org` for staging and `auth.example.org` for production, each separately.
 2. Open **Records**. In your DNS provider, add the [sending records](https://resend.com/docs/add-a-domain) exactly as shown for DKIM and SPF (TXT and MX or CNAME, including priority where shown). Keep CNAME records DNS-only and leave existing root mail records alone. Wait for **Verified**. DNS changes can take up to 72 hours. Leave click and open tracking off.
@@ -294,7 +307,7 @@ service_tf plan -out="$target.tfplan" -var="project_id=$project" -var="region=$r
   -var="google_oauth_secret_version=$googlever"
 ```
 
-Inspect the target, hostname, versions and digest. Stop on unexpected changes. To publish, run `service_tf apply "$target.tfplan"`, then `pnpm run smoke "$url"` and follow the health checks in step 6. Manual deployments have no temporary GitHub access to revoke.
+Inspect the target, hostname, versions and digest. Stop on unexpected changes. To publish, run `service_tf apply "$target.tfplan"`. On creation, run `pnpm run smoke "$(bootstrap output -raw cloud_run_url)" "$host"`, then complete domain setup and verification in step 6. For later releases run `pnpm run smoke "$url"`. Manual deployments have no temporary GitHub access to revoke.
 
 ## Credential handling
 

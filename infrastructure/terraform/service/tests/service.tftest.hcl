@@ -46,7 +46,13 @@ run "bounded_public_service" {
     error_message = "Use the unprivileged runtime identity with request-based CPU."
   }
   assert {
-    condition     = output.service_url == "https://immune-graph-123456789012.europe-west4.run.app" && google_cloud_run_v2_service.app.template[0].containers[0].ports[0].container_port == 8080 && google_cloud_run_v2_service.app.template[0].containers[0].startup_probe[0].http_get[0].path == "/healthz"
+    condition = (
+      output.public_host == "immuneroutes.org" &&
+      output.service_url == "https://immuneroutes.org" &&
+      output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
+      google_cloud_run_v2_service.app.template[0].containers[0].ports[0].container_port == 8080 &&
+      google_cloud_run_v2_service.app.template[0].containers[0].startup_probe[0].http_get[0].path == "/healthz"
+    )
     error_message = "The deterministic hostname, port or probe no longer matches the delivery contract."
   }
 }
@@ -66,7 +72,8 @@ run "staging_service" {
     condition = (
       google_cloud_run_v2_service.app.name == "immune-graph" &&
       google_cloud_run_v2_service.app.template[0].service_account == "immune-graph-runtime@atlas-staging.iam.gserviceaccount.com" &&
-      one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "BETTER_AUTH_URL"]) == "https://immune-graph-222222222222.europe-west4.run.app" &&
+      output.cloud_run_url == "https://immune-graph-222222222222.europe-west4.run.app" &&
+      one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "BETTER_AUTH_URL"]) == "https://staging.immuneroutes.org" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "APP_ENV"]) == "staging"
     )
     error_message = "The staging service must run with its own identity and environment."

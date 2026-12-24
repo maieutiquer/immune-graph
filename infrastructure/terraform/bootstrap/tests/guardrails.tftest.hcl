@@ -91,8 +91,14 @@ run "restricted_deployment" {
     error_message = "Deployment state must be private and versioned, with object-only rights."
   }
   assert {
-    condition     = output.public_host == "immune-graph-123456789012.europe-west4.run.app" && output.image_repository == "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph"
-    error_message = "The build needs the deterministic service host and matching regional repository."
+    condition = (
+      output.public_host == "immuneroutes.org" &&
+      output.service_url == "https://immuneroutes.org" &&
+      output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
+      output.image_repository == "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph" &&
+      length(google_cloud_run_domain_mapping.app) == 0
+    )
+    error_message = "The build needs the production domain and matching project endpoints before mapping."
   }
   assert {
     condition = alltrue([
@@ -107,8 +113,21 @@ run "restricted_deployment" {
 run "staging_identity" {
   command = plan
   variables {
-    environment = "staging"
-    project_id  = "atlas-staging"
+    environment           = "staging"
+    project_id            = "atlas-staging"
+    enable_domain_mapping = true
+  }
+  assert {
+    condition = (
+      output.service_url == "https://staging.immuneroutes.org" &&
+      google_cloud_run_domain_mapping.app[0].name == "staging.immuneroutes.org" &&
+      google_cloud_run_domain_mapping.app[0].metadata[0].namespace == "atlas-staging" &&
+      google_cloud_run_domain_mapping.app[0].location == "europe-west4" &&
+      google_cloud_run_domain_mapping.app[0].spec[0].route_name == "immune-graph" &&
+      google_cloud_run_domain_mapping.app[0].spec[0].certificate_mode == "AUTOMATIC" &&
+      google_cloud_run_domain_mapping.app[0].deletion_policy == "PREVENT"
+    )
+    error_message = "The staging domain must route exclusively to its own service with managed TLS."
   }
   assert {
     condition = (
@@ -118,6 +137,15 @@ run "staging_identity" {
     )
     error_message = "The staging provider should accept only the staging environment."
   }
+}
+
+run "reject_premature_domain_mapping" {
+  command = plan
+  variables {
+    first_deploy          = true
+    enable_domain_mapping = true
+  }
+  expect_failures = [var.enable_domain_mapping]
 }
 
 run "reject_unknown_environment" {

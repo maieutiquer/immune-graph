@@ -64,7 +64,7 @@ data "google_project" "target" {
 locals {
   name             = "immune-graph"
   host_label       = "${local.name}-${data.google_project.target.number}"
-  public_host      = "${local.host_label}.${var.region}.run.app"
+  public_host      = var.environment == "production" ? "immuneroutes.org" : "staging.immuneroutes.org"
   service_url      = "https://${local.public_host}"
   image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"
 }
@@ -75,6 +75,10 @@ output "environment" {
 
 output "public_host" {
   value = local.public_host
+}
+
+output "cloud_run_url" {
+  value = "https://${local.host_label}.${var.region}.run.app"
   precondition {
     condition     = length(local.host_label) <= 63
     error_message = "Cloud Run deterministic hostname exceeds its DNS label limit."

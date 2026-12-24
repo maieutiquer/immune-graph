@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const [target = "http://127.0.0.1:8080", proxyHost] = process.argv.slice(2);
+const [target = "http://127.0.0.1:8080", publicHost] = process.argv.slice(2);
 const url = new URL(target);
 const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 assert.ok(
@@ -10,10 +10,15 @@ assert.ok(
   "Use HTTPS outside localhost",
 );
 assert.ok(
-  !proxyHost || loopback,
-  "A simulated proxy is only valid on localhost",
+  !publicHost ||
+    loopback ||
+    /^immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(url.hostname),
+  "Override the browser origin only for local tests or Cloud Run bootstrap",
 );
-const origin = proxyHost ? "https://" + proxyHost : url.origin;
+// Exercise the real action allowlist before Google can issue the domain certificate.
+// Only local container tests simulate HTTPS termination via proxy headers.
+const proxyHost = loopback ? publicHost : undefined;
+const origin = publicHost ? "https://" + publicHost : url.origin;
 const get = (path, init = {}) =>
   fetch(new URL(path, url.origin), {
     signal: AbortSignal.timeout(15000),
@@ -68,12 +73,14 @@ assert.equal(response.status, 200, "Quiz action failed. Check PUBLIC_HOST");
 const result = await response.text();
 assert.match(result, /"correct"/);
 assert.match(result, /MHC II/);
-if (proxyHost) {
+if (publicHost) {
   const unexpected = await quiz("https://unrelated.invalid");
   assert.equal(unexpected.status, 400, "Unlisted quiz origin was not rejected");
   await unexpected.body.cancel();
 }
 console.log(
   "Passed health, database, server rendering, artwork and quiz checks for",
+  url.origin,
+  "with origin",
   origin,
 );

@@ -98,7 +98,10 @@ export function createServices(testMail?: Mail) {
       throw new Error("Expected local database and origin");
   } else if (
     !["production", "staging"].includes(process.env.APP_ENV ?? "") ||
-    !/^https:\/\/immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(baseURL) ||
+    baseURL !==
+      (process.env.APP_ENV === "staging"
+        ? "https://staging.immuneroutes.org"
+        : "https://immuneroutes.org") ||
     !url.password ||
     !url.hostname.split(".")[0].endsWith("-pooler") ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||

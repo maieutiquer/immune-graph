@@ -7,6 +7,7 @@ github_repository = "OWNER/REPOSITORY"
 github_repository_id = "123456789"
 github_owner_id = "12345678"
 first_deploy = false # Override on the command line for the first GitHub deployment only.
+enable_domain_mapping = false # Set true after the service exists and domain ownership is verified.
 
 # Optional. Requires permission to manage budgets on this billing account.
 # billing_account = "ABCDEF-123456-ABCDEF"
