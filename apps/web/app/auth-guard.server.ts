@@ -1,0 +1,234 @@
+import { createHmac } from "node:crypto";
+
+import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
+import type { Pool } from "pg";
+
+import { reportIncident } from "./report.server.ts";
+
+const minute = 60_000;
+const day = 1440 * minute;
+const challengeStarts = new Set([
+  "sign-in/social",
+  "passkey/generate-authenticate-options",
+  "passkey/generate-register-options",
+]);
+
+// Direct Cloud Run ingress adds one hop. Earlier entries can be user-supplied.
+// Revisit before adding a CDN or load balancer. Malformed tails share a bucket.
+export function clientNetwork(headers: Headers) {
+  const last = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return last && isValidIP(last)
+    ? normalizeIP(last, { ipv6Subnet: 64 })
+    : "unknown";
+}
+
+function destination(email: string) {
+  const [name, domain] = email.trim().toLowerCase().split("@");
+  // Collapse aliases for throttling only. Preserve the actual account address.
+  if (domain === "gmail.com" || domain === "googlemail.com")
+    return name.split("+")[0].replaceAll(".", "") + "@gmail.com";
+  return name + "@" + domain;
+}
+
+function reject(status: number) {
+  return Response.json(null, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+// Also bound chunked requests. Leave the original stream intact for Better Auth.
+export async function readAuthBody(
+  request: Request,
+  limit = 8192,
+): Promise<Record<string, unknown> | Response> {
+  if (
+    request.headers.get("content-type")?.split(";")[0].trim() !==
+    "application/json"
+  )
+    return reject(415);
+  if (Number(request.headers.get("content-length")) > limit) return reject(413);
+  const reader = request.clone().body?.getReader();
+  if (!reader) return reject(400);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      void reader.cancel().catch(() => {});
+      return reject(413);
+    }
+    chunks.push(value);
+  }
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+      return parsed;
+  } catch {
+    return reject(400);
+  }
+  return reject(400);
+}
+
+type Scope = "ip" | "destination" | "global";
+
+export function createAuthGuard(
+  pool: Pool,
+  secret: string,
+  environment: string,
+  mailEnabled: boolean,
+) {
+  // Keep the few global limits separate so rotating addresses cannot evict them.
+  const blocked = new Map<string, number>();
+  const globalBlocks = new Map<string, number>();
+  const nextWarning = new Map<Scope, number>();
+  let nextPrune = 0;
+  let nextIncident = 0;
+
+  function denied(scope: Scope, until: number) {
+    const now = Date.now();
+    if (scope === "global" && now >= nextIncident) {
+      nextIncident = now + 60 * minute;
+      reportIncident("auth_budget_exhausted");
+    }
+    if ((nextWarning.get(scope) ?? 0) <= now) {
+      nextWarning.set(scope, now + minute);
+      console.warn(
+        JSON.stringify({
+          severity: "WARNING",
+          event: "auth_rate_limited",
+          scope,
+        }),
+      );
+    }
+    const response = reject(429);
+    response.headers.set(
+      "Retry-After",
+      String(Math.max(1, Math.ceil((until - now) / 1000))),
+    );
+    return response;
+  }
+
+  async function consume(
+    scope: Scope,
+    group: string,
+    value: string,
+    max: number,
+    window = minute,
+    amount = 1,
+  ) {
+    const now = Date.now();
+    const start = now - (now % window);
+    const key = createHmac("sha256", secret)
+      .update("immune-graph:rate:v1:" + scope + ":" + group + ":" + value)
+      .digest("hex");
+    const cache = scope === "global" ? globalBlocks : blocked;
+    const cacheKey = scope === "global" ? group : key;
+    const until = cache.get(cacheKey);
+    if (until && until > now) return denied(scope, until);
+    // Better Auth's rateLimit table already has a unique key and DML grants.
+    // Atomic conditional increments work across all Cloud Run instances.
+    const result = await pool.query(
+      `INSERT INTO "rateLimit" AS r (id, key, count, "lastRequest")
+         VALUES (gen_random_uuid()::text, $1, $4, $2)
+         ON CONFLICT (key) DO UPDATE SET
+           count = CASE WHEN r."lastRequest" < $2 THEN $4 ELSE r.count + $4 END,
+           "lastRequest" = GREATEST(r."lastRequest", $2)
+         WHERE r."lastRequest" < $2 OR r.count < $3`,
+      [key, start, max, amount],
+    );
+    if (result.rowCount) return;
+    if (cache.size >= 1024) cache.clear();
+    cache.set(cacheKey, start + window);
+    return denied(scope, start + window);
+  }
+
+  // Check capacity before any account lookup. Debit the shared Resend budget
+  // only at dispatch, so nonexistent recovery addresses cannot spend it.
+  const mailBudget = (amount: 0 | 1) =>
+    consume(
+      "global",
+      "delivery",
+      "",
+      environment === "staging" ? 20 : 75,
+      day,
+      amount,
+    );
+
+  async function guard(
+    request: Request,
+    path: string,
+    body?: Record<string, unknown>,
+  ) {
+    const now = Date.now();
+    // Count before looking up the user, including unknown addresses. Sharing
+    // budgets across signup, resend and recovery closes alternate send paths.
+    const send =
+      mailEnabled &&
+      [
+        "sign-up/email",
+        "email-otp/send-verification-otp",
+        "email-otp/request-password-reset",
+      ].includes(path);
+    const emailRoute = path.endsWith("/email") || path.startsWith("email-otp/");
+    const group = !emailRoute
+      ? "challenge"
+      : send
+        ? "send"
+        : path.startsWith("email-otp/")
+          ? "otp"
+          : "password";
+    const challenge = challengeStarts.has(path);
+    // Once a global budget is spent, skip even the IP and address upserts.
+    // Don't prevent completing existing challenges or signing out.
+    if (emailRoute || challenge) {
+      const until = Math.max(
+        globalBlocks.get(group) ?? 0,
+        send ? (globalBlocks.get("delivery") ?? 0) : 0,
+      );
+      if (until > now) return denied("global", until);
+    }
+    if (now >= nextPrune) {
+      nextPrune = now + 60 * minute;
+      await pool.query('DELETE FROM "rateLimit" WHERE "lastRequest" < $1', [
+        now - day,
+      ]);
+    }
+    const ip =
+      environment === "local" ? "local" : clientNetwork(request.headers);
+    if (!emailRoute) {
+      const limited = await consume(
+        "ip",
+        path.startsWith("passkey/") ? "passkey" : path,
+        ip,
+        30,
+      );
+      if (limited || !challenge) return limited;
+      return consume("global", group, "", 120);
+    }
+    const email = body?.email;
+    if (
+      typeof email !== "string" ||
+      email.length > 254 ||
+      !/^[^@\s]+@[^@\s]+$/.test(email)
+    )
+      return reject(400);
+    const limited =
+      (await consume("ip", group, ip, send ? 5 : 12)) ??
+      (await consume(
+        "destination",
+        group,
+        destination(email),
+        send ? 3 : 8,
+        send ? 15 * minute : 5 * minute,
+      ));
+    if (limited) return limited;
+    // Bound password hashing even across rotating networks and addresses.
+    const busy = await consume("global", group, "", send ? 30 : 120);
+    if (busy || !send) return busy;
+    return mailBudget(0);
+  }
+  return { guard, reserveDelivery: () => mailBudget(1) };
+}

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  KeyRound,
   LogOut,
   UserRound,
 } from "lucide-react";
@@ -20,7 +21,10 @@ type AccountData = {
   google: boolean;
   passwordLogin: boolean;
   emailService: boolean;
+  passkeys?: boolean;
 };
+
+type PasskeyLabel = { id: string; createdAt: string; label: string };
 
 type Props = {
   enabled: boolean;
@@ -40,6 +44,12 @@ const messages = {
   "sign-up/email":
     "We couldn’t create your account. Check your details or try signing in.",
   "sign-in/social": "Google sign-in didn’t finish. Please try again.",
+  passkeyLogin:
+    "Passkey sign-in didn’t finish. Try again or choose another sign-in method.",
+  passkeyList: "Couldn’t load your passkeys. Please try again.",
+  passkeyAdd:
+    "Couldn’t add a passkey. Check your password manager or try a different device.",
+  passkeyRemove: "Couldn’t remove this passkey. Please try again.",
   "sign-out": "We couldn’t sign you out. Please try again.",
   "email-otp/verify-email":
     "We couldn’t verify your email. Check the code or request a new one.",
@@ -72,6 +82,14 @@ const forms = {
 };
 type Form = keyof typeof forms;
 
+class AccountError extends Error {
+  status: number;
+  constructor(status: number) {
+    super("Account request failed");
+    this.status = status;
+  }
+}
+
 async function request(path: string, signal: AbortSignal, body?: object) {
   const response = await fetch(path, {
     signal,
@@ -84,7 +102,7 @@ async function request(path: string, signal: AbortSignal, body?: object) {
       body: JSON.stringify(body),
     }),
   });
-  if (!response.ok) throw new Error("Account request failed");
+  if (!response.ok) throw new AccountError(response.status);
   return response;
 }
 
@@ -167,6 +185,18 @@ function Credentials({
           Continue with Google
         </button>
       )}
+      {login &&
+        account.passkeys &&
+        typeof PublicKeyCredential !== "undefined" && (
+          <button
+            className="passkey-action"
+            disabled={busy}
+            onClick={() => submit("passkeyLogin", {})}
+          >
+            <KeyRound />
+            Sign in with a passkey
+          </button>
+        )}
     </>
   );
   if (!account.passwordLogin) return introduction;
@@ -183,7 +213,7 @@ function Credentials({
           Enter the six-digit code sent to <strong>{email}</strong>.
         </p>
       )}
-      {account.google && (create || login) && (
+      {(account.google || (account.passkeys && login)) && (create || login) && (
         <div className="account-divider">or use email</div>
       )}
       <form
@@ -303,6 +333,80 @@ function Credentials({
   );
 }
 
+function Passkeys({
+  keys,
+  busy,
+  submit,
+}: {
+  keys: PasskeyLabel[] | null;
+  busy: boolean;
+  submit: (task: Task, payload?: object) => void;
+}) {
+  const [removing, setRemoving] = useState("");
+  return (
+    <div className="passkeys">
+      {keys === null ? (
+        <button
+          className="passkey-action"
+          disabled={busy}
+          onClick={() => submit("passkeyList")}
+        >
+          <KeyRound /> Manage passkeys
+        </button>
+      ) : (
+        <>
+          <h3>Passkeys</h3>
+          <p>
+            Use your device lock or password manager to sign in. Keep another
+            sign-in method available.
+          </p>
+          {keys.map(({ id, label, createdAt }) => (
+            <div className="passkey-row" key={id}>
+              <span>
+                <strong>{label}</strong>
+                <small>
+                  Added{" "}
+                  <time dateTime={createdAt}>
+                    {new Date(createdAt).toLocaleString()}
+                  </time>
+                </small>
+              </span>
+              {removing === id ? (
+                <>
+                  <button disabled={busy} onClick={() => setRemoving("")}>
+                    Keep
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => submit("passkeyRemove", { id })}
+                  >
+                    Confirm removal
+                  </button>
+                </>
+              ) : (
+                <button disabled={busy} onClick={() => setRemoving(id)}>
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
+          {typeof PublicKeyCredential !== "undefined" ? (
+            <button
+              className="passkey-action"
+              disabled={busy}
+              onClick={() => submit("passkeyAdd")}
+            >
+              <KeyRound /> Add a passkey
+            </button>
+          ) : (
+            <p>This browser can’t create passkeys.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Account({
   enabled,
   open,
@@ -319,6 +423,7 @@ export function Account({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(enabled);
   const [saved, setSaved] = useState(false);
+  const [keys, setKeys] = useState<PasskeyLabel[] | null>(null);
   const [error, setError] = useState(
     callbackError ? messages["sign-in/social"] : "",
   );
@@ -335,6 +440,7 @@ export function Account({
       try {
         const data = await getAccount(signal);
         if (signal.aborted) return;
+        setKeys(null);
         setAccount(data);
         if (data.user) setError("");
       } catch {
@@ -349,6 +455,7 @@ export function Account({
 
   function switchForm(next: Form, message = "") {
     setError("");
+    setKeys(null);
     setNotice(message);
     setMode(next);
   }
@@ -367,7 +474,34 @@ export function Account({
         ? messages[task] + " Make sure you’ve verified your email."
         : messages[task];
     try {
-      if (task !== "save") {
+      if (task === "passkeyLogin" || task === "passkeyAdd") {
+        const { performPasskey } = await import("./passkey.client");
+        const status = await performPasskey(task === "passkeyAdd", signal);
+        if (status) throw new AccountError(status);
+      }
+      if (
+        task === "passkeyList" ||
+        task === "passkeyAdd" ||
+        task === "passkeyRemove"
+      ) {
+        if (task === "passkeyRemove")
+          await request("/api/auth/passkey/delete-passkey", signal, payload);
+        const response = await request(
+          "/api/auth/passkey/list-user-passkeys",
+          signal,
+        );
+        const list: PasskeyLabel[] = await response.json();
+        if (signal.aborted) return;
+        setKeys(list);
+        if (task === "passkeyAdd")
+          setNotice("Passkey added. You can use it next time you sign in.");
+        if (task === "passkeyRemove")
+          setNotice(
+            "Passkey removed from this account. You can also delete it in your password manager.",
+          );
+        return;
+      }
+      if (task !== "save" && task !== "passkeyLogin") {
         const response = await request("/api/auth/" + task, signal, payload);
         if (signal.aborted) return;
         // Hosted email flows exchange codes only through POST bodies.
@@ -422,6 +556,7 @@ export function Account({
         task === "save" ? payload : undefined,
       );
       if (signal.aborted) return;
+      if (data.user?.email !== account?.user?.email) setKeys(null);
       setAccount(data);
       if (task === "sign-out") {
         if (!data.user) close();
@@ -429,9 +564,27 @@ export function Account({
       } else if (!data.user) {
         setError(failure);
       } else if (task === "save") setSaved(true);
-    } catch {
+    } catch (reason) {
       if (signal.aborted) return;
-      setError(failure);
+      if (reason instanceof AccountError && reason.status === 429)
+        setError("Too many attempts. Please wait before trying again.");
+      else if (
+        reason instanceof AccountError &&
+        reason.status === 409 &&
+        task === "passkeyAdd"
+      )
+        setError(
+          "You can have up to 10 passkeys. Remove an old passkey before adding another.",
+        );
+      else if (
+        reason instanceof AccountError &&
+        [401, 403].includes(reason.status) &&
+        (task === "passkeyAdd" || task === "passkeyRemove")
+      )
+        setError(
+          "To change passkeys, sign out and sign back in. Make the change within five minutes of signing in.",
+        );
+      else setError(failure);
     } finally {
       if (!signal.aborted) setBusy(false);
     }
@@ -527,6 +680,13 @@ export function Account({
                   <output className="saved">
                     <Check /> Place saved.
                   </output>
+                )}
+                {account.passkeys && (
+                  <Passkeys
+                    keys={keys}
+                    busy={busy}
+                    submit={(task, body) => void run(task, body)}
+                  />
                 )}
                 <button
                   className="sign-out"

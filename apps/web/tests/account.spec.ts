@@ -91,6 +91,7 @@ test("saved views are private and survive signing out and back in", async ({
     google: true,
     emailService: false,
     passwordLogin: true,
+    passkeys: true,
   });
 
   const otherSession = await browser.newContext({ baseURL, viewport });

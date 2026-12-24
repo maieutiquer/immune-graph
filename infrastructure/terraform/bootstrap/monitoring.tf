@@ -1,4 +1,4 @@
-# Only built-in Cloud Run metrics. The deployer needs no dashboard permissions.
+# Read built-in metrics and existing logs without creating billable custom metrics.
 locals {
   revision_filter = join(" AND ", [
     "resource.type = \"cloud_run_revision\"",
@@ -6,12 +6,31 @@ locals {
     "resource.labels.service_name = \"${local.name}\"",
     "resource.labels.location = \"${var.region}\"",
   ])
+  # Cloud Run logs absolute URLs. Morgan writes METHOD followed by the request target.
+  oauth_query = "(https?://[^/?[:space:]]+)?/api/auth/callback/google/?[?]"
+}
+
+# Drop entire callback access entries with query strings from the _Default sink.
+# Keep structured events, stderr and requests without query data.
+resource "google_logging_project_exclusion" "oauth_callback" {
+  depends_on  = [google_project_service.api["logging.googleapis.com"]]
+  project     = var.project_id
+  name        = "immune-graph-oauth-callback"
+  description = "Exclude Google OAuth callback access logs containing authorization codes or state."
+  disabled    = false
+  filter = trimspace(<<-FILTER
+    ${local.revision_filter} AND (
+      (log_id("run.googleapis.com/requests") AND httpRequest.requestUrl =~ "^${local.oauth_query}")
+      OR (log_id("run.googleapis.com/stdout") AND textPayload =~ "^[A-Z]+ ${local.oauth_query}")
+    )
+  FILTER
+  )
 }
 
 resource "google_monitoring_dashboard" "service" {
   depends_on = [google_project_service.api]
   dashboard_json = jsonencode({
-    displayName = "Immune Graph (${var.region})"
+    displayName = "Immune Graph ${var.environment} (${var.region})"
     gridLayout = {
       columns = "2"
       widgets = [
@@ -35,7 +54,7 @@ resource "google_monitoring_dashboard" "service" {
           }
         },
         {
-          title = "95th percentile request latency (ms)"
+          title = "95th percentile request latency excluding startup (ms)"
           xyChart = {
             dataSets = [{
               plotType = "LINE"
@@ -52,7 +71,79 @@ resource "google_monitoring_dashboard" "service" {
             }]
           }
         },
+        {
+          title = "HTTP 5xx responses by revision"
+          xyChart = {
+            dataSets = [{
+              plotType = "STACKED_BAR"
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "metric.type = \"run.googleapis.com/request_count\" AND metric.labels.response_code_class = \"5xx\" AND ${local.revision_filter}"
+                  aggregation = {
+                    alignmentPeriod    = "60s"
+                    perSeriesAligner   = "ALIGN_SUM"
+                    crossSeriesReducer = "REDUCE_SUM"
+                    groupByFields      = ["resource.label.revision_name"]
+                  }
+                }
+              }
+            }]
+          }
+        },
+        {
+          title = "Active and idle instances"
+          xyChart = {
+            dataSets = [{
+              plotType = "STACKED_AREA"
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "metric.type = \"run.googleapis.com/container/instance_count\" AND ${local.revision_filter}"
+                  aggregation = {
+                    alignmentPeriod    = "60s"
+                    perSeriesAligner   = "ALIGN_MAX"
+                    crossSeriesReducer = "REDUCE_SUM"
+                    groupByFields      = ["metric.label.state"]
+                  }
+                }
+              }
+            }]
+          }
+        },
+        # Restrict panels to sanitized application events, excluding request URLs and IPs.
+        {
+          title = "Authentication service failures"
+          logsPanel = {
+            filter        = "${local.revision_filter} AND jsonPayload.event = \"auth_service_error\""
+            resourceNames = ["projects/${var.project_id}"]
+          }
+        },
+        {
+          title = "Authentication rate limits"
+          logsPanel = {
+            filter        = "${local.revision_filter} AND jsonPayload.event = \"auth_rate_limited\""
+            resourceNames = ["projects/${var.project_id}"]
+          }
+        },
       ]
     }
   })
+}
+
+# Error Reporting sends notifications for new and reopened error groups. The
+# operator selects this channel in Error Reporting after the initial apply.
+variable "error_email" {
+  description = "Optional operator address, set only in the ignored environment tfvars."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+resource "google_monitoring_notification_channel" "errors" {
+  count        = nonsensitive(var.error_email != null) ? 1 : 0
+  depends_on   = [google_project_service.api]
+  project      = var.project_id
+  display_name = "Immune Graph ${var.environment} errors"
+  type         = "email"
+  labels       = { email_address = var.error_email }
+  force_delete = false
 }

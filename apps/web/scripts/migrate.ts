@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { getMigrations } from "better-auth/db/migration";
 import { Pool } from "pg";
 
-import { authSchema } from "../app/auth-config.server.ts";
+import { authSchema, passkeyPlugin } from "../app/auth-config.server.ts";
 
 async function migrate() {
   const [, , mode, target] = process.argv;
@@ -39,7 +39,7 @@ async function migrate() {
       throw new Error("Use a direct Neon owner URL");
     url.search = "?sslmode=verify-full&channel_binding=require";
   }
-  if (mode === "provision" && !["staging", "production"].includes(target))
+  if (!local && !["staging", "production"].includes(target))
     throw new Error("Expected staging or production");
 
   const pool = new Pool({
@@ -49,14 +49,30 @@ async function migrate() {
     enableChannelBinding: !local,
   });
   try {
-    const plan = await getMigrations({ ...authSchema, database: pool });
+    const role = local ? "immune_graph_app" : "immune_graph_" + target;
+    const grantPasskeys = `GRANT SELECT, INSERT, UPDATE (counter), DELETE ON TABLE public.passkey TO ${role}`;
+    if (mode === "migrate") {
+      const runtime = await pool.query(
+        "SELECT 1 FROM pg_roles WHERE rolname=$1",
+        [role],
+      );
+      if (!runtime.rowCount) throw new Error("Missing runtime role");
+    }
+    const plan = await getMigrations({
+      ...authSchema,
+      database: pool,
+      plugins: [passkeyPlugin()],
+    });
     if (plan.schemaProblems.length)
       throw new Error("Resolve schema problems before migrating");
     await plan.runMigrations();
+    await pool.query(
+      'CREATE UNIQUE INDEX IF NOT EXISTS passkey_unique_credential ON public.passkey ("credentialID")',
+    );
+    if (mode === "migrate") await pool.query(grantPasskeys);
     console.error("Better Auth schema is up to date.");
     if (mode === "migrate") return;
     // The operator owns the schema. The web app gets DML only, never the owner's key.
-    const role = local ? "immune_graph_app" : "immune_graph_" + target;
     const password = local
       ? process.env.IG_APP_PASSWORD
       : randomBytes(32).toString("hex");
@@ -82,6 +98,7 @@ async function migrate() {
       await client.query(
         `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification, public."rateLimit" TO ${role}`,
       );
+      await client.query(grantPasskeys);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");

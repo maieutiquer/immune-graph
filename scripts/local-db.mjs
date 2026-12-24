@@ -78,7 +78,7 @@ export function localDatabase(test = false) {
           DATABASE_URL: `postgresql://immune_graph_app:${secrets.IG_APP_PASSWORD}@${address}/immune_graph`,
           BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
           BETTER_AUTH_URL: test
-            ? "http://127.0.0.1:4173"
+            ? "http://localhost:4173"
             : "http://localhost:5173",
           GOOGLE_OAUTH_JSON: google,
         },

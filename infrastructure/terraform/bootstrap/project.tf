@@ -103,6 +103,7 @@ resource "google_project_service" "api" {
   for_each = toset(concat([
     "artifactregistry.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    "clouderrorreporting.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "logging.googleapis.com",

@@ -1,9 +1,12 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { Pool } from "pg";
 
-import { authSchema } from "./auth-config.server.ts";
+import { authSchema, passkeyPlugin } from "./auth-config.server.ts";
+import { createAuthGuard } from "./auth-guard.server.ts";
 import { hostedOrigin } from "./origin.server.ts";
+import { reportIncident } from "./report.server.ts";
 
 function googleCredentials(raw: string | undefined, callback: string) {
   if (!raw) return;
@@ -47,7 +50,10 @@ function hostedCredentials(raw: string | undefined) {
   };
 }
 
-function mailPlugin(mail: Mail) {
+function mailPlugin(
+  mail: Mail,
+  reserveDelivery: ReturnType<typeof createAuthGuard>["reserveDelivery"],
+) {
   return emailOTP({
     storeOTP: "hashed",
     allowedAttempts: 3,
@@ -56,6 +62,7 @@ function mailPlugin(mail: Mail) {
     async sendVerificationOTP({ email, otp, type }) {
       if (type !== "email-verification" && type !== "forget-password")
         throw new Error("Unsupported email request");
+      if (await reserveDelivery()) throw new APIError("TOO_MANY_REQUESTS");
       const purpose =
         type === "forget-password"
           ? "Reset your password"
@@ -81,7 +88,9 @@ function mailPlugin(mail: Mail) {
 }
 
 export function createServices(testMail?: Mail) {
-  const local = process.env.APP_ENV === "local";
+  const environment = process.env.APP_ENV ?? "";
+  const local = environment === "local";
+  const passkeys = local || process.env.PASSKEYS_ENABLED === "true";
   const raw = process.env.BETTER_AUTH_SECRET;
   const { secret, mail } = local
     ? { secret: raw, mail: testMail }
@@ -123,6 +132,12 @@ export function createServices(testMail?: Mail) {
   });
   pool.on("error", () => console.error("Idle database connection closed"));
   const passwordLogin = local || Boolean(mail);
+  const { guard, reserveDelivery } = createAuthGuard(
+    pool,
+    secret,
+    environment,
+    Boolean(mail),
+  );
   const auth = betterAuth({
     ...authSchema,
     appName: "Immune Graph",
@@ -131,9 +146,14 @@ export function createServices(testMail?: Mail) {
     baseURL,
     secret,
     database: pool,
-    plugins: mail ? [mailPlugin(mail)] : [],
+    plugins: [
+      ...(mail ? [mailPlugin(mail, reserveDelivery)] : []),
+      ...(passkeys ? [passkeyPlugin(baseURL)] : []),
+    ],
+    session: { freshAge: 300 },
     emailVerification: {
       sendOnSignUp: Boolean(mail),
+      sendOnSignIn: false,
       autoSignInAfterVerification: false,
     },
     emailAndPassword: {
@@ -145,18 +165,25 @@ export function createServices(testMail?: Mail) {
     },
     socialProviders: google ? { google } : {},
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
-    advanced: { useSecureCookies: !local },
+    // This also turns off Better Auth's raw-IP limiter. The route guard below
+    // owns the shared rateLimit table and stores only keyed hashes.
+    advanced: {
+      useSecureCookies: !local,
+      ipAddress: { disableIpTracking: true },
+    },
     // Auth errors can contain database details. Public responses stay generic.
     logger: { disabled: true },
   });
   return {
     auth,
+    guard,
     pool,
     baseURL,
     methods: {
       google: Boolean(google),
       passwordLogin,
       emailService: Boolean(mail),
+      ...(passkeys && { passkeys: true }),
     },
   };
 }
@@ -175,4 +202,9 @@ export function reply(data: unknown, status = 200) {
 
 export function isSameOrigin(request: Request, baseURL: string) {
   return request.headers.get("Origin") === baseURL;
+}
+
+export function unavailable() {
+  reportIncident("auth_service_error");
+  return reply(null, 503);
 }

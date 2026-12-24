@@ -17,7 +17,7 @@ The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
-[Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and [verified email signup](./HOSTING.md#optional-email-and-password-setup). Browsing is public.
+Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and [verified email signup](./HOSTING.md#optional-email-and-password-setup). Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
 ## Architecture
 
@@ -57,6 +57,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run test:e2e` | A preview on port 4173 with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
 | `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
+| `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
 [CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [hosting and rollback](./HOSTING.md#5-release-through-github).
 

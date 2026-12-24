@@ -14,3 +14,6 @@ enable_domain_mapping = false # Set true after the service exists and domain own
 
 # Add DATABASE_URL, BETTER_AUTH_SECRET and GOOGLE_OAUTH_JSON versions directly
 # in Secret Manager after bootstrap. Keep secret values out of Terraform.
+
+# Optional free Error Reporting notification channel.
+# error_email = "operator@example.org"

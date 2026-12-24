@@ -127,6 +127,12 @@ resource "google_cloud_run_v2_service" "app" {
         value = local.service_url
       }
 
+      # Apply the passkey migration with the database owner before deploying.
+      env {
+        name  = "PASSKEYS_ENABLED"
+        value = "true"
+      }
+
       env {
         name = "BETTER_AUTH_SECRET"
         value_source {

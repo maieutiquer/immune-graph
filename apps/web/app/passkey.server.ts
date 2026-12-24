@@ -1,0 +1,95 @@
+import { getAuthenticatorName } from "@better-auth/passkey";
+
+import { readAuthBody } from "./auth-guard.server.ts";
+import {
+  getServices,
+  isSameOrigin,
+  reply,
+  unavailable,
+} from "./auth.server.ts";
+
+const reads = new Set([
+  "passkey/generate-register-options",
+  "passkey/generate-authenticate-options",
+  "passkey/list-user-passkeys",
+]);
+const writes = new Set([
+  "passkey/verify-registration",
+  "passkey/verify-authentication",
+  "passkey/delete-passkey",
+]);
+
+export async function handlePasskey(request: Request, path: string) {
+  const read = request.method === "GET" && reads.has(path);
+  if (!read && !(request.method === "POST" && writes.has(path)))
+    return reply(null, 404);
+  const url = new URL(request.url);
+  if (url.pathname !== "/api/auth/" + path || url.search)
+    return reply(null, 400);
+  try {
+    const { auth, baseURL, guard, methods, pool } = getServices();
+    if (!methods.passkeys) return reply(null, 404);
+    // GET options set a challenge cookie. Reject navigations and cross-site
+    // requests even though the browser doesn't send Origin on same-origin GET.
+    if (read && request.headers.get("Sec-Fetch-Site") !== "same-origin")
+      return reply(null, 403);
+    if (
+      (!read || request.headers.has("origin")) &&
+      !isSameOrigin(request, baseURL)
+    )
+      return reply(null, 403);
+    const blocked = await guard(request, path);
+    if (blocked) return blocked;
+    if (!read) {
+      const body = await readAuthBody(request, 64 * 1024);
+      if (body instanceof Response) return body;
+      if (
+        path !== "passkey/delete-passkey" &&
+        (Object.keys(body).length !== 1 || !body.response)
+      ) {
+        // No client-supplied identity, label or request to issue a new
+        // session on enrollment.
+        return reply(null, 400);
+      }
+    }
+    const enrolling =
+      path === "passkey/generate-register-options" ||
+      path === "passkey/verify-registration";
+    if (enrolling || path === "passkey/delete-passkey") {
+      const active = await auth.api.getSession({ headers: request.headers });
+      if (!active) return reply(null, 401);
+      const age = Date.now() - active.session.createdAt.getTime();
+      if (!(age >= 0 && age < auth.options.session.freshAge * 1000))
+        return reply(null, 403);
+      if (enrolling) {
+        const keys = await pool.query(
+          'SELECT 1 FROM public.passkey WHERE "userId" = $1 LIMIT 10',
+          [active.user.id],
+        );
+        if (keys.rowCount === 10) return reply(null, 409);
+      }
+    }
+
+    const response = await auth.handler(request);
+    if (response.status >= 500) return unavailable();
+    if (!response.ok) return reply(null, response.status);
+    // Expose public ceremony options, minimal key labels and HttpOnly cookies.
+    // Never return the raw authentication session or credential records.
+    let data: unknown = { ok: true };
+    if (path === "passkey/list-user-passkeys") {
+      const keys: { id: string; createdAt: string; aaguid?: string }[] =
+        await response.json();
+      data = keys.map(({ id, createdAt, aaguid }) => ({
+        id,
+        createdAt,
+        label: getAuthenticatorName(aaguid) ?? "Passkey",
+      }));
+    } else if (read) data = await response.json();
+    const result = reply(data);
+    for (const cookie of response.headers.getSetCookie())
+      result.headers.append("Set-Cookie", cookie);
+    return result;
+  } catch {
+    return unavailable();
+  }
+}

@@ -17,6 +17,21 @@ variables {
 run "restricted_deployment" {
   command = plan
   override_resource {
+    target          = google_service_account.deploy[0]
+    override_during = plan
+    values = {
+      name  = "projects/atlas-example/serviceAccounts/immune-graph-deploy@atlas-example.iam.gserviceaccount.com"
+      email = "immune-graph-deploy@atlas-example.iam.gserviceaccount.com"
+    }
+  }
+  override_resource {
+    target          = google_iam_workload_identity_pool.github[0]
+    override_during = plan
+    values = {
+      name = "projects/123456789012/locations/global/workloadIdentityPools/immune-graph-github"
+    }
+  }
+  override_resource {
     target          = google_service_account.runtime
     override_during = plan
     values = {
@@ -66,6 +81,32 @@ run "restricted_deployment" {
     error_message = "Existing deployments must keep their production identity."
   }
   assert {
+    condition = (
+      google_iam_workload_identity_pool_provider.github[0].oidc[0].issuer_uri == "https://token.actions.githubusercontent.com" &&
+      google_iam_workload_identity_pool_provider.github[0].attribute_mapping["attribute.repository_id"] == "assertion.repository_id" &&
+      google_service_account_iam_member.github[0].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/immune-graph-github/attribute.repository_id/2002" &&
+      google_service_account_iam_member.github[0].role == "roles/iam.workloadIdentityUser" &&
+      google_service_account_iam_member.github[0].service_account_id == google_service_account.deploy[0].name
+    )
+    error_message = "Only the trusted GitHub repository can impersonate the deployer."
+  }
+  assert {
+    condition = (
+      google_service_account_iam_member.act_as_runtime[0].service_account_id == google_service_account.runtime.name &&
+      google_service_account_iam_member.act_as_runtime[0].role == "roles/iam.serviceAccountUser" &&
+      google_artifact_registry_repository_iam_member.push[0].repository == "immune-graph" &&
+      google_artifact_registry_repository_iam_member.push[0].role == "roles/artifactregistry.writer" &&
+      alltrue([for member in [
+        google_service_account_iam_member.act_as_runtime[0].member,
+        google_artifact_registry_repository_iam_member.push[0].member,
+        google_storage_bucket_iam_member.state[0].member,
+        google_project_iam_member.release[0].member,
+        google_cloud_run_v2_service_iam_member.update[0].member,
+      ] : member == "serviceAccount:immune-graph-deploy@atlas-example.iam.gserviceaccount.com"])
+    )
+    error_message = "Bind release privileges only to this project's deployer, with repository-scoped image writes."
+  }
+  assert {
     condition = google_iam_workload_identity_pool_provider.github[0].attribute_condition == join(" && ", [
       "assertion.repository_id == '2002'",
       "assertion.repository_owner_id == '1001'",
@@ -103,10 +144,37 @@ run "restricted_deployment" {
   assert {
     condition = alltrue([
       for widget in jsondecode(google_monitoring_dashboard.service.dashboard_json).gridLayout.widgets :
-      strcontains(widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.filter, "resource.labels.service_name = \"immune-graph\"") &&
-      strcontains(widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.filter, "resource.labels.location = \"europe-west4\"")
+      alltrue([for clause in [
+        "resource.type = \"cloud_run_revision\"",
+        "resource.labels.project_id = \"atlas-example\"",
+        "resource.labels.service_name = \"immune-graph\"",
+        "resource.labels.location = \"europe-west4\"",
+      ] : strcontains(try(widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.filter, widget.logsPanel.filter), clause)])
     ])
-    error_message = "Both charts must filter this service and region."
+    error_message = "Every chart and log panel must filter this project, service and region."
+  }
+  assert {
+    condition = toset([
+      for widget in jsondecode(google_monitoring_dashboard.service.dashboard_json).gridLayout.widgets :
+      widget.logsPanel.filter if can(widget.logsPanel)
+      ]) == toset([
+      "${local.revision_filter} AND jsonPayload.event = \"auth_service_error\"",
+      "${local.revision_filter} AND jsonPayload.event = \"auth_rate_limited\"",
+    ])
+    error_message = "Only show sanitized application events on the dashboard."
+  }
+  assert {
+    condition = (
+      !google_logging_project_exclusion.oauth_callback.disabled &&
+      startswith(google_logging_project_exclusion.oauth_callback.filter, "${local.revision_filter} AND (") &&
+      strcontains(google_logging_project_exclusion.oauth_callback.filter, "log_id(\"run.googleapis.com/requests\") AND httpRequest.requestUrl =~ \"^${local.oauth_query}\"") &&
+      strcontains(google_logging_project_exclusion.oauth_callback.filter, "log_id(\"run.googleapis.com/stdout\") AND textPayload =~ \"^[A-Z]+ ${local.oauth_query}\"") &&
+      can(regex("^${local.oauth_query}", "https://immuneroutes.org/api/auth/callback/google?state=example")) &&
+      can(regex("^[A-Z]+ ${local.oauth_query}", "GET /api/auth/callback/google?code=example 302 - - 40 ms")) &&
+      !can(regex("^${local.oauth_query}", "/api/auth/callback/google")) &&
+      !can(regex("^${local.oauth_query}", "/api/auth/sign-in/social?next=/api/auth/callback/google?"))
+    )
+    error_message = "Exclude only callback access entries with query data in this service's two access logs."
   }
 }
 
@@ -166,6 +234,12 @@ run "bootstrap_once" {
     condition     = length(google_project_iam_member.initial) == 1 && length(google_billing_budget.project) == 1
     error_message = "First release should permit creation and enable optional budget alerts."
   }
+  assert {
+    condition = toset(google_project_iam_custom_role.initial[0].permissions) == toset([
+      "run.services.create", "run.services.setIamPolicy", "run.services.get", "run.services.update",
+    ])
+    error_message = "Keep the temporary creation role limited to initial Cloud Run deployment."
+  }
 }
 
 run "reject_mutable_owner_name" {
@@ -195,5 +269,20 @@ run "operator_only" {
       length(google_artifact_registry_repository_iam_member.push) == 0,
     ])
     error_message = "Manual deployments must not create GitHub trust or CI access."
+  }
+}
+
+run "operator_error_channel" {
+  command = plan
+  variables {
+    error_email = "operator@example.org"
+  }
+  assert {
+    condition = (
+      google_monitoring_notification_channel.errors[0].type == "email" &&
+      google_monitoring_notification_channel.errors[0].labels["email_address"] == "operator@example.org" &&
+      contains(keys(google_project_service.api), "clouderrorreporting.googleapis.com")
+    )
+    error_message = "Configure an email channel for Error Reporting without an alert policy."
   }
 }
