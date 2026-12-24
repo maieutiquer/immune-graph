@@ -14,7 +14,9 @@ Push the files to `main` with GitHub Actions enabled. Check **Actions → CI** f
 | Terraform | Terraform 1.17.3 and `npm run check:infra` for recursive formatting, backend-disabled initialization, validation and mock tests of both roots |
 | Container | `npm run test:container` builds an amd64 image and checks the health endpoint, server-rendered page, SVG, accepted quiz request and rejected foreign origin behind a simulated HTTPS proxy |
 
-Protect `main` and require these three checks before merging. Review changes to workflows, the Dockerfile, scripts, dependencies and Terraform as production code. [Dependabot](../.github/dependabot.yml) checks npm workspaces, Actions, Docker and Terraform weekly. Review and merge those PRs through CI. Keep Actions pinned to full commit SHAs.
+Protect `main` and require these three checks before merging. Review changes to workflows, the Dockerfile, scripts, dependencies and Terraform as production code. Keep Actions pinned to full commit SHAs.
+
+[Dependabot](../.github/dependabot.yml) groups routine version updates for npm workspaces, GitHub Actions, Docker and both Terraform roots into one weekly PR. GitHub handles [security updates](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates#about-grouped-security-updates) separately. Review the combined changes and wait for CI before merging.
 
 To reproduce the checks locally with actionlint, Docker and Terraform installed, run the following from the repository root. Ubuntu runners also install Chromium system libraries with [Playwright's `--with-deps` flag](https://playwright.dev/docs/ci).
 
