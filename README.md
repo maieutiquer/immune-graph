@@ -17,7 +17,7 @@ The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
-Hosted staging and production use Google sign-in by default. [Enable email and password](./HOSTING.md#optional-email-and-password-setup) by adding Resend credentials and deploying the new secret version. Hosted password signup requires email verification.
+[Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and [verified email signup](./HOSTING.md#optional-email-and-password-setup). Browsing is public.
 
 ## Architecture
 
@@ -54,8 +54,8 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | --- | --- |
 | `pnpm run check` | Formatting, README architecture, lint, imports, types, unit tests and production build |
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
-| `pnpm run test:e2e` | An isolated Compose database, mocked email verification and desktop/mobile Chromium on port 4173. Run `pnpm --filter web exec playwright install chromium` once first. |
-| `pnpm run test:container` | Docker build and HTTPS proxy smoke tests. Add `--browser` for Playwright. |
+| `pnpm run test:e2e` | A preview on port 4173 with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
+| `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
 
-[CI](./.github/workflows/ci.yml) checks pull requests and pushes to `main` without cloud credentials. [Deploy](./.github/workflows/deploy.yml) runs manually. Follow the [Cloud Run hosting guide](./HOSTING.md) for setup, cost controls and rollback.
+[CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Checks and Chrome must pass before staging deploys. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [hosting and rollback](./HOSTING.md#5-release-through-github).

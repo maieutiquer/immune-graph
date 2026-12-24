@@ -5,23 +5,13 @@ import { createServer } from "node:net";
 
 import { localDatabase } from "./local-db.mjs";
 
-const host = process.env.PUBLIC_HOST || "atlas.example.org";
 const image = process.env.IMAGE || "immune-graph:local-amd64";
 const platform = "linux/amd64";
 const name = "immune-graph-test-" + randomUUID();
 const run = (...args) => execFileSync("docker", args, { stdio: "inherit" });
 
 if (process.env.SKIP_BUILD !== "true")
-  run(
-    "build",
-    "--platform",
-    platform,
-    "--build-arg",
-    "PUBLIC_HOST=" + host,
-    "-t",
-    image,
-    ".",
-  );
+  run("build", "--platform", platform, "-t", image, ".");
 
 // Better Auth needs the exact browser origin before the container starts.
 const socket = createServer();
@@ -66,34 +56,44 @@ try {
     "./scripts/migrate.ts",
     "local",
   );
-  start(
-    { ...app, BETTER_AUTH_URL: origin },
-    "--pull=never",
-    "-d",
-    "--name",
-    name,
-    "-e",
-    "PORT=8765",
-    "-p",
-    "127.0.0.1:" + port + ":8765",
-    image,
-  );
-  try {
-    execFileSync(process.execPath, ["scripts/smoke.mjs", origin, host], {
-      stdio: "inherit",
-    });
-    if (process.argv.includes("--browser")) {
-      execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
+  // Check both hosted origins with the exact same image. Never pass hosted
+  // credentials to tests. Exercise real database and browser flows locally.
+  for (const [environment, host] of [
+    ["staging", "staging.immuneroutes.org"],
+    ["production", "immuneroutes.org"],
+    ["local", ""],
+  ]) {
+    start(
+      host
+        ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host }
+        : { ...app, BETTER_AUTH_URL: origin },
+      "--pull=never",
+      "-d",
+      "--name",
+      name,
+      "-e",
+      "PORT=8765",
+      "-p",
+      "127.0.0.1:" + port + ":8765",
+      image,
+    );
+    try {
+      execFileSync(process.execPath, ["scripts/smoke.mjs", origin, host], {
         stdio: "inherit",
-        env: {
-          ...process.env,
-          CONTAINER_PORT: String(port),
-          TEST_DATABASE: "1",
-        },
       });
+      if (!host && process.argv.includes("--browser")) {
+        execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            CONTAINER_PORT: String(port),
+            TEST_DATABASE: "1",
+          },
+        });
+      }
+    } finally {
+      run("stop", name);
     }
-  } finally {
-    run("stop", name);
   }
 } finally {
   db.cleanup();

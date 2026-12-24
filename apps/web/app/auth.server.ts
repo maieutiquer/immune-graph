@@ -3,6 +3,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { Pool } from "pg";
 
 import { authSchema } from "./auth-config.server.ts";
+import { hostedOrigin } from "./origin.server.ts";
 
 function googleCredentials(raw: string | undefined, callback: string) {
   if (!raw) return;
@@ -97,11 +98,7 @@ export function createServices(testMail?: Mail) {
     )
       throw new Error("Expected local database and origin");
   } else if (
-    !["production", "staging"].includes(process.env.APP_ENV ?? "") ||
-    baseURL !==
-      (process.env.APP_ENV === "staging"
-        ? "https://staging.immuneroutes.org"
-        : "https://immuneroutes.org") ||
+    baseURL !== hostedOrigin(process.env.APP_ENV) ||
     !url.password ||
     !url.hostname.split(".")[0].endsWith("-pooler") ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||

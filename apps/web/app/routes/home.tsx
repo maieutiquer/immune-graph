@@ -39,6 +39,7 @@ import {
   readState,
   steps,
 } from "../journey";
+import { hostedOrigin } from "../origin.server";
 import type { Route } from "./+types/home";
 
 export function loader() {
@@ -54,6 +55,10 @@ export function shouldRevalidate() {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+  // React Router compares hosts. Require the exact HTTPS origin as well.
+  const origin = hostedOrigin(process.env.APP_ENV);
+  if (origin && request.headers.get("Origin") !== origin)
+    throw new Response("Bad Request", { status: 400 });
   if (
     request.method !== "POST" ||
     !request.headers

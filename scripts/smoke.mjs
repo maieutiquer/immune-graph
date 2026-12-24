@@ -39,13 +39,17 @@ while (true) {
     await sleep(1000);
   }
 }
-const ready = await get("/readyz");
-assert.equal(
-  ready.status,
-  200,
-  "Database or authentication configuration unavailable",
-);
-assert.equal((await ready.json()).status, "ready");
+// Simulated hosted containers are deliberately given no credentials.
+// Always check readiness for the local test database and live deployments.
+if (!proxyHost) {
+  const ready = await get("/readyz");
+  assert.equal(
+    ready.status,
+    200,
+    "Database or authentication configuration unavailable",
+  );
+  assert.equal((await ready.json()).status, "ready");
+}
 const page = await get("/?step=4&view=anatomy");
 assert.equal(page.status, 200);
 const html = await page.text();
@@ -56,31 +60,47 @@ assert.equal(asset.status, 200);
 assert.match(asset.headers.get("content-type") ?? "", /^image\/svg\+xml/);
 await asset.body.cancel();
 
-function quiz(from) {
+function quiz(from, forwardedHost = proxyHost) {
   return get("/_.data?index&step=5", {
     method: "POST",
     headers: {
-      Origin: from,
-      ...(proxyHost
-        ? { "X-Forwarded-Proto": "https", "X-Forwarded-Host": proxyHost }
+      ...(from ? { Origin: from } : {}),
+      ...(forwardedHost
+        ? { "X-Forwarded-Proto": "https", "X-Forwarded-Host": forwardedHost }
         : {}),
     },
     body: new URLSearchParams({ answer: "1" }),
   });
 }
 const response = await quiz(origin);
-assert.equal(response.status, 200, "Quiz action failed. Check PUBLIC_HOST");
+assert.equal(
+  response.status,
+  200,
+  "Quiz action failed. Check the runtime origin",
+);
 const result = await response.text();
 assert.match(result, /"correct"/);
 assert.match(result, /MHC II/);
-if (publicHost) {
-  const unexpected = await quiz("https://unrelated.invalid");
-  assert.equal(unexpected.status, 400, "Unlisted quiz origin was not rejected");
-  await unexpected.body.cancel();
+if (loopback) {
+  const foreign = "unrelated.invalid";
+  const invalidOrigins = ["https://" + foreign];
+  if (proxyHost)
+    invalidOrigins.push(
+      proxyHost === "immuneroutes.org"
+        ? "https://staging.immuneroutes.org"
+        : "https://immuneroutes.org",
+      "http://" + proxyHost,
+      url.origin,
+      "",
+    );
+  for (const from of invalidOrigins) {
+    const unexpected = await quiz(from, foreign);
+    assert.equal(
+      unexpected.status,
+      400,
+      "Unexpected quiz origin accepted: " + from,
+    );
+    await unexpected.body.cancel();
+  }
 }
-console.log(
-  "Passed health, database, server rendering, artwork and quiz checks for",
-  url.origin,
-  "with origin",
-  origin,
-);
+console.log("Passed smoke checks for", url.origin, "with origin", origin);

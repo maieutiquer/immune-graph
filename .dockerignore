@@ -5,6 +5,7 @@
 !pnpm-workspace.yaml
 !apps/web/package.json
 !apps/web/react-router.config.ts
+!apps/web/server.mjs
 !apps/web/vite.config.ts
 !apps/web/tsconfig.json
 !apps/web/app/**/*.ts

@@ -1,15 +1,19 @@
 name: CI
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:
       release:
-        description: The calling workflow builds and tests its own production image.
+        description: Pass the tested OCI archive to this run’s deployment jobs.
         type: boolean
         default: false
+
+    outputs:
+      artifact_id:
+        value: ${{ jobs.container.outputs.artifact_id }}
+      digest:
+        value: ${{ jobs.container.outputs.digest }}
 
 permissions:
   contents: read
@@ -33,8 +37,9 @@ jobs:
           docker run --rm --network none --read-only --cap-drop=ALL \
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
             rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-            /workflows/ci.yml /workflows/deploy.yml
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+            /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
+      - &pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           node-version-file: .node-version
           require-lockfile: true
@@ -42,8 +47,7 @@ jobs:
       - run: pnpm audit engines
       - run: pnpm peers check
       - run: pnpm run check
-      - run: pnpm --filter web exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e
+      - run: pnpm run test:email
 
   terraform:
     name: Terraform
@@ -51,8 +55,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - *checkout
-      - &node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -63,12 +66,55 @@ jobs:
       - run: node scripts/check-infra.mjs
 
   container:
-    name: Container
-    # The release job builds and tests its own image with the actual public hostname.
-    if: ${{ !inputs.release }}
+    name: Image and desktop Chrome
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      IMAGE: immune-graph:ci
     steps:
       - *checkout
-      - *node
-      - run: node scripts/test-container.mjs
+      - *pnpm
+      - name: Check runner tools
+        run: |
+          google-chrome --version
+          docker compose version
+          skopeo --version
+      - name: Build a single Linux image and load it for testing
+        id: build
+        run: |
+          archive="$RUNNER_TEMP/image.tar"
+          docker buildx create --use --driver docker-container
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --output "type=oci,dest=$archive" .
+          skopeo inspect --raw "oci-archive:$archive" > "$RUNNER_TEMP/manifest.json"
+          config=$(jq -er '.config.digest' "$RUNNER_TEMP/manifest.json")
+          digest="sha256:$(sha256sum "$RUNNER_TEMP/manifest.json" | cut -d' ' -f1)"
+          skopeo copy "oci-archive:$archive" "docker-daemon:$IMAGE"
+          [[ "$(docker image inspect --format '{{.Id}}' "$IMAGE")" == "$config" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image for $GITHUB_SHA · $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run smoke checks and Playwright against this image and disposable Postgres
+        env:
+          SKIP_BUILD: 'true'
+        run: node scripts/test-container.mjs --browser
+      - name: Attach failure traces from non-account tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chrome-traces-${{ github.run_attempt }}
+          path: apps/web/test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Save the tested image for both deployments
+        id: upload
+        if: inputs.release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

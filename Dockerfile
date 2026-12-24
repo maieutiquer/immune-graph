@@ -13,8 +13,6 @@ COPY packages/typescript-config/package.json packages/typescript-config/
 RUN pnpm install --frozen-lockfile
 COPY packages/ packages/
 COPY apps/web/ apps/web/
-# Public hostname only. React Router compiles its HTTPS action allowlist into the server.
-ARG PUBLIC_HOST
 RUN pnpm --filter web run build
 RUN pnpm --filter web deploy --prod --prefer-offline --frozen-lockfile --ignore-scripts /out
 
@@ -24,6 +22,8 @@ WORKDIR /app
 COPY --from=build /out/package.json ./
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/build ./build
+COPY --from=build /app/apps/web/server.mjs ./
+COPY --from=build /app/apps/web/app/origin.server.ts ./app/
 USER 65532:65532
 EXPOSE 8080
-CMD ["./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]
+CMD ["./node_modules/@react-router/serve/bin.cjs", "./server.mjs"]

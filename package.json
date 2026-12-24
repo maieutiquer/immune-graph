@@ -9,6 +9,7 @@
     "check-types": "turbo run check-types",
     "typecheck": "pnpm run check-types",
     "test": "turbo run test",
+    "test:email": "node scripts/dev.mjs --test --db-only",
     "test:e2e": "node scripts/dev.mjs --test",
     "preview": "pnpm --filter web run preview",
     "docs": "node scripts/architecture.mjs",

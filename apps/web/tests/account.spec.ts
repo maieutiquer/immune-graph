@@ -6,8 +6,10 @@ test.skip(
   process.env.TEST_DATABASE !== "1",
   "Requires an isolated test database",
 );
-// Login traces would capture session cookies and submitted passwords.
-test.use({ trace: "off" });
+// Login traces would capture session cookies and submitted passwords. Retrying
+// a failed sign-up would also consume another attempt in the shared test DB.
+test.use({ trace: "off", screenshot: "off", video: "off" });
+test.describe.configure({ retries: 0 });
 
 const endpoint = "/api/account";
 
@@ -35,6 +37,7 @@ async function createAccount(page: Page, name: string) {
 async function readAccount(page: Page) {
   const response = await page.request.get(endpoint);
   expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
   return response.json();
 }
 
@@ -56,7 +59,7 @@ test("saved views are private and survive signing out and back in", async ({
   page,
   browser,
   baseURL,
-  isMobile,
+  viewport,
 }) => {
   const place = "step=3&scene=2&topic=bcr";
   await page.goto("/?" + place + "&answer=1#private");
@@ -90,25 +93,23 @@ test("saved views are private and survive signing out and back in", async ({
     passwordLogin: true,
   });
 
-  // Exercise a simultaneous, independent session once across the browser matrix.
-  if (!isMobile) {
-    const other = await browser.newPage({ baseURL });
-    try {
-      await other.goto("/?step=2");
-      await expect(readAccount(other)).resolves.toMatchObject({
-        user: null,
-        place: null,
-      });
-      const second = await createAccount(other, "Morgan");
-      await savePlace(other);
-      await expect(readAccount(other)).resolves.toMatchObject({
-        user: { email: second.email },
-        place: "step=2",
-      });
-      await expect(readAccount(page)).resolves.toMatchObject(saved);
-    } finally {
-      await other.close();
-    }
+  const otherSession = await browser.newContext({ baseURL, viewport });
+  try {
+    const other = await otherSession.newPage();
+    await other.goto("/?step=2");
+    await expect(readAccount(other)).resolves.toMatchObject({
+      user: null,
+      place: null,
+    });
+    const second = await createAccount(other, "Morgan");
+    await savePlace(other);
+    await expect(readAccount(other)).resolves.toMatchObject({
+      user: { email: second.email },
+      place: "step=2",
+    });
+    await expect(readAccount(page)).resolves.toMatchObject(saved);
+  } finally {
+    await otherSession.close();
   }
 
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -127,8 +128,24 @@ test("saved views are private and survive signing out and back in", async ({
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const login = page.getByRole("dialog", { name: "Sign in" });
   await login.getByLabel("Email", { exact: true }).fill(email);
-  await login.getByLabel("Password", { exact: true }).fill(password);
-  await login.getByRole("button", { name: "Sign in", exact: true }).click();
+  const field = login.getByLabel("Password", { exact: true });
+  const submit = login.getByRole("button", { name: "Sign in", exact: true });
+  await field.fill(randomUUID());
+  await submit.click();
+  await expect(login.getByRole("alert")).toContainText("couldn’t sign you in");
+  await expect(readAccount(page)).resolves.toMatchObject({
+    user: null,
+    place: null,
+  });
+  await field.fill(password);
+  const signingIn = page.waitForResponse("**/api/auth/sign-in/email");
+  await submit.click();
+  const response = await signingIn;
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(
+    await page.evaluate(() => document.cookie.includes("session_token=")),
+  ).toBe(false);
   await page.getByRole("button", { name: "Resume saved view" }).click();
   await expect(page).toHaveURL("/?" + place);
   await expect(
@@ -138,6 +155,56 @@ test("saved views are private and survive signing out and back in", async ({
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Your account" }),
+  ).toBeVisible();
+});
+
+test("a second tab cannot save after the first tab signs out", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await createAccount(page, "Riley");
+  const second = await context.newPage();
+  await second.goto("/?step=4&view=anatomy");
+  await second.getByRole("button", { name: "Account", exact: true }).click();
+  const account = second.getByRole("dialog", { name: "Your account" });
+  await expect(account).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  const saving = second.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === endpoint,
+  );
+  await account.getByRole("button", { name: "Save my place" }).click();
+  expect((await saving).status()).toBe(401);
+  await expect(account.getByRole("alert")).toContainText(
+    "couldn’t save your place",
+  );
+  await account.getByRole("button", { name: "Close" }).click();
+  await expect(
+    second.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await expect(second).toHaveURL("/?step=4&view=anatomy");
+});
+
+test("an unavailable account service leaves the atlas usable", async ({
+  page,
+}) => {
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 503, json: null }),
+  );
+  await page.goto("/?step=2");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toContainText(
+    "Accounts are unavailable",
+  );
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Display a fragment" }),
   ).toBeVisible();
 });
 
@@ -174,9 +241,12 @@ test("Google sign-in starts a local callback flow without contacting Google", as
   await expect(dialog.getByLabel("Password", { exact: true })).toHaveCount(0);
   await expect(dialog.getByText("Create account")).toHaveCount(0);
   await google.click();
-  await expect(page).toHaveURL(
-    /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/,
-  );
+  await expect
+    .poll(() => {
+      const target = new URL(page.url());
+      return target.origin + target.pathname;
+    })
+    .toBe("https://accounts.google.com/o/oauth2/v2/auth");
   const params = new URL(page.url()).searchParams;
   expect(params.get("redirect_uri")).toBe(origin + "/api/auth/callback/google");
   expect(params.get("state")).toBeTruthy();

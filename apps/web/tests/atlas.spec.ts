@@ -50,8 +50,28 @@ test("inspect the B cell, return to the journey and answer the question", async 
   }
 
   await page.getByRole("radio", { name: answers[1] }).check();
+  const action = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/_.data",
+  );
   await page.getByRole("button", { name: /check answer/i }).click();
-  await expect(page.getByText(/^Correct\b/)).toBeVisible();
+  const result = await action;
+  expect(result.status()).toBe(200);
+  expect(result.request().postDataJSON()).toEqual({ answer: "1" });
+  const feedback = page.getByRole("status");
+  await expect(feedback).toContainText("Correct!");
+  await expect(feedback).toContainText("MHC II");
+  await expect(page).toHaveURL("/?step=5");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Share link" })).toHaveValue(
+    page.url(),
+  );
+  await page.reload();
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Check answer" }),
+  ).toBeDisabled();
 });
 
 test("Escape and backdrop clicks dismiss a dialog without losing the step", async ({
@@ -166,8 +186,6 @@ test("the network, library and capture scene share working SVG symbols", async (
     await expectArtwork(page.locator("aside .topics"), id, 15);
   }
 
-  const menu = page.getByRole("button", { name: "Menu", exact: true });
-  if (await menu.isVisible()) await menu.click();
   await page.getByRole("button", { name: "Library", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Atlas library" });
   await expect(library).toBeVisible();

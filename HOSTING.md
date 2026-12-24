@@ -40,7 +40,7 @@ Yes, within limits. The optional email service needs a domain you control. Publi
 1. Open [New project](https://console.cloud.google.com/projectcreate). Name it **Immune Graph Staging** or **Immune Graph Production**, select billing and **No organization** for a personal project if offered, then **Create**. Copy the generated **Project ID**. In [Billing → My projects](https://console.cloud.google.com/billing/projects), confirm the account. To attach it, click **⋮ → Change billing → select account → Set account**. Use an account with permission to enable APIs, manage IAM and allow [public access](https://docs.cloud.google.com/run/docs/authenticating/public).
 2. Optional [spend cap](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) where available. Select this project → **Billing → Budgets & alerts → Create new budget → Spend cap enforcement**. Choose this project and **Cloud Run**, enter an affordable monthly target and click **Next → Finish**. Enforcement can lag and can pause Cloud Run based on gross costs before credits. Other products remain billable.
 3. Sign up for [Neon Free](https://console.neon.tech). Select the intended Free organization. Copy its ID (`org-…`) from **Settings**. Under **Settings → API keys** create a temporary [organization API key](https://neon.com/docs/manage/api-keys). Keep it in a password manager. Terraform will create the database project in step 3. If onboarding already created your intended project, use the console alternative below and skip the API key.
-4. In [GitHub → Settings → Environments](https://github.com/maieutiquer/immune-graph/settings/environments), click **New environment**. Enter exactly `staging` or `production` → **Configure environment**. Under **Deployment branches and tags**, select **Selected branches and tags → Add deployment branch or tag rule → Branch**, enter `main` and save. Protect `main`. Add a required reviewer for production if another maintainer can approve it.
+4. In [GitHub → Settings → Environments](https://github.com/maieutiquer/immune-graph/settings/environments), click **New environment**. Enter exactly `staging` or `production` → **Configure environment**. Under **Deployment branches and tags**, select **Selected branches and tags → Add deployment branch or tag rule → Branch**, enter `main` and save. Protect `main`. For production, require a reviewer. A sole owner can select their own account and allow self-review. Leave staging without required reviewers.
 
 For a [private repository on GitHub Free](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), skip GitHub setup, set `use_github=false` below and use [operator deployment](#operator-deployment) after step 4.
 
@@ -122,7 +122,7 @@ url=$(bootstrap output -raw service_url)
 echo "$url/api/auth/callback/google"
 ```
 
-[Bootstrap](./infrastructure/terraform/bootstrap) creates the registry, state bucket, runtime account, secret containers and dashboard. GitHub mode also creates a short-lived identity path restricted to this repository, environment and manual workflow on `main`. Back up `bootstrap/terraform.tfstate.d/<workspace>/terraform.tfstate` securely outside the checkout, or `bootstrap/terraform.tfstate` for default. Never commit state, plans, credentials or local variables.
+[Bootstrap](./infrastructure/terraform/bootstrap) creates the registry, state bucket, runtime account, secret containers and dashboard. GitHub mode also creates a short-lived identity path restricted to this repository, environment and the dispatched `deploy.yml` workflow on `main`. Back up `bootstrap/terraform.tfstate.d/<workspace>/terraform.tfstate` securely outside the checkout, or `bootstrap/terraform.tfstate` for default. Never commit state, plans, credentials or local variables.
 
 ## 4. Set up Google login and Neon
 
@@ -203,9 +203,13 @@ gh api "repos/$repo/commits/main" --jq .sha
 
 Alternatively use **Settings → Environments → target → Environment variables → Add environment variable**. Match the first six names to `bootstrap output` without display quotes, then enter the three numeric versions.
 
-1. Review the printed commit and check its [CI](https://github.com/maieutiquer/immune-graph/actions/workflows/ci.yml) result. Open [Actions → Deploy → Run workflow](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml).
-2. Choose branch `main` and environment `staging` first. Paste the SHA into `approved_sha`, leave `rollback_digest` blank and start the run. Approve if prompted. Allow a few minutes for new Google permissions to propagate.
-3. GitHub tests and builds an image for this hostname, signs in through federation and applies [the service configuration](./infrastructure/terraform/service) by digest. On creation the smoke test targets the new `run.app` endpoint with the intended browser origin. Complete DNS and TLS in step 6. Subsequent releases test the custom URL directly. Save the successful run's digest. Production uses a separate build from the same reviewed commit. If `main` advanced, review and test its new tip on staging first.
+### Release and approve
+
+1. A merge or direct push to `main` starts [Deploy](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) through [Start release](./.github/workflows/main.yml). The small launcher dispatches the pushed SHA to match the existing Google identity policy. Open the **Deploy** run for the actual test and release results. Pull requests run only [CI](./.github/workflows/ci.yml).
+2. CI checks the app, database integration and Terraform. It builds one Linux AMD64 OCI image, loads it into Docker, checks its image ID and tests it with disposable Compose Postgres and the Ubuntu runner’s Chrome Stable at 1280 × 720. Login tests disable tracing. The tested archive stays in this run for seven days. The image contains no environment credentials.
+3. [Release image](./.github/workflows/release.yml) validates the manifest digest, publishes it unchanged into the staging registry and applies Terraform. It checks the Cloud Run revision and the public URL. For a brand new service, complete step 6 before relying on its custom domain.
+4. Try [staging](https://staging.immuneroutes.org). In that same **Deploy** run choose **Review deployments → production → Approve and deploy**. The protected job publishes the same digest to the production project and runs the same checks. Production stays unchanged until approval. A newer `main` invalidates old approvals.
+5. For initial setup, an expired artifact or a configuration-only release, choose **Deploy → Run workflow**, select `main`, paste the current full commit ID into `approved_sha` and leave both rollback fields at their defaults. This runs the whole pipeline. If only staging is configured, wait to approve until production is prepared.
 
 ## 6. Revoke temporary access and verify
 
@@ -235,7 +239,7 @@ Sign in with Google, save a bookmark, sign out, then sign back in to resume. No 
 
 Use separate sending subdomains of `immuneroutes.org` to isolate mail settings from the website.
 
-1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Replace `example.org` with your domain. Verify `staging-auth.example.org` for staging and `auth.example.org` for production, each separately.
+1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Verify `staging-auth.immuneroutes.org` and `auth.immuneroutes.org` separately. Use enforced TLS for both senders.
 2. Open **Records**. In your DNS provider, add the [sending records](https://resend.com/docs/add-a-domain) exactly as shown for DKIM and SPF (TXT and MX or CNAME, including priority where shown). Keep CNAME records DNS-only and leave existing root mail records alone. Wait for **Verified**. DNS changes can take up to 72 hours. Leave click and open tracking off.
 3. In [Resend → API Keys](https://resend.com/api-keys) choose **Create API Key**, name it for the environment, select [Sending access](https://resend.com/docs/create-an-api-key) and restrict it to that environment's verified subdomain. Create a separate key per environment.
 
@@ -243,8 +247,8 @@ Start with staging. In the step 3 Bash shell, reuse the `add_version` function f
 
 ```bash
 set +x
-domain=example.org
-[[ "$domain" != example.org && "$authver" =~ ^[1-9][0-9]*$ ]] || exit 1
+domain=immuneroutes.org
+[[ "$authver" =~ ^[1-9][0-9]*$ ]] || exit 1
 enable_email() {
   local sender key existing bundle
   sender="no-reply@auth.$domain"
@@ -286,8 +290,8 @@ registry=$(bootstrap output -raw image_repository)
 host=$(bootstrap output -raw public_host)
 image="$registry:manual-$(date -u +%Y%m%d%H%M%S)"
 pnpm run check
-pnpm --filter web exec playwright install chromium
-IMAGE="$image" PUBLIC_HOST="$host" pnpm run test:container --browser
+# Install Google Chrome Stable before running the browser checks.
+IMAGE="$image" pnpm run test:container --browser
 gcloud auth configure-docker "$region-docker.pkg.dev"
 push_log=$(docker push "$image")
 digest=$(awk '$2 == "digest:" {print $3}' <<< "$push_log")
@@ -317,7 +321,7 @@ Inspect the target, hostname, versions and digest. Stop on unexpected changes. T
 
 ## Updates, rollback and costs
 
-- **Updates.** For schema changes, back up Neon, inspect the migration and run `with_owner migrate` with the target's direct owner URL before deploying. Reuse the step 4 helper definition in a new Bash session with shell tracing off. Keep schema changes compatible with the live app. For ordinary releases repeat the dispatch in step 5 for staging, verify it, then repeat for production.
-- **Rollback.** A failed public check can mean the new revision is already live. Dispatch the same environment with the current reviewed SHA and the previous successful `sha256:…` in `rollback_digest`. Operators can set `digest` to that retained value and repeat from `service_tf init`. An image rollback preserves the current database, secrets and infrastructure. If the image expired, revert the code and release again. Never replace Terraform state to roll back.
+- **Updates.** For schema changes, back up Neon, inspect the migration and run `with_owner migrate` with the target's direct owner URL before deploying. Reuse the step 4 helper definition in a new Bash session with shell tracing off. Keep schema changes compatible with the live app. For ordinary releases merge to `main`, verify staging, then approve production in the resulting Deploy run.
+- **Rollback.** A failed public check can mean the new revision is already live. In **Deploy → Run workflow**, supply the current main SHA, select `rollback_environment` and enter a retained, previously successful project-local `sha256:…` in `rollback_digest`. This retests the retained image and targets only that environment. Production still requires approval. Older images built for a single hostname may fail the new two-origin checks. Revert the affected code on main if needed. Operators can set `digest` to that retained value and repeat from `service_tf init`. An image rollback preserves the current database, secrets and infrastructure. If the image expired, revert the code and release again. Never replace Terraform state to roll back.
 - **Monitoring.** In **Monitoring → Dashboards → Immune Graph (region)** inspect status classes and p95 latency. In Logs Explorer filter `resource.type="cloud_run_revision" resource.labels.service_name="immune-graph" httpRequest.status>=500`. Remove the status filter for startup failures. Check **Billing → Reports** for actual charges.
 - **Retirement.** Disable releases first. Only after backing up and confirming the dedicated project can be deleted, use [IAM & Admin → Settings → Shut down](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects). This can permanently remove images and state. Retire the separate Neon project independently.

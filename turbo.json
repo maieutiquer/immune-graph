@@ -5,8 +5,7 @@
     "build": {
       "dependsOn": ["^build", "check-types", "test"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["build/**"],
-      "env": ["PUBLIC_HOST"]
+      "outputs": ["build/**"]
     },
     "//#lint": {
       "dependsOn": ["web#check-types"]
