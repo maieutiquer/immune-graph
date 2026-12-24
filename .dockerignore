@@ -1,0 +1,26 @@
+# Allow files only. Re-including a parent directory also admits its descendants.
+**
+!package.json
+!package-lock.json
+!apps/web/package.json
+!apps/web/react-router.config.ts
+!apps/web/vite.config.ts
+!apps/web/tsconfig.json
+!apps/web/app/**/*.ts
+!apps/web/app/**/*.tsx
+!apps/web/app/**/*.css
+!apps/web/public/**/*.svg
+!apps/web/public/**/*.webp
+!packages/*/package.json
+!packages/typescript-config/base.json
+!packages/typescript-config/react-library.json
+!packages/*/src/**/*.ts
+!packages/*/src/**/*.tsx
+
+# These can occur even inside a source directory.
+**/node_modules/**
+**/.*
+**/*.local.*
+**/*.test.*
+**/*.spec.*
+**/*.tsbuildinfo

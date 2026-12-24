@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# React Router's Node starter, adapted for npm workspaces.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS manifests
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/
+COPY packages/knowledge-base/package.json packages/knowledge-base/
+COPY packages/visualisations/package.json packages/visualisations/
+COPY packages/eslint-config/package.json packages/eslint-config/
+COPY packages/typescript-config/package.json packages/typescript-config/
+
+FROM manifests AS production-dependencies
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
+
+FROM manifests AS build
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY packages/ packages/
+COPY apps/web/ apps/web/
+# Public hostname only. React Router compiles its HTTPS action allowlist into the server.
+ARG PUBLIC_HOST
+RUN npm run build -w web
+
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS runtime
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
+WORKDIR /app/apps/web
+COPY --from=production-dependencies /app/node_modules /app/node_modules
+COPY --from=build /app/apps/web/package.json ./
+COPY --from=build /app/apps/web/build ./build
+USER 65532:65532
+EXPOSE 8080
+CMD ["/app/node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]

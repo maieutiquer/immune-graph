@@ -1,0 +1,104 @@
+variable "project_id" {
+  description = "Dedicated Google Cloud project ID."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
+    error_message = "Use an existing project ID, not a number."
+  }
+}
+
+variable "region" {
+  type    = string
+  default = "europe-west4"
+  validation {
+    condition     = can(regex("^[a-z]+-[a-z]+[0-9]+$", var.region))
+    error_message = "Use a Google Cloud region, e.g. europe-west4."
+  }
+}
+
+data "google_project" "target" {
+  project_id = var.project_id
+}
+
+locals {
+  name             = "immune-graph"
+  host_label       = "${local.name}-${data.google_project.target.number}"
+  public_host      = "${local.host_label}.${var.region}.run.app"
+  image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"
+}
+
+output "public_host" {
+  value = local.public_host
+  precondition {
+    condition     = length(local.host_label) <= 63
+    error_message = "Cloud Run deterministic hostname exceeds its DNS label limit."
+  }
+}
+
+output "service_url" {
+  value = "https://${local.public_host}"
+}
+
+variable "image" {
+  type        = string
+  description = "Artifact Registry image by full SHA-256 digest."
+  validation {
+    condition     = startswith(var.image, "${local.image_repository}@") && can(regex("^sha256:[a-f0-9]{64}$", trimprefix(var.image, "${local.image_repository}@")))
+    error_message = "Deploy only this project's immune-graph image by immutable SHA-256 digest."
+  }
+}
+
+resource "google_cloud_run_v2_service" "app" {
+  name                 = local.name
+  location             = var.region
+  ingress              = "INGRESS_TRAFFIC_ALL"
+  invoker_iam_disabled = true
+  deletion_protection  = true
+
+  scaling {
+    min_instance_count = 0
+    max_instance_count = 2
+  }
+
+  template {
+    service_account                  = "immune-graph-runtime@${var.project_id}.iam.gserviceaccount.com"
+    timeout                          = "30s"
+    max_instance_request_concurrency = 40
+    containers {
+      image = var.image
+
+      ports {
+        container_port = 8080
+      }
+
+      resources {
+        cpu_idle          = true
+        startup_cpu_boost = false
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+      }
+
+      startup_probe {
+        initial_delay_seconds = 0
+        timeout_seconds       = 2
+        period_seconds        = 3
+        failure_threshold     = 10
+        http_get {
+          path = "/healthz"
+          port = 8080
+        }
+      }
+    }
+  }
+
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
+  }
+}
+
+output "deployed_image" {
+  value = google_cloud_run_v2_service.app.template[0].containers[0].image
+}

@@ -1,0 +1,90 @@
+export type View = "network" | "anatomy" | "mechanism";
+export type AtlasState = {
+  view: View;
+  step: number;
+  topic: string;
+  evidence: boolean;
+  vector: boolean;
+  scene: number;
+};
+
+export const steps = [
+  {
+    title: "Meet the players",
+    view: "network",
+    items: ["bcell", "tcell", "antigen"],
+    concepts: ["comparison", "capture", "recognition"],
+  },
+  {
+    title: "Capture the protein",
+    view: "mechanism",
+    items: ["bcr", "antigen"],
+    concepts: ["capture"],
+  },
+  {
+    title: "Display a fragment",
+    view: "mechanism",
+    items: ["peptide", "mhc"],
+    concepts: ["processing"],
+  },
+  {
+    title: "Recognise the pair",
+    view: "mechanism",
+    items: ["tcr", "priming", "location"],
+    concepts: ["recognition", "comparison"],
+  },
+  {
+    title: "Check your understanding",
+    view: "network",
+    items: [],
+    concepts: ["comparison"],
+  },
+] as const;
+
+export function readState(
+  params: URLSearchParams,
+  catalog: object,
+): AtlasState {
+  const num = Number(params.get("step"));
+  const step =
+    Number.isInteger(num) && num >= 1 && num <= steps.length ? num : 1;
+  const requested = params.get("view");
+  const view =
+    requested === "network" ||
+    requested === "mechanism" ||
+    requested === "anatomy"
+      ? requested
+      : steps[step - 1].view;
+  const scene = Number(params.get("scene"));
+  const topic = params.get("topic") || "";
+  return {
+    step,
+    vector: params.get("art") === "vector",
+    scene: [2, 3, 4].includes(scene) ? scene : defaultScene(step),
+    view,
+    topic: Object.hasOwn(catalog, topic) ? topic : "",
+    evidence: params.get("evidence") === "1",
+  };
+}
+
+export function defaultScene(step: number) {
+  return step === 2 || step === 3 ? step : 4;
+}
+
+export function linkState(state: AtlasState) {
+  const params = new URLSearchParams();
+  if (state.step !== 1) params.set("step", String(state.step));
+  if (state.view !== steps[state.step - 1].view) params.set("view", state.view);
+  if (state.scene !== defaultScene(state.step))
+    params.set("scene", String(state.scene));
+  if (state.vector) params.set("art", "vector");
+  if (state.topic) params.set("topic", state.topic);
+  if (state.evidence) params.set("evidence", "1");
+  return params;
+}
+
+export const answers = [
+  "Both receptors bind the same patch on the intact protein.",
+  "The B cell binds the folded protein. The T cell recognises a peptide from it on MHC II.",
+  "The helper T cell binds a free peptide released by the B cell.",
+];

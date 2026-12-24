@@ -1,0 +1,571 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  useSearchParams,
+  useFetcher,
+  useLocation,
+  useNavigate,
+} from "react-router";
+import {
+  BookOpen,
+  ChevronRight,
+  Route as RouteIcon,
+  ArrowRight,
+  ArrowLeft,
+  List,
+  Search,
+  Share2,
+  CircleHelp,
+  Compass,
+  Library,
+  ExternalLink,
+  RotateCcw,
+  Microscope,
+  CornerUpLeft,
+  MapPin,
+  CircleCheck,
+  Info,
+  Menu,
+} from "lucide-react";
+import { entries, claims } from "@repo/knowledge-base";
+import {
+  steps,
+  answers,
+  readState,
+  linkState,
+  defaultScene,
+  type AtlasState,
+} from "../journey";
+import type { Route } from "./+types/home";
+import { Dialog, Topics, Share } from "../Controls";
+import { Canvas } from "../Canvas";
+
+export function loader() {
+  return { entries, claims };
+}
+// Atlas content is immutable within a build. Panning and navigating never need a refetch.
+export function shouldRevalidate() {
+  return false;
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  if (
+    request.method !== "POST" ||
+    !request.headers
+      .get("content-type")
+      ?.startsWith("application/x-www-form-urlencoded")
+  )
+    return { correct: false, text: "Use the quiz form to submit an answer." };
+  const form = await request.formData();
+  const answer = form.get("answer");
+  if (answer === "1")
+    return { correct: true, text: entries.comparison.description };
+  if (answer === "0")
+    return {
+      correct: false,
+      text: "Compare the folded protein with the fragment shown on MHC II. Do both receptors bind the intact protein?",
+    };
+  if (answer === "2")
+    return {
+      correct: false,
+      text: "Look at the B-cell surface again. What holds the peptide in place for the helper T cell?",
+    };
+  return { correct: false, text: "Choose an answer before checking." };
+}
+
+type Panel =
+  "journeys" | "library" | "search" | "share" | "help" | "menu" | null;
+
+const related: Record<string, string[]> = {
+  bcell: ["bcr", "capture", "processing"],
+  tcell: ["tcr", "recognition", "priming"],
+  antigen: ["capture", "peptide"],
+  recognition: ["tcr", "mhc", "comparison"],
+  processing: ["peptide", "mhc", "recognition"],
+  capture: ["bcr", "processing"],
+  location: ["priming", "recognition"],
+  comparison: ["capture", "recognition"],
+  priming: ["location", "tcell"],
+  bcr: ["capture", "antigen"],
+  mhc: ["peptide", "recognition"],
+  peptide: ["processing", "mhc"],
+  tcr: ["tcell", "recognition"],
+};
+function Quiz({ restart }: { restart: () => void }) {
+  const fetcher = useFetcher<typeof action>();
+  const [answer, setAnswer] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const result =
+    submitted === answer && fetcher.state === "idle" && fetcher.data;
+  return (
+    <fetcher.Form method="post" onSubmit={() => setSubmitted(answer)}>
+      <fieldset disabled={fetcher.state !== "idle"}>
+        <legend>What does each cell recognise?</legend>
+        {answers.map((option, i) => (
+          <label className="option" key={option}>
+            <input
+              type="radio"
+              name="answer"
+              value={i}
+              checked={answer === String(i)}
+              onChange={() => setAnswer(String(i))}
+            />
+            {option}
+          </label>
+        ))}
+      </fieldset>
+      {result && (
+        <div role="status" className="result">
+          <strong>{result.correct ? "Correct!" : "Try again"}</strong>{" "}
+          {result.text}
+        </div>
+      )}
+      {result && result.correct ? (
+        <button className="primary" type="button" onClick={restart}>
+          <RotateCcw />
+          Restart journey
+        </button>
+      ) : (
+        <button
+          className="primary"
+          disabled={!answer || fetcher.state !== "idle"}
+        >
+          Check answer
+          <ArrowRight />
+        </button>
+      )}
+    </fetcher.Form>
+  );
+}
+
+export default function Atlas({ loaderData }: Route.ComponentProps) {
+  const { entries: catalog, claims: evidence } = loaderData;
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const state = readState(params, catalog);
+  const { step, view, topic } = state;
+  const current = steps[step - 1];
+  const [panel, setPanel] = useState<Panel>(null);
+  const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const show = (next: Panel) => {
+    setFilter("");
+    setPanel(next);
+  };
+  const change = (next: Partial<AtlasState>, replace = false) => {
+    show(null);
+    const target = linkState({ ...state, evidence: false, ...next });
+    if (target.toString() !== params.toString())
+      setParams(target, {
+        preventScrollReset: true,
+        replace,
+        state: { openedEvidence: next.evidence },
+      });
+    if (!next.evidence && !state.evidence && (next.step || next.view))
+      window.scrollTo(0, 0);
+  };
+  const go = (n: number) => {
+    setExpanded(false);
+    change({
+      step: n,
+      scene: defaultScene(n),
+      view: steps[n - 1].view,
+      topic: "",
+    });
+  };
+  const inspect = (id: string) => {
+    setExpanded(false);
+    change({ topic: id });
+  };
+  const selected = catalog[topic];
+  const anatomy = ["location", "priming"].includes(topic);
+  const targetScene = ["capture", "antigen", "bcr"].includes(topic)
+    ? 2
+    : ["processing", "peptide", "mhc"].includes(topic)
+      ? 3
+      : 4;
+  const sceneVisible = anatomy
+    ? view === "anatomy"
+    : view === "mechanism" && state.scene === targetScene;
+  const ids = selected ? related[topic] : current.items;
+  const alternateView =
+    view !== current.view ||
+    (view === "mechanism" && state.scene !== defaultScene(step));
+  const contextTopic =
+    view === "anatomy"
+      ? "location"
+      : view === "network"
+        ? "comparison"
+        : state.scene === 2
+          ? "capture"
+          : state.scene === 3
+            ? "processing"
+            : "recognition";
+  const refs = [
+    ...new Set(
+      (selected
+        ? [topic]
+        : [
+            ...current.concepts,
+            ...current.items,
+            ...(view === "network"
+              ? ["capture", "processing", "recognition"]
+              : []),
+            contextTopic,
+          ]
+      ).flatMap((id) => catalog[id].claims),
+    ),
+  ];
+  const last = step === steps.length;
+  const matching = Object.keys(catalog).filter((id) =>
+    [catalog[id].title, catalog[id].kind, ...catalog[id].aliases].some((s) =>
+      s.toLowerCase().includes(filter.trim().toLowerCase()),
+    ),
+  );
+  useEffect(() => {
+    body.current?.scrollTo(0, 0);
+  }, [step, topic, view]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (state.evidence || panel) return;
+      if (e.key === "Escape") setExpanded(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        show("search");
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [state.evidence, panel]);
+  const menu = (
+    <>
+      <button
+        className="active"
+        onClick={() => {
+          setExpanded(false);
+          change({ view: "network", topic: "" });
+        }}
+      >
+        <Compass />
+        Explore
+      </button>
+      <button onClick={() => show("journeys")}>
+        <RouteIcon />
+        Journeys
+      </button>
+      <button onClick={() => show("library")}>
+        <Library />
+        Library
+      </button>
+    </>
+  );
+  return (
+    <>
+      <header>
+        <a className="brand" href="/">
+          <img src="/mark.svg" alt="" width="34" height="34" />
+          Immune Graph
+        </a>
+        <nav>{menu}</nav>
+        <div className="tools">
+          <button
+            className="search"
+            aria-label="Search atlas"
+            onClick={() => show("search")}
+          >
+            <Search />
+            <span>Search atlas...</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button
+            className="share"
+            aria-label="Share"
+            onClick={() => show("share")}
+          >
+            <Share2 />
+            <span>Share</span>
+          </button>
+          <button
+            className="square help"
+            aria-label="Help and about"
+            onClick={() => show("help")}
+          >
+            <CircleHelp />
+          </button>
+          <button
+            className="square hamburger"
+            aria-label="Menu"
+            onClick={() => show("menu")}
+          >
+            <Menu />
+          </button>
+        </div>
+      </header>
+      <main className={expanded ? "expanded" : ""}>
+        <Canvas
+          state={state}
+          change={change}
+          expanded={expanded}
+          toggle={() => setExpanded(!expanded)}
+        />
+        {!expanded && (
+          <aside aria-label="Guided journey">
+            <div className="journey-head">
+              <div className="between">
+                <span className="eyebrow">
+                  <RouteIcon />
+                  Guided journey
+                </span>
+                <button
+                  className="square list"
+                  title="All steps"
+                  aria-label="All steps"
+                  onClick={() => show("journeys")}
+                >
+                  <List />
+                </button>
+              </div>
+              <h1>Linked recognition</h1>
+              <div className="progress">
+                {steps.map(({ title }, i) => (
+                  <button
+                    title={title}
+                    key={title}
+                    className={step > i ? "filled" : ""}
+                    aria-label={"Step " + (i + 1) + ": " + title}
+                    aria-current={step === i + 1 ? "step" : undefined}
+                    onClick={() => go(i + 1)}
+                  />
+                ))}
+                <span>Step {step} of 5</span>
+              </div>
+            </div>
+            <div ref={body} className="body">
+              {selected && <span className="eyebrow">{selected.kind}</span>}
+              {!selected && alternateView && !last && (
+                <button className="subaction" onClick={() => go(step)}>
+                  <CornerUpLeft />
+                  Return to step {step}
+                </button>
+              )}
+              <h2 aria-live="polite">{selected?.title || current.title}</h2>
+              {last && !selected ? (
+                <Quiz restart={() => go(1)} />
+              ) : (
+                <>
+                  {alternateView && !selected && (
+                    <h3 className="context-heading">
+                      {catalog[contextTopic].title}
+                    </h3>
+                  )}
+                  <p>
+                    {selected?.description ||
+                      (alternateView
+                        ? catalog[contextTopic].description
+                        : step === 1
+                          ? "How do a B cell and a helper T cell work together? Follow one protein to find out."
+                          : step === 4
+                            ? catalog.comparison.description
+                            : catalog[current.concepts[0]].description)}
+                  </p>
+                  {selected && !sceneVisible && (
+                    <button
+                      className="subaction"
+                      onClick={() =>
+                        change(
+                          anatomy
+                            ? { view: "anatomy" }
+                            : { view: "mechanism", scene: targetScene },
+                        )
+                      }
+                    >
+                      {anatomy ? (
+                        <>
+                          <MapPin />
+                          See anatomy
+                        </>
+                      ) : (
+                        <>
+                          <Microscope />
+                          See mechanism
+                        </>
+                      )}
+                      <ArrowRight />
+                    </button>
+                  )}
+                  <h3>
+                    {selected
+                      ? "Related concepts"
+                      : step === 1 && view === "network"
+                        ? "In this view"
+                        : "Explore further"}
+                  </h3>
+                  <Topics
+                    vector={state.vector}
+                    ids={ids}
+                    catalog={catalog}
+                    select={inspect}
+                  />
+                </>
+              )}
+              <button
+                className="evidence"
+                onClick={() => change({ evidence: true })}
+              >
+                <BookOpen />
+                View evidence
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="footer">
+              {selected ? (
+                <button className="primary" onClick={() => go(step)}>
+                  <CornerUpLeft />
+                  Resume journey
+                </button>
+              ) : (
+                <>
+                  {step > 1 && (
+                    <button
+                      className="back"
+                      aria-label="Previous step"
+                      onClick={() => go(step - 1)}
+                    >
+                      <ArrowLeft />
+                      {last ? "Previous step" : ""}
+                    </button>
+                  )}
+                  {!last && (
+                    <button className="primary" onClick={() => go(step + 1)}>
+                      Next step
+                      <ArrowRight />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+        )}
+      </main>
+      {state.evidence && (
+        <Dialog
+          title="Evidence"
+          close={() =>
+            location.state?.openedEvidence
+              ? navigate(-1)
+              : change({ evidence: false }, true)
+          }
+        >
+          <p>Source passages checked. Independent scientific review pending.</p>
+          {refs.map((id) => {
+            const c = evidence[id];
+            return (
+              <article key={id}>
+                <div className="eyebrow">{id}</div>
+                <strong>{c.text}</strong>
+                <a href={c.url} target="_blank" rel="noreferrer">
+                  {c.source} <ExternalLink />
+                </a>
+                <small>{c.locator}</small>
+                <p>{c.limit}</p>
+              </article>
+            );
+          })}
+        </Dialog>
+      )}
+      {panel && (
+        <Dialog
+          key={panel}
+          title={
+            {
+              search: "Search atlas",
+              share: "Share this view",
+              help: "About Immune Graph",
+              library: "Atlas library",
+              journeys: "Guided journeys",
+              menu: "Menu",
+            }[panel]
+          }
+          close={() => show(null)}
+        >
+          {panel === "share" && <Share state={state} />}
+          {panel === "menu" && (
+            <div className="mobile-menu">
+              {menu}
+              <button onClick={() => show("help")}>
+                <CircleHelp />
+                Help and about
+              </button>
+            </div>
+          )}
+          {(panel === "search" || panel === "library") && (
+            <>
+              <input
+                type="search"
+                aria-label="Search terms"
+                placeholder="Search cells, molecules, interactions..."
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              {matching.length ? (
+                <Topics
+                  vector={state.vector}
+                  ids={matching}
+                  catalog={catalog}
+                  select={inspect}
+                />
+              ) : (
+                <p>No results. Try “B cell” or “MHC”.</p>
+              )}
+            </>
+          )}
+          {panel === "journeys" && (
+            <>
+              <h3>Linked recognition · 5 steps</h3>
+              {steps.map((s, i) => (
+                <button
+                  className="step-link"
+                  key={s.title}
+                  onClick={() => go(i + 1)}
+                >
+                  <span>{i + 1}</span>
+                  {s.title}
+                  {i + 1 === step ? <CircleCheck /> : <ChevronRight />}
+                </button>
+              ))}
+            </>
+          )}
+          {panel === "help" && (
+            <>
+              <div className="eyebrow">
+                <Info />
+                Educational prototype
+              </div>
+              <p>
+                Explore one example of a T-dependent response to a protein in a
+                lymph node. Independent scientific review is pending.
+              </p>
+              <p>
+                Select any cell, label or connection for details. Use View
+                evidence for sources. The library lists every concept in text.
+                Use Tab and Enter to explore with a keyboard.
+              </p>
+              <p>
+                Network arrows describe relationships. They don’t show movement,
+                timing or physical distances. Colours and receptor counts are
+                illustrative. Anatomy shows the meeting place and Mechanism
+                shows molecular contacts. Use Vector on the network to switch
+                from AI-generated illustrations to scalable drawings.
+              </p>
+              <button className="primary" onClick={() => show("library")}>
+                Open library
+                <ArrowRight />
+              </button>
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}

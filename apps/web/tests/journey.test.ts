@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { entries } from "@repo/knowledge-base";
+import { steps, linkState, readState, type View } from "../app/journey.ts";
+
+test("all steps reference real concepts and include evidence", () => {
+  for (const step of steps) {
+    for (const id of [...step.items, ...step.concepts]) {
+      assert.ok(entries[id]?.claims.length, id);
+    }
+  }
+});
+
+test("links preserve the step during detours, even when the default view is implicit", () => {
+  for (let step = 1; step <= steps.length; step++) {
+    for (const view of ["network", "anatomy", "mechanism"] as View[]) {
+      for (const scene of [2, 3, 4]) {
+        for (const topic of ["", ...Object.keys(entries)]) {
+          for (const vector of [true, false]) {
+            const state = {
+              step,
+              view,
+              topic,
+              vector,
+              scene,
+              evidence: !!topic,
+            };
+            assert.deepEqual(readState(linkState(state), entries), state);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("malformed public links recover safely", () => {
+  const parsed = readState(
+    new URLSearchParams(
+      "step=5.1&topic=__proto__&view=no&art=unknown&scene=500",
+    ),
+    entries,
+  );
+  assert.deepEqual(parsed, readState(new URLSearchParams(), entries));
+});

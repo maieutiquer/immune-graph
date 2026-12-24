@@ -1,0 +1,181 @@
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Reviewed main commit (full Git object ID)
+        type: string
+        required: true
+      rollback_digest:
+        description: Optional previous image digest (sha256 followed by a colon and 64 hex digits)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Check release request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require an explicit main revision and optional digest
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          ROLLBACK_DIGEST: ${{ inputs.rollback_digest }}
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$APPROVED_SHA" == "$GITHUB_SHA" ]] || {
+            echo "::error::Select main and supply the full SHA of its reviewed tip."
+            exit 1
+          }
+          [[ -z "$ROLLBACK_DIGEST" || "$ROLLBACK_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "::error::Invalid rollback digest."
+            exit 1
+          }
+          printf 'Main commit: %s\n\nImage: %s\n' "$GITHUB_SHA" "${ROLLBACK_DIGEST:-new build}" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    needs: review
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
+  release:
+    name: Release to Cloud Run
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment:
+      name: production
+      url: ${{ steps.apply.outputs.url }}
+    concurrency:
+      group: immune-graph-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      PUBLIC_HOST: ${{ vars.GCP_PUBLIC_HOST }}
+      TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+      TF_VAR_region: ${{ vars.GCP_REGION }}
+      STATE_BUCKET: ${{ vars.GCP_STATE_BUCKET }}
+      ROLLBACK_DIGEST: ${{ inputs.rollback_digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Select a project-local image
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || fail 'Checkout does not match the reviewed commit.'
+          [[ "$TF_VAR_project_id" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || fail 'Check GCP_PROJECT_ID.'
+          [[ "$TF_VAR_region" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || fail 'Check GCP_REGION.'
+          [[ "$PUBLIC_HOST" =~ ^immune-graph-([0-9]+)\.([a-z0-9-]+)\.run\.app$ ]] || fail 'Check GCP_PUBLIC_HOST.'
+          [[ "${BASH_REMATCH[2]}" == "$TF_VAR_region" && "$STATE_BUCKET" == "immune-graph-tfstate-${BASH_REMATCH[1]}" ]] ||
+            fail 'GCP_PUBLIC_HOST, GCP_REGION and GCP_STATE_BUCKET must describe the same target.'
+          registry="$TF_VAR_region-docker.pkg.dev"
+          repo="$registry/$TF_VAR_project_id/immune-graph/immune-graph"
+          {
+            echo "REGISTRY=$registry"
+            echo "REPOSITORY=$repo"
+            echo "IMAGE=$repo:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_ENV"
+
+      - name: Build once and smoke-test the release image
+        if: inputs.rollback_digest == ''
+        run: node scripts/test-container.mjs
+
+      - name: Reject stale approvals and reruns before cloud authentication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "::error::main has changed. Review the current commit before dispatching Deploy again."
+            exit 1
+          fi
+
+      - name: Obtain a short-lived access token with GitHub OIDC
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Push the tested image or retrieve a previous version
+        id: image
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "$REGISTRY"
+          unset ACCESS_TOKEN
+          if [[ -z "$ROLLBACK_DIGEST" ]]; then
+            docker push "$IMAGE" | tee "$DOCKER_CONFIG/push.log"
+            digest=$(awk '$2 == "digest:" {print $3}' "$DOCKER_CONFIG/push.log")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          else
+            digest="$ROLLBACK_DIGEST"
+            docker pull "$REPOSITORY@$digest"
+          fi
+          echo "ref=$REPOSITORY@$digest" >> "$GITHUB_OUTPUT"
+          printf 'Image digest: %s\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke-test the previous image before rollback
+        if: inputs.rollback_digest != ''
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          SKIP_BUILD: 'true'
+        run: node scripts/test-container.mjs
+
+      - name: Apply the exact production plan
+        id: apply
+        working-directory: infrastructure/terraform/production
+        env:
+          TF_IN_AUTOMATION: '1'
+          TF_VAR_image: ${{ steps.image.outputs.ref }}
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          TF_DATA_DIR=$(mktemp -d)
+          export TF_DATA_DIR
+          trap 'rm -rf "$TF_DATA_DIR"' EXIT
+          plan="$TF_DATA_DIR/release.tfplan"
+          terraform init -input=false -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=production
+          terraform plan -input=false -lock-timeout=3m -out="$plan"
+          # Refuse destructive changes and mismatched action origins before applying.
+          terraform show -json "$plan" | jq -e --arg host "$PUBLIC_HOST" '
+            .planned_values.outputs.public_host.value == $host and
+            all(.resource_changes[]?; (.change.actions | index("delete")) == null)'
+          terraform apply -input=false -lock-timeout=3m "$plan"
+          [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
+          url=$(terraform output -raw service_url)
+          [[ "$url" == "https://$PUBLIC_HOST" ]] || exit 1
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the public revision
+        env:
+          SERVICE_URL: ${{ steps.apply.outputs.url }}
+        run: node scripts/smoke.mjs "$SERVICE_URL"

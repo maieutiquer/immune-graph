@@ -1,0 +1,21 @@
+{
+  "name": "@repo/knowledge-base",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/content.ts"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "eslint": "10.17.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

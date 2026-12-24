@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 720" width="720" height="720">
+  <title>Helper T cell</title>
+  <desc>A lilac cell with a rippled membrane and paired T-cell receptor chains. Schematic illustration.</desc>
+  <defs>
+    <radialGradient id="body" cx=".25" cy=".19" r=".87">
+      <stop stop-color="#eed9ff"/><stop offset=".22" stop-color="#bc86f2"/>
+      <stop offset=".52" stop-color="#8446c3"/><stop offset=".88" stop-color="#422576"/><stop offset="1" stop-color="#9c59d0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1=".3" x2=".65" y1="0" y2="1">
+      <stop stop-color="#fff5ff"/><stop offset=".46" stop-color="#dbabff"/><stop offset="1" stop-color="#a56def"/>
+    </linearGradient>
+    <radialGradient id="core" cx=".29" cy=".18" r=".94">
+      <stop stop-color="#b853e8"/><stop offset=".38" stop-color="#7226ad"/>
+      <stop offset=".86" stop-color="#3b125f"/><stop offset="1" stop-color="#591e84"/>
+    </radialGradient>
+    <linearGradient id="stem" x2="0" y2="1">
+      <stop stop-color="#f9deff"/><stop offset=".54" stop-color="#db9fff"/><stop offset="1" stop-color="#ad71e6"/>
+    </linearGradient>
+    <g id="chains" fill="url(#stem)" stroke="#6b3b97" stroke-width="3.5">
+      <rect x="-18" y="-55" width="18" height="60" rx="9"/>
+      <rect x="0" y="-55" width="18" height="60" rx="9"/>
+      <path d="M-16-29H16" stroke-opacity=".54"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#chains" y="-287"/>
+      <use xlink:href="#chains" transform="rotate(22.5) translate(0 -287)"/>
+      <use xlink:href="#chains" transform="rotate(45) translate(0 -287)"/>
+      <use xlink:href="#chains" transform="rotate(67.5) translate(0 -287)"/>
+    </g>
+    <path id="edge" d="M0-291C31-291 24-314 60-300S85-261 111-269S148-301 169-262S169-229 206-206S240-211 264-170S255-140 269-111S303-96 301-58S291-38 291 0S313 29 301 60S263 80 269 111S296 155 262 170S212 179 206 206S201 258 169 264S133 253 111 269S90 310 60 302S28 284 0 291S-33 313-60 301S-83 265-111 269S-165 290-169 263S-175 212-206 206S-262 204-264 169S-254 134-269 111S-316 85-302 60S-285 29-291 0S-314-28-301-60S-268-80-269-111S-288-147-263-169S-216-176-206-206S-201-259-169-263S-136-248-111-269S-89-311-60-301S-31-291 0-291Z"/>
+    <g id="vesicle" stroke="#f4cbff" stroke-width="3">
+      <circle r="17" fill="#e69aff" fill-opacity=".34" stroke-opacity=".45"/>
+      <path d="M-10-4Q-7-11 0-11" fill="none" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g transform="translate(360 360)">
+    <use xlink:href="#edge" fill="url(#body)" stroke="url(#rim)" stroke-width="9"/>
+    <use xlink:href="#edge" transform="scale(.93)" stroke="#e7c2ff" stroke-opacity=".71" stroke-width="4" fill="none"/>
+    <path d="M-223 110C-243 47-217 11-253-24S-229-116-168-161S-174-208-67-218S-3-240 60-251M134 212C168 171 204 192 197 141S233 105 232 58" fill="none" stroke="#f8dfff" stroke-opacity=".43" stroke-width="11" stroke-linecap="round"/>
+    <path d="M-165-8C-143-129-39-196 92-144C215-95 204 52 137 142S-210 222-165-8Z" fill="#28134d" opacity=".5"/>
+    <path d="M-178-22C-155-138-29-215 88-164C213-110 187 45 126 116S-223 210-178-22Z" fill="url(#core)" stroke="#cb78ee" stroke-width="5"/>
+    <path d="M-151-28Q-112-152 16-155M-95 94C2 162 122 95 138 31" fill="none" stroke="#d879ff" stroke-opacity=".42" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="-18" cy="-32" rx="73" ry="84" fill="#46106c" opacity=".56" transform="rotate(37)"/>
+    <path d="M-59-71Q-13-127 33-95" stroke="#ecadff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".33"/>
+    <use xlink:href="#vesicle" x="-184" y="-97"/>
+    <use xlink:href="#vesicle" transform="translate(-134 125) scale(.69)"/>
+    <use xlink:href="#vesicle" x="2" y="207"/>
+    <use xlink:href="#vesicle" transform="translate(224 13) scale(.61)"/>
+    <use xlink:href="#vesicle" x="155" y="-137"/>
+    <use xlink:href="#chains" transform="translate(-194 31) rotate(-53) scale(.8)"/>
+    <use xlink:href="#chains" transform="translate(-69 -180) rotate(-15) scale(.8)"/>
+    <use xlink:href="#chains" transform="translate(193 -64) rotate(30) scale(.79)"/>
+    <use xlink:href="#chains" transform="translate(91 188) rotate(33) scale(.84)"/>
+    <use xlink:href="#quarter"/>
+    <use xlink:href="#quarter" transform="rotate(90)"/>
+    <use xlink:href="#quarter" transform="rotate(180)"/>
+    <use xlink:href="#quarter" transform="rotate(270)"/>
+  </g>
+</svg>

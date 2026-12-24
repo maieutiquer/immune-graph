@@ -1,0 +1,41 @@
+{
+  "name": "immune-graph",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "format": "npm run prettier -- --write",
+    "check-types": "turbo run check-types",
+    "typecheck": "npm run check-types",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "preview": "npm run preview -w web",
+    "check": "npm run format:check && turbo run lint build",
+    "start": "npm start -w web",
+    "smoke": "node scripts/smoke.mjs",
+    "test:container": "node scripts/test-container.mjs",
+    "check:infra": "node scripts/check-infra.mjs",
+    "prettier": "prettier \"apps/web/{app,tests}/**/*.{tsx,ts,css}\" \"apps/web/*.{ts,mjs,json}\" \"packages/*/{src,tests}/**/*.{ts,tsx}\" \"packages/*/*.{js,mjs,json}\" package.json turbo.json \"scripts/*.mjs\"",
+    "format:check": "npm run prettier -- --check"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^11.12.1"
+    }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "packageManager": "npm@11.12.1"
+}

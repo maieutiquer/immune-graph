@@ -1,0 +1,10 @@
+project_id = "replace-project-id"
+region = "europe-west4"
+github_enabled = true # For manual releases use false, omit the next three entries and set first_deploy = false.
+github_repository = "OWNER/REPOSITORY"
+github_repository_id = "123456789"
+github_owner_id = "12345678"
+first_deploy = true # Set false immediately after the first successful deployment and reapply.
+
+# Optional. Requires permission to manage budgets on this billing account.
+# billing_account = "ABCDEF-123456-ABCDEF"
