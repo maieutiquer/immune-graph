@@ -25,17 +25,13 @@ Arrows point to workspace dependencies. Dashed arrows show development dependenc
 flowchart LR
     accTitle: Immune Graph workspace dependencies
     w0["web"]
-    w1["@repo/eslint-config"]
-    w2["@repo/knowledge-base"]
-    w3["@repo/typescript-config"]
-    w4["@repo/visualisations"]
-    w0 --> w2
-    w0 --> w4
-    w0 -.-> w1
-    w2 -.-> w1
-    w2 -.-> w3
-    w4 -.-> w1
-    w4 -.-> w3
+    w1["@repo/knowledge-base"]
+    w2["@repo/typescript-config"]
+    w3["@repo/visualisations"]
+    w0 --> w1
+    w0 --> w3
+    w1 -.-> w2
+    w3 -.-> w2
 ```
 
 - Routes · [`/`](./apps/web/app/routes/home.tsx), [`/healthz`](./apps/web/app/routes/healthz.ts)
@@ -50,7 +46,8 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 
 | Command | What it checks |
 | --- | --- |
-| `pnpm run check` | Formatting, README architecture, lint, types, unit tests and production build |
+| `pnpm run check` | Formatting, README architecture, lint, imports, types, unit tests and production build |
+| `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
 | `pnpm run test:e2e` | Desktop and mobile Chromium on port 4173. Run `pnpm --filter web exec playwright install chromium` once first. |
 | `pnpm run test:container` | Docker build and HTTPS proxy smoke tests. Add `--browser` for Playwright. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |

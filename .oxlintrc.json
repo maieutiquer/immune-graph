@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "import", "jsx-a11y"],
+  "jsPlugins": ["eslint-plugin-turbo"],
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true
+  },
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "rules": {
+    "no-case-declarations": "error",
+    "no-empty": "error",
+    "no-fallthrough": "error",
+    "no-prototype-builtins": "error",
+    "no-redeclare": "error",
+    "no-regex-spaces": "error",
+    "no-useless-assignment": "error",
+    "preserve-caught-error": "error",
+    "react/rules-of-hooks": "error",
+    "react/unsupported-syntax": "error",
+    "import/first": "error",
+    "import/no-absolute-path": "error",
+    "import/no-commonjs": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": [
+      "error",
+      {
+        "preferInline": true
+      }
+    ],
+    "import/no-self-import": "error",
+    "import/no-empty-named-blocks": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "fixStyle": "inline-type-imports"
+      }
+    ],
+    "typescript/consistent-type-exports": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-misused-promises": "error",
+    "sort-imports": [
+      "error",
+      {
+        "ignoreDeclarationSort": true,
+        "ignoreCase": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["apps/**/*", "packages/**/*"],
+      "rules": {
+        "turbo/no-undeclared-env-vars": [
+          "error",
+          {
+            "allowList": ["^(MODE|PROD|DEV)$"]
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["**/packages/*/src/**", "**/apps/*/app/**"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.mjs"],
+      "rules": {
+        "no-undef": "error"
+      }
+    },
+    {
+      "files": ["packages/visualisations/src/{Detail,Network}.tsx"],
+      "rules": {
+        "jsx-a11y/prefer-tag-over-role": "off"
+      }
+    }
+  ]
+}

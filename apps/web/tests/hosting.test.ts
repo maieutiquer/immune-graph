@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
 import { actionHosts } from "../react-router.config.ts";
 
-test("the proxy exception is limited to one explicit hostname", () => {
+await test("the proxy exception is limited to one explicit hostname", () => {
   assert.deepEqual(actionHosts(), []);
   assert.deepEqual(actionHosts(""), []);
   assert.deepEqual(actionHosts("Atlas-123.us-central1.run.app"), [

@@ -7,7 +7,6 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY packages/knowledge-base/package.json packages/knowledge-base/
 COPY packages/visualisations/package.json packages/visualisations/
-COPY packages/eslint-config/package.json packages/eslint-config/
 COPY packages/typescript-config/package.json packages/typescript-config/
 
 # Reuse downloaded packages while allowing deploy to verify registry metadata.
@@ -27,4 +26,4 @@ COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/build ./build
 USER 65532:65532
 EXPOSE 8080
-CMD ["/app/node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]
+CMD ["./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]

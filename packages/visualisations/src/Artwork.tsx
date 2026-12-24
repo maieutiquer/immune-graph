@@ -1,19 +1,20 @@
 import {
   createContext,
-  useContext,
-  useId,
   type ReactNode,
   type SVGProps,
+  useContext,
+  useId,
 } from "react";
+
 import BCell from "./artwork/BCell.js";
 import HelperTCell from "./artwork/HelperTCell.js";
-import ProteinAntigen from "./artwork/ProteinAntigen.js";
 import {
   BCellReceptor,
   MHCII,
   Peptide,
   TCellReceptor,
 } from "./artwork/Molecules.js";
+import ProteinAntigen from "./artwork/ProteinAntigen.js";
 
 // Molecular artwork is anchored at the cell membrane or the peptide centre.
 // Preserve these drawing coordinates when composing a contact at native scale.

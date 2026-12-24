@@ -1,43 +1,44 @@
+import { claims, entries } from "@repo/knowledge-base";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  Compass,
+  CornerUpLeft,
+  ExternalLink,
+  Info,
+  Library,
+  List,
+  MapPin,
+  Menu,
+  Microscope,
+  RotateCcw,
+  Route as RouteIcon,
+  Search,
+  Share2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  useSearchParams,
   useFetcher,
   useLocation,
   useNavigate,
+  useSearchParams,
 } from "react-router";
+
+import { Canvas } from "../Canvas";
+import { Dialog, Share, Topics } from "../Controls";
 import {
-  BookOpen,
-  ChevronRight,
-  Route as RouteIcon,
-  ArrowRight,
-  ArrowLeft,
-  List,
-  Search,
-  Share2,
-  CircleHelp,
-  Compass,
-  Library,
-  ExternalLink,
-  RotateCcw,
-  Microscope,
-  CornerUpLeft,
-  MapPin,
-  CircleCheck,
-  Info,
-  Menu,
-} from "lucide-react";
-import { entries, claims } from "@repo/knowledge-base";
-import {
-  steps,
   answers,
-  readState,
-  linkState,
-  defaultScene,
   type AtlasState,
+  defaultScene,
+  linkState,
+  readState,
+  steps,
 } from "../journey";
 import type { Route } from "./+types/home";
-import { Dialog, Topics, Share } from "../Controls";
-import { Canvas } from "../Canvas";
 
 export function loader() {
   return { entries, claims };
@@ -73,7 +74,13 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 type Panel =
-  "journeys" | "library" | "search" | "share" | "help" | "menu" | null;
+  | "journeys"
+  | "library"
+  | "search"
+  | "share"
+  | "help"
+  | "menu"
+  | null;
 
 const related: Record<string, string[]> = {
   bcell: ["bcr", "capture", "processing"],
@@ -114,10 +121,10 @@ function Quiz({ restart }: { restart: () => void }) {
         ))}
       </fieldset>
       {result && (
-        <div role="status" className="result">
+        <output className="result">
           <strong>{result.correct ? "Correct!" : "Try again"}</strong>{" "}
           {result.text}
-        </div>
+        </output>
       )}
       {result && result.correct ? (
         <button className="primary" type="button" onClick={restart}>
@@ -448,7 +455,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           title="Evidence"
           close={() =>
             location.state?.openedEvidence
-              ? navigate(-1)
+              ? void navigate(-1)
               : change({ evidence: false }, true)
           }
         >

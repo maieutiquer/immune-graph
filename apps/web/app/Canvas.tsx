@@ -1,17 +1,18 @@
-import { useState, useRef, type PointerEvent } from "react";
-import {
-  Waypoints,
-  MapPin,
-  Dna,
-  Minus,
-  Plus,
-  Maximize,
-  Minimize,
-  Scan,
-  MousePointer2,
-} from "lucide-react";
 import Detail from "@repo/visualisations/Detail";
 import Network from "@repo/visualisations/Network";
+import {
+  Dna,
+  MapPin,
+  Maximize,
+  Minimize,
+  Minus,
+  MousePointer2,
+  Plus,
+  Scan,
+  Waypoints,
+} from "lucide-react";
+import { type PointerEvent, useRef, useState } from "react";
+
 import type { AtlasState, View } from "./journey";
 
 const modes = [

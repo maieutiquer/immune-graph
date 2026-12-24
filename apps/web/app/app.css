@@ -579,6 +579,7 @@ legend {
   align-self: flex-start;
 }
 .result {
+  display: block;
   margin: 14px 0;
   color: #d0dbe8;
   font-size: 14px;

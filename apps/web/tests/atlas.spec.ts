@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
+
 import { answers } from "../app/journey.ts";
 
 // A sized outer SVG can still be blank if the symbol is missing or has no geometry.
@@ -51,6 +52,23 @@ test("inspect the B cell, return to the journey and answer the question", async 
   await page.getByRole("radio", { name: answers[1] }).check();
   await page.getByRole("button", { name: /check answer/i }).click();
   await expect(page.getByText(/^Correct\b/)).toBeVisible();
+});
+
+test("Escape and backdrop clicks dismiss a dialog without losing the step", async ({
+  page,
+}) => {
+  await page.goto("/?step=3");
+  const share = page.getByRole("button", { name: "Share", exact: true });
+  const dialog = page.getByRole("dialog");
+  await share.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await share.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\?step=3$/);
 });
 
 test("a shared anatomy view restores the current step on reload", async ({

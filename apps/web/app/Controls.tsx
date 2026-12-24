@@ -1,8 +1,9 @@
-import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, ChevronRight, Waypoints, MapPin, Copy, Check } from "lucide-react";
 import type { Entry } from "@repo/knowledge-base";
-import { linkState, type AtlasState } from "./journey";
+import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
+import { Check, ChevronRight, Copy, MapPin, Waypoints, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { type AtlasState, linkState } from "./journey";
 
 const captions: Record<string, string> = {
   bcell: "Captures the protein",
@@ -34,9 +35,7 @@ export function Dialog({
         e.preventDefault();
         close();
       }}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
+      closedby="any"
     >
       <div className="modal">
         <div className="between">
@@ -88,6 +87,17 @@ export function Share({ state }: { state: AtlasState }) {
   const url = new URL(window.location.origin);
   url.pathname = window.location.pathname;
   url.search = linkState(state).toString();
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setCopied(true);
+    } catch {
+      ref.current?.select();
+      setCopied(document.execCommand("copy"));
+    }
+  }
+
   return (
     <>
       <p>
@@ -101,18 +111,7 @@ export function Share({ state }: { state: AtlasState }) {
         onClick={(e) => e.currentTarget.select()}
         value={url.href}
       />
-      <button
-        className="primary"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(url.href);
-            setCopied(true);
-          } catch {
-            ref.current?.select();
-            setCopied(document.execCommand("copy"));
-          }
-        }}
-      >
+      <button className="primary" onClick={() => void copyLink()}>
         {copied ? (
           <>
             <Check />

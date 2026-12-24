@@ -1,6 +1,7 @@
 import { useId } from "react";
+
 import { Artwork } from "./Artwork.js";
-import { aqua, lilac, amber } from "./artwork/Molecules.js";
+import { amber, aqua, lilac } from "./artwork/Molecules.js";
 
 type DetailProps = {
   view: "anatomy" | "mechanism";

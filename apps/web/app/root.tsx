@@ -11,6 +11,7 @@ import {
 import type { Route } from "./+types/root";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
+
 import "./app.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {

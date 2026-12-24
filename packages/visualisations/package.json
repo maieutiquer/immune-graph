@@ -8,16 +8,13 @@
     "./Detail": "./src/Detail.tsx"
   },
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit"
   },
   "devDependencies": {
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "eslint": "10.17.0",
     "typescript": "7.1.2"
   },
   "dependencies": {

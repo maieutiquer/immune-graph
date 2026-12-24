@@ -1,9 +1,11 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { entries } from "@repo/knowledge-base";
-import { steps, linkState, readState, type View } from "../app/journey.ts";
+import test from "node:test";
 
-test("all steps reference real concepts and include evidence", () => {
+import { entries } from "@repo/knowledge-base";
+
+import { linkState, readState, steps, type View } from "../app/journey.ts";
+
+await test("all steps reference real concepts and include evidence", () => {
   for (const step of steps) {
     for (const id of [...step.items, ...step.concepts]) {
       assert.ok(entries[id]?.claims.length, id);
@@ -11,7 +13,7 @@ test("all steps reference real concepts and include evidence", () => {
   }
 });
 
-test("links preserve the step during detours, even when the default view is implicit", () => {
+await test("links preserve the step during detours, even when the default view is implicit", () => {
   for (let step = 1; step <= steps.length; step++) {
     for (const view of ["network", "anatomy", "mechanism"] as View[]) {
       for (const scene of [2, 3, 4]) {
@@ -24,7 +26,7 @@ test("links preserve the step during detours, even when the default view is impl
   }
 });
 
-test("legacy artwork links preserve the detour and share a canonical URL", () => {
+await test("legacy artwork links preserve the detour and share a canonical URL", () => {
   const query = "step=3&view=anatomy&scene=2&topic=bcr&evidence=1";
   const state = readState(new URLSearchParams(query + "&art=vector"), entries);
   assert.deepEqual(state, {
@@ -37,7 +39,7 @@ test("legacy artwork links preserve the detour and share a canonical URL", () =>
   assert.equal(linkState(state).toString(), query);
 });
 
-test("malformed public links recover safely", () => {
+await test("malformed public links recover safely", () => {
   const parsed = readState(
     new URLSearchParams(
       "step=5.1&topic=__proto__&view=no&art=unknown&scene=500",

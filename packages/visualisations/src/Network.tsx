@@ -1,4 +1,5 @@
-import { useId, type KeyboardEvent } from "react";
+import { type KeyboardEvent, useId } from "react";
+
 import { Artwork } from "./Artwork.js";
 
 const nodes = [

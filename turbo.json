@@ -8,8 +8,8 @@
       "outputs": ["build/**"],
       "env": ["PUBLIC_HOST"]
     },
-    "lint": {
-      "dependsOn": ["^lint"]
+    "//#lint": {
+      "dependsOn": ["web#check-types"]
     },
     "check-types": {
       "dependsOn": ["^check-types"]

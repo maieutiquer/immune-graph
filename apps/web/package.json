@@ -13,8 +13,7 @@
     "check-types": "pnpm run typecheck",
     "preview": "HOST=127.0.0.1 PORT=4173 pnpm start",
     "test": "node --test tests/*.test.ts",
-    "test:e2e": "playwright test",
-    "lint": "eslint . --max-warnings 0"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@react-router/node": "8.5.5",
@@ -36,8 +35,6 @@
     "@types/react-dom": "19.3.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "@playwright/test": "1.66.1",
-    "@repo/eslint-config": "workspace:*",
-    "eslint": "10.17.0"
+    "@playwright/test": "1.66.1"
   }
 }
