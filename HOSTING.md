@@ -320,9 +320,36 @@ Inspect the target, hostname, versions and digest. Stop on unexpected changes. T
 - To rotate a key, add a new version of its existing secret, update the matching GitHub version variable and redeploy. Preserve the existing signing secret when changing only Resend settings. Test sign-in before revoking old credentials and retiring obsolete versions. For a suspected leak, revoke affected access immediately and invalidate affected sessions. Keep recovery copies of the database and signing secret encrypted.
 - Keep secrets out of commands, shell tracing, chat and CI logs. Don't share Terraform plans, state or database backups. The deployment job uses GitHub OIDC and only passes secret references. Google delivers pinned values to the runtime.
 
+## Monitoring and recovery
+
+- In each project, set `error_email` in the private bootstrap variables and apply. In **Error Reporting → Configure Notifications**, select the matching email channel and save. [Google sends notifications](https://docs.cloud.google.com/error-reporting/docs/notifications) for new and recurring resolved error groups. In **Monitoring → Dashboards**, check HTTP errors, latency and authentication events. Individual limits log warnings. Shared budget exhaustion and service errors also create error events. Revisit client IP handling before adding a proxy in front of Cloud Run.
+- [Availability](./.github/workflows/availability.yml) checks both public hosts hourly and includes database readiness daily and on manual runs. Enable GitHub Actions failure notifications. Scheduled runs can be delayed or disabled after repository inactivity. Check Resend separately if delivery fails. The application allows up to 20 staging and 75 production email attempts per UTC day.
+
+### Daily account backups on macOS
+
+Use a FileVault-protected Mac with Docker, Python 3 and [age](https://github.com/FiloSottile/age). In Bash at the repository root, run once per environment after provisioning. Confirm the direct Neon owner URL belongs to the selected environment. Repeat after reviewing changes to the backup script or Compose PostgreSQL image to update the installed copy.
+
+```bash
+set +x
+set -eo pipefail
+target=staging # repeat for production
+(
+  IFS= read -rs -p "Direct Neon owner URL for $target: " owner </dev/tty
+  printf '\n' >&2
+  printf '%s' "$owner" | bash scripts/recovery/setup.sh "$target" prepare
+)
+bash scripts/recovery/setup.sh "$target" enable
+root="$HOME/Library/Application Support/Immune Graph/Recovery"
+bash "$root/backup.sh" "$target" verify "$root/$target/$(date -u +%F).dump.age"
+```
+
+The user LaunchAgent checks hourly while logged in. Keep Docker running. Check the latest archive date and `schedule.log` under `$root/$target`. It retries missed runs and pauses exports above 64 MiB pending a transfer budget review. A restricted reader exports users, saved places, linked accounts and passkeys. Each encrypted export must restore into isolated disposable PostgreSQL before it counts toward the seven daily copies. Sessions and transient codes expire outside the backup.
+
+Store a separate encrypted offline copy of the archives and protect each `identity.txt` separately from the Mac. Losing the key makes backups unusable. To recover, verify the chosen archive, provision an empty database with the matching schema and import only the archived table data with `age -d` piped to `pg_restore --data-only` in a trusted environment. Preserve the signing secret for encrypted OAuth data. Review deleted accounts and revoked credentials since the backup, check permissions and test sign-in before switching traffic. Keep the old database available for rollback.
+
 ## Updates, rollback and costs
 
-- **Updates.** For schema changes, back up Neon, inspect the migration and run `with_owner migrate` with the target's direct owner URL before deploying. Reuse the step 4 helper definition in a new Bash session with shell tracing off. Keep schema changes compatible with the live app. For ordinary releases merge to `main`, verify staging, then approve production in the resulting Deploy run.
+- **Updates.** For schema changes, back up Neon, inspect the migration and run `with_owner migrate "$target"` with the target's direct owner URL before deploying. Reuse the step 4 helper definition in a new Bash session with shell tracing off. Keep schema changes compatible with the live app. For ordinary releases merge to `main`, verify staging, then approve production in the resulting Deploy run.
 - **Rollback.** A failed public check can mean the new revision is already live. In **Deploy → Run workflow**, supply the current main SHA, select `rollback_environment` and enter a retained, previously successful project-local `sha256:…` in `rollback_digest`. This retests the retained image and targets only that environment. Production still requires approval. Older images built for a single hostname may fail the new two-origin checks. Revert the affected code on main if needed. Operators can set `digest` to that retained value and repeat from `service_tf init`. An image rollback preserves the current database, secrets and infrastructure. If the image expired, revert the code and release again. Never replace Terraform state to roll back.
 - **Monitoring.** In **Monitoring → Dashboards → Immune Graph (region)** inspect status classes and p95 latency. In Logs Explorer filter `resource.type="cloud_run_revision" resource.labels.service_name="immune-graph" httpRequest.status>=500`. Remove the status filter for startup failures. Check **Billing → Reports** for actual charges.
 - **Retirement.** Disable releases first. Only after backing up and confirming the dedicated project can be deleted, use [IAM & Admin → Settings → Shut down](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects). This can permanently remove images and state. Retire the separate Neon project independently.

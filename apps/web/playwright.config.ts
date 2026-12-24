@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const containerPort = process.env.CONTAINER_PORT;
-const baseURL = "http://127.0.0.1:" + (containerPort || "4173");
+// Chrome accepts localhost as a WebAuthn relying party but rejects IP addresses.
+const baseURL = "http://localhost:" + (containerPort || "4173");
 
 export default defineConfig({
   testDir: "./tests",
@@ -25,7 +26,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "pnpm run preview",
-        url: baseURL + "/health",
+        url: "http://127.0.0.1:4173/health",
         reuseExistingServer: false,
       },
 });

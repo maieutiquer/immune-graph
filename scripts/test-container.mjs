@@ -7,7 +7,6 @@ import { localDatabase } from "./local-db.mjs";
 
 const image = process.env.IMAGE || "immune-graph:local-amd64";
 const platform = "linux/amd64";
-const name = "immune-graph-test-" + randomUUID();
 const run = (...args) => execFileSync("docker", args, { stdio: "inherit" });
 
 if (process.env.SKIP_BUILD !== "true")
@@ -63,10 +62,12 @@ try {
     ["production", "immuneroutes.org"],
     ["local", ""],
   ]) {
+    // Docker may still be removing the previous --rm container after stop.
+    const name = "immune-graph-test-" + randomUUID();
     start(
       host
         ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host }
-        : { ...app, BETTER_AUTH_URL: origin },
+        : { ...app, BETTER_AUTH_URL: "http://localhost:" + port },
       "--pull=never",
       "-d",
       "--name",

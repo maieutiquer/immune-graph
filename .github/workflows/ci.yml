@@ -58,7 +58,7 @@ jobs:
           docker run --rm --network none --read-only --cap-drop=ALL \
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
             "$linter" \
-            /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
+            /workflows/availability.yml /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
       - &pnpm
         uses: pnpm/setup@v3.2.0
         with:
@@ -83,6 +83,8 @@ jobs:
       - name: Install digest-pinned Terraform
         run: bash scripts/ci-terraform.sh
       - run: node scripts/check-infra.mjs
+      - name: Scan Terraform, IAM and Dockerfile configuration
+        run: node scripts/scan-infra.mjs
 
   container:
     name: Image and desktop Chrome

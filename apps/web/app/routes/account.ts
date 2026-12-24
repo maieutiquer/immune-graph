@@ -1,6 +1,7 @@
 import { entries } from "@repo/knowledge-base";
 
-import { getServices, isSameOrigin, reply } from "../auth.server";
+import { readAuthBody } from "../auth-guard.server";
+import { getServices, isSameOrigin, reply, unavailable } from "../auth.server";
 import { linkState, readState } from "../journey";
 import type { Route } from "./+types/account";
 
@@ -16,11 +17,8 @@ async function account(request: Request, save: boolean) {
     const { id, name, email, savedPlace } = session.user;
     const user = { name, email };
     if (!save) return reply({ user, place: savedPlace ?? null, ...methods });
-    if (
-      request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
-    )
-      return reply(null, 415);
-    const body = await request.json().catch(() => null);
+    const body = await readAuthBody(request);
+    if (body instanceof Response) return body;
     if (typeof body?.place !== "string" || body.place.length > 512)
       return reply(null, 400);
     // Persist only canonical journey state and always take the owner from the session.
@@ -34,7 +32,7 @@ async function account(request: Request, save: boolean) {
     if (result.rowCount !== 1) return reply(null, 401);
     return reply({ user, place, ...methods });
   } catch {
-    return reply(null, 503);
+    return unavailable();
   }
 }
 

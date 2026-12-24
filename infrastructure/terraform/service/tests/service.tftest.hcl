@@ -21,10 +21,11 @@ run "bounded_public_service" {
       for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
       env.name => env.value if env.value != null
       } == {
-      APP_ENV         = "production"
-      BETTER_AUTH_URL = output.service_url
+      APP_ENV          = "production"
+      BETTER_AUTH_URL  = output.service_url
+      PASSKEYS_ENABLED = "true"
     }
-    error_message = "Only the environment and canonical authentication URL may be plaintext."
+    error_message = "Only environment, canonical authentication URL and passkey flag may be plaintext."
   }
   assert {
     condition = {
@@ -73,6 +74,7 @@ run "staging_service" {
       google_cloud_run_v2_service.app.name == "immune-graph" &&
       google_cloud_run_v2_service.app.template[0].service_account == "immune-graph-runtime@atlas-staging.iam.gserviceaccount.com" &&
       output.cloud_run_url == "https://immune-graph-222222222222.europe-west4.run.app" &&
+      one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "PASSKEYS_ENABLED"]) == "true" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "BETTER_AUTH_URL"]) == "https://staging.immuneroutes.org" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "APP_ENV"]) == "staging"
     )

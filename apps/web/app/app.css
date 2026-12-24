@@ -721,7 +721,8 @@ article p {
   margin-top: 16px;
   font-size: 15px;
 }
-.google-login {
+.google-login,
+.passkey-action {
   width: 100%;
   min-height: 46px;
   border: 1px solid #415067;
@@ -729,12 +730,41 @@ article p {
   background: #1a283b;
   font-weight: 600;
 }
-.google-login:hover {
+.google-login:hover,
+.passkey-action:hover {
   background: #24374e;
 }
 .google-login span {
   font-weight: 750;
   font-size: 19px;
+}
+.passkey-action {
+  margin-top: 10px;
+}
+.passkey-action .lucide {
+  color: var(--mint);
+}
+.passkeys {
+  margin-top: 12px;
+}
+.passkey-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.passkey-row span {
+  flex: 1 1 160px;
+}
+.passkey-row button {
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--mint);
+}
+.passkey-row button:last-child {
+  color: #ffb6ab;
 }
 .account-divider {
   display: flex;

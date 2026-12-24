@@ -81,3 +81,10 @@ playwright-report/
 blob-report/
 **/playwright/.cache/
 **/playwright/.auth/
+
+# Operator recovery material
+*.age
+*.dump
+identity.txt
+.reader.tmp
+.partial.*

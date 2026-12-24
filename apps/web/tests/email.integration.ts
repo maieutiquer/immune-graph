@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import test from "node:test";
 
+import { createAuthGuard } from "../app/auth-guard.server.ts";
 import { createServices } from "../app/auth.server.ts";
 
 await test("verification and recovery codes are single use, and resetting revokes old sessions", async (t) => {
@@ -48,7 +49,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     return otp;
   }
 
-  const { auth, pool, baseURL } = createServices({
+  const { auth, pool, baseURL, guard } = createServices({
     resendKey: "fake",
     from: "noreply@example.org",
   });
@@ -60,8 +61,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     { role: "immune_graph_app", canCreate: false, rolsuper: false },
   ]);
 
-  // Use two simulated clients so the password recovery flow has a separate
-  // rate-limit bucket from initial sign-in and the browser tests.
+  // Simulate separate signup and recovery clients.
   const client = randomInt(1, 255);
   const signupIP = `192.0.2.${client}`;
   const recoveryIP = `198.51.100.${client}`;
@@ -71,17 +71,18 @@ await test("verification and recovery codes are single use, and resetting revoke
     status: number,
     ip = signupIP,
   ) {
-    const response = await auth.handler(
-      new Request(`${baseURL}/api/auth/${path}`, {
-        method: "POST",
-        headers: {
-          Origin: baseURL,
-          "Content-Type": "application/json",
-          "X-Forwarded-For": ip,
-        },
-        body: JSON.stringify({ email, ...data }),
-      }),
-    );
+    const request = new Request(`${baseURL}/api/auth/${path}`, {
+      method: "POST",
+      headers: {
+        Origin: baseURL,
+        "Content-Type": "application/json",
+        "X-Forwarded-For": ip,
+      },
+      body: JSON.stringify({ email, ...data }),
+    });
+    const response =
+      (await guard(request, path, { email, ...data })) ??
+      (await auth.handler(request));
     assert.equal(response.status, status, `Unexpected status for ${path}`);
     return response.headers
       .getSetCookie()
@@ -145,4 +146,145 @@ await test("verification and recovery codes are single use, and resetting revoke
     recoveryIP,
   );
   assert.ok(await signedIn(replacement));
+  const tracked = await pool.query(
+    "SELECT 1 FROM session WHERE COALESCE(\"ipAddress\", '') <> ''",
+  );
+  assert.equal(tracked.rowCount, 0);
+});
+
+await test("auth throttles use shared atomic, private counters across instances", async (t) => {
+  assert.equal(process.env.APP_ENV, "local");
+  const { pool, baseURL } = createServices();
+  t.after(() => pool.end());
+  const secret = randomUUID();
+  const guards = [0, 1].map(() =>
+    createAuthGuard(pool, secret, "staging", true),
+  );
+  let now = Date.UTC(2026, 0, 1, 12);
+  t.mock.method(Date, "now", () => now);
+  const warnings = t.mock.method(console, "warn", () => {});
+  const incidents = t.mock.method(console, "error", () => {});
+  const attempt = (
+    n: number,
+    address: string,
+    path = "email-otp/request-password-reset",
+    ip = n,
+  ) =>
+    guards[n % 2].guard(
+      new Request(baseURL, {
+        headers: { "x-forwarded-for": `192.0.2.${n}, 198.51.100.${ip}` },
+      }),
+      path,
+      { email: address },
+    );
+  const results = await Promise.all(
+    Array.from({ length: 8 }, (_, n) =>
+      attempt(n, "a.tlas+" + n + "@Gmail.com"),
+    ),
+  );
+  assert.equal(results.filter((r) => !r).length, 3);
+  const denied = await attempt(10, "atlas@googlemail.com", "sign-up/email");
+  assert.equal(denied?.status, 429);
+  assert.ok(Number(denied?.headers.get("retry-after")) > 0);
+  now += 15 * 60_000;
+  assert.equal(await attempt(10, "atlas@gmail.com"), undefined);
+  for (let n = 1; n <= 6; n++) {
+    const result = await attempt(
+      n,
+      `recipient${n}@example.org`,
+      "email-otp/send-verification-otp",
+      42,
+    );
+    assert.equal(result?.status, n === 6 ? 429 : undefined);
+  }
+  // The above requests did not actually send mail. The complete staging
+  // allowance must still be available, including under concurrent delivery.
+  const deliveries = await Promise.all(
+    Array.from({ length: 24 }, (_, n) => guards[n % 2].reserveDelivery()),
+  );
+  assert.equal(deliveries.filter((r) => !r).length, 20);
+  assert.equal((await attempt(11, "other@example.org"))?.status, 429);
+  assert.equal(
+    await attempt(11, "other@example.org", "sign-in/email"),
+    undefined,
+  );
+  now += 86_400_000;
+  assert.equal(await attempt(11, "other@example.org"), undefined);
+  const stored = await pool.query('SELECT key FROM "rateLimit"');
+  assert.ok(stored.rows.length);
+  for (const row of stored.rows) assert.match(row.key, /^[a-f0-9]{64}$/);
+  const events = warnings.mock.calls.map(({ arguments: [message] }) =>
+    JSON.parse(message),
+  );
+  assert.ok(incidents.mock.callCount() > 0);
+  for (const call of incidents.mock.calls) {
+    const event = JSON.parse(call.arguments[0]);
+    assert.equal(event.event, "auth_budget_exhausted");
+    assert.equal(event.severity, "ERROR");
+    assert.deepEqual(Object.keys(event).sort(), [
+      "@type",
+      "event",
+      "message",
+      "severity",
+    ]);
+  }
+  for (const scope of ["ip", "destination", "global"])
+    assert.ok(events.some((e) => e.scope === scope));
+  for (const event of events)
+    assert.deepEqual(event, {
+      severity: "WARNING",
+      event: "auth_rate_limited",
+      scope: event.scope,
+    });
+});
+
+await test("new OAuth and passkey challenges share a budget without blocking completion", async (t) => {
+  assert.equal(process.env.APP_ENV, "local");
+  const { pool, baseURL } = createServices();
+  t.after(() => pool.end());
+  const { guard } = createAuthGuard(pool, randomUUID(), "staging", false);
+  let now = Date.UTC(2026, 0, 3, 12);
+  t.mock.method(Date, "now", () => now);
+  const warnings = t.mock.method(console, "warn", () => {});
+  const incidents = t.mock.method(console, "error", () => {});
+  const attempt = (path: string, ip: number) =>
+    guard(
+      new Request(baseURL, {
+        headers: { "x-forwarded-for": "192.0.2." + ip },
+      }),
+      path,
+    );
+  const paths = [
+    "sign-in/social",
+    "passkey/generate-authenticate-options",
+    "passkey/generate-register-options",
+  ];
+  for (let i = 0; i < 120; i++)
+    assert.equal(await attempt(paths[i % 3], i), undefined);
+  assert.equal((await attempt(paths[0], 120))?.status, 429);
+  const queries = t.mock.method(pool, "query");
+  for (let i = 121; i < 130; i++)
+    assert.equal((await attempt(paths[i % 3], i))?.status, 429);
+  assert.equal(
+    queries.mock.callCount(),
+    0,
+    "global denials must skip DB access",
+  );
+  queries.mock.restore();
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.equal(await attempt("callback/google", 120), undefined);
+  assert.equal(await attempt("passkey/verify-authentication", 121), undefined);
+  assert.equal(await attempt("sign-out", 121), undefined);
+  // A different scope may log once during the same minute, regardless of key count.
+  for (const ip of [140, 141]) {
+    for (let i = 0; i < 30; i++)
+      assert.equal(await attempt("sign-out", ip), undefined);
+    assert.equal((await attempt("sign-out", ip))?.status, 429);
+  }
+  assert.equal(warnings.mock.callCount(), 2);
+  now += 60_000;
+  assert.equal(await attempt(paths[0], 140), undefined);
+  for (let i = 0; i < 31; i++) await attempt("sign-out", 140);
+  assert.equal(warnings.mock.callCount(), 3);
+  assert.equal(incidents.mock.callCount(), 1);
 });

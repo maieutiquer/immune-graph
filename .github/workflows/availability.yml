@@ -1,0 +1,42 @@
+name: Availability
+on:
+  schedule:
+    - cron: '17 * * * *'
+    - cron: '47 6 * * *'
+  workflow_dispatch:
+
+# Public probes only. Failed-run notifications use the operator's GitHub settings.
+permissions: {}
+jobs:
+  probe:
+    name: Check ${{ matrix.host }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [staging.immuneroutes.org, immuneroutes.org]
+    steps:
+      - name: Check HTTPS and response without following redirects
+        env:
+          HOST: ${{ matrix.host }}
+          # Only the daily and manual checks should wake the database.
+          READINESS: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '47 6 * * *' }}
+        run: |
+          probe() {
+            local endpoint="$1" expected="$2" attempt code
+            for attempt in 1 2; do
+              if code=$(curl -sS --max-time 25 --connect-timeout 8 --max-filesize 4096 \
+                -o "$RUNNER_TEMP/result" -w '%{response_code}' "https://$HOST/$endpoint") &&
+                [[ "$code" == 200 ]] &&
+                jq -e --arg expected "$expected" '.status == $expected' "$RUNNER_TEMP/result" >/dev/null; then
+                echo "$HOST/$endpoint passed"
+                return 0
+              fi
+              if [[ "$attempt" == 1 ]]; then sleep 10; fi
+            done
+            echo "::error::$HOST/$endpoint failed twice (HTTP $code). Check Cloud Run and DNS."
+            return 1
+          }
+          probe health ok
+          if [[ "$READINESS" == true ]]; then probe readyz ready; fi

@@ -13,6 +13,8 @@ import {
   ServerRouter,
 } from "react-router";
 
+import { reportIncident } from "./report.server";
+
 export const streamTimeout = 5_000;
 
 function report(error: unknown, request: Request) {
@@ -21,23 +23,7 @@ function report(error: unknown, request: Request) {
     console.error(error);
     return;
   }
-  // Cloud Logging parses single-line JSON. Omit query parameters and form data.
-  const frames =
-    error instanceof Error
-      ? error.stack
-          ?.split("\n")
-          .filter((line) => line.startsWith("    at "))
-          .slice(0, 8)
-      : undefined;
-  console.error(
-    JSON.stringify({
-      severity: "ERROR",
-      message: "Atlas request failed",
-      method: request.method,
-      errorType: error instanceof Error ? error.name : "Unknown",
-      frames,
-    }),
-  );
+  reportIncident("atlas_error");
 }
 
 export const handleError: HandleErrorFunction = (error, { request }) =>
