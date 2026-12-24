@@ -11,7 +11,7 @@
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "preview": "npm run preview -w web",
-    "docs": "node --experimental-strip-types scripts/architecture.mjs",
+    "docs": "node scripts/architecture.mjs",
     "docs:check": "npm run docs -- --check",
     "check": "npm run format:check && npm run docs:check && turbo run lint build",
     "start": "npm start -w web",
@@ -27,17 +27,17 @@
     "typescript": "7.1.2"
   },
   "engines": {
-    "node": ">=24.11.0"
+    "node": "^26.15.1"
   },
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": "^11.12.1"
+      "version": "^11.21.3"
     }
   },
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
-  "packageManager": "npm@11.12.1"
+  "packageManager": "npm@11.21.3"
 }

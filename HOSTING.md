@@ -128,7 +128,7 @@ Open the printed HTTPS address and append `/healthz` to check for `{"status":"ok
 
 ## Operator deployment
 
-Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, Node 24.11+ and npm 11.12.1. Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
+Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, [Node.js](./.node-version) and the [pinned npm version](./package.json). Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
 
 ```bash
 set -euo pipefail
