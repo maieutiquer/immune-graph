@@ -1,13 +1,15 @@
 import { entries } from "@repo/knowledge-base";
+import { eq } from "drizzle-orm";
 
 import { readAuthBody } from "../auth-guard.server";
 import { getServices, isSameOrigin, reply, unavailable } from "../auth.server";
 import { linkState, readState } from "../journey";
+import { user as users } from "../schema.server";
 import type { Route } from "./+types/account";
 
 async function account(request: Request, save: boolean) {
   try {
-    const { auth, baseURL, methods, pool } = getServices();
+    const { auth, baseURL, methods, db } = getServices();
     if (save && !isSameOrigin(request, baseURL)) return reply(null, 403);
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session)
@@ -25,10 +27,10 @@ async function account(request: Request, save: boolean) {
     const place = linkState(
       readState(new URLSearchParams(body.place), entries),
     ).toString();
-    const result = await pool.query(
-      'UPDATE "user" SET "savedPlace" = $1 WHERE id = $2',
-      [place, id],
-    );
+    const result = await db
+      .update(users)
+      .set({ savedPlace: place })
+      .where(eq(users.id, id));
     if (result.rowCount !== 1) return reply(null, 401);
     return reply({ user, place, ...methods });
   } catch {

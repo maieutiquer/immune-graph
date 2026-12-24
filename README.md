@@ -11,17 +11,17 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` starts PostgreSQL 18 on loopback, waits for it, applies Better Auth migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login, [register the localhost callback](./HOSTING.md#4-set-up-google-login-and-neon) and run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
+`pnpm dev` starts PostgreSQL 18 on loopback, waits for it, applies Drizzle migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login with a staging client registered for `http://localhost:5173/api/auth/callback/google`, run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
 
 The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume. Never use hosted database credentials for development.
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
-Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and [verified email signup](./HOSTING.md#optional-email-and-password-setup). Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
+Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and verified email signup. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
 ## Architecture
 
-React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
+React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
 
 <!-- architecture:start -->
 
@@ -56,11 +56,12 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
 | `pnpm run test:e2e` | A preview on port 4173 with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
 | `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
+| `pnpm run db:check` | Validate [migration history](./apps/web/drizzle) and check for uncommitted schema changes. Generate changes with `pnpm run db:generate --name=<label>` and review the SQL. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
-| `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Requires authenticated GitHub CLI access. Add `--mac` on the backup Mac. |
+| `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Use authenticated GitHub CLI access for the full check. Add `--mac` on the backup Mac. The daily workflow runs the `--public` subset. |
 | `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
-[CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [hosting and rollback](./HOSTING.md#5-release-through-github).
+[CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [external settings](./HOSTING.md) and [rollback inputs](./.github/workflows/deploy.yml).
 
 [Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately. Keep [Node](./.node-version) aligned with the Dockerfile and review [CI image pins](./.github/compose.yaml) alongside tool upgrades.
 

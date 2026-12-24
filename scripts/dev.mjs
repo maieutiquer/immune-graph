@@ -12,6 +12,16 @@ try {
     stdio: "inherit",
   });
   if (test) {
+    // Only the migration test receives the ephemeral operator login on stdin.
+    execFileSync(
+      process.execPath,
+      ["apps/web/tests/migrations.integration.ts"],
+      {
+        env,
+        input: migration.DATABASE_URL,
+        stdio: ["pipe", "inherit", "inherit"],
+      },
+    );
     execFileSync(
       process.execPath,
       ["--test", "apps/web/tests/email.integration.ts"],

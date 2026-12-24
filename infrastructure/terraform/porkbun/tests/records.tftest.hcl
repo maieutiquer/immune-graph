@@ -1,0 +1,83 @@
+# Override the imported resources explicitly. Mock providers cannot call ImportState.
+mock_provider "porkbun" {}
+override_resource {
+  target = porkbun_dns_record.public
+}
+
+variables {
+  txt = {
+    google          = "google-site-verification=placeholder"
+    dkim_production = "p=EXAMPLE"
+    dkim_staging    = "p=EXAMPLE2"
+  }
+  record_ids = {
+    a_32            = "101"
+    a_34            = "102"
+    a_36            = "103"
+    a_38            = "104"
+    aaaa_32         = "105"
+    aaaa_34         = "106"
+    aaaa_36         = "107"
+    aaaa_38         = "108"
+    staging         = "109"
+    send_production = "110"
+    send_staging    = "111"
+    dkim_production = "112"
+    dkim_staging    = "113"
+    google          = "114"
+    dmarc           = "115"
+  }
+}
+
+run "public_dns_only" {
+  command = plan
+  assert {
+    condition = (
+      length(porkbun_dns_record.public) == 15 &&
+      alltrue([for r in porkbun_dns_record.public : r.domain == "immuneroutes.org" && r.ttl == 600]) &&
+      porkbun_dns_record.public["101"].content == "216.239.32.21" &&
+      porkbun_dns_record.public["108"].content == "2001:4860:4802:38::15" &&
+      porkbun_dns_record.public["109"].content == "ghs.googlehosted.com" &&
+      porkbun_dns_record.public["110"].subdomain == "send.auth" &&
+      porkbun_dns_record.public["111"].subdomain == "send.staging-auth" &&
+      porkbun_dns_record.public["112"].subdomain == "resend._domainkey.auth" &&
+      porkbun_dns_record.public["113"].subdomain == "resend._domainkey.staging-auth" &&
+      porkbun_dns_record.public["114"].content == var.txt.google &&
+      porkbun_dns_record.public["115"].subdomain == "_dmarc" &&
+      porkbun_dns_record.public["115"].content == "v=DMARC1; p=reject; sp=none;"
+    )
+    error_message = "Audit exactly the intended web, ownership, sender and DMARC records."
+  }
+}
+
+run "reject_missing_ids" {
+  command = plan
+  variables {
+    record_ids = {}
+  }
+  expect_failures = [var.record_ids]
+}
+
+run "reject_duplicate_ids" {
+  command = plan
+  variables {
+    record_ids = merge(var.record_ids, { staging = "101" })
+  }
+  expect_failures = [var.record_ids]
+}
+
+run "reject_malformed_txt" {
+  command = plan
+  variables {
+    txt = merge(var.txt, { dkim_staging = "invalid" })
+  }
+  expect_failures = [var.txt]
+}
+
+run "reject_unverified_ownership" {
+  command = plan
+  variables {
+    txt = merge(var.txt, { google = "not-a-verification" })
+  }
+  expect_failures = [var.txt]
+}

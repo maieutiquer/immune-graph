@@ -154,12 +154,10 @@ await test("verification and recovery codes are single use, and resetting revoke
 
 await test("auth throttles use shared atomic, private counters across instances", async (t) => {
   assert.equal(process.env.APP_ENV, "local");
-  const { pool, baseURL } = createServices();
+  const { db, pool, baseURL } = createServices();
   t.after(() => pool.end());
   const secret = randomUUID();
-  const guards = [0, 1].map(() =>
-    createAuthGuard(pool, secret, "staging", true),
-  );
+  const guards = [0, 1].map(() => createAuthGuard(db, secret, "staging", true));
   let now = Date.UTC(2026, 0, 1, 12);
   t.mock.method(Date, "now", () => now);
   const warnings = t.mock.method(console, "warn", () => {});
@@ -240,9 +238,9 @@ await test("auth throttles use shared atomic, private counters across instances"
 
 await test("new OAuth and passkey challenges share a budget without blocking completion", async (t) => {
   assert.equal(process.env.APP_ENV, "local");
-  const { pool, baseURL } = createServices();
+  const { db, pool, baseURL } = createServices();
   t.after(() => pool.end());
-  const { guard } = createAuthGuard(pool, randomUUID(), "staging", false);
+  const { guard } = createAuthGuard(db, randomUUID(), "staging", false);
   let now = Date.UTC(2026, 0, 3, 12);
   t.mock.method(Date, "now", () => now);
   const warnings = t.mock.method(console, "warn", () => {});

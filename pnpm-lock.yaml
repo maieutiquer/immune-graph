@@ -217,9 +217,12 @@ importers:
       '@better-auth/core':
         specifier: 1.7.31
         version: 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
+      '@better-auth/drizzle-adapter':
+        specifier: 1.7.31
+        version: 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))
       '@better-auth/passkey':
         specifier: 1.7.31
-        version: 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+        version: 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       '@fontsource-variable/inter':
         specifier: 5.3.2
         version: 5.3.2
@@ -240,7 +243,10 @@ importers:
         version: link:../../packages/visualisations
       better-auth:
         specifier: 1.7.31
-        version: 1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+        version: 1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+      drizzle-orm:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
       isbot:
         specifier: 5.2.6
         version: 5.2.6
@@ -278,6 +284,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
+      drizzle-kit:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -1632,6 +1641,295 @@ packages:
     resolution: {integrity: sha512-7GO6HghkA5fYG9TYnNxi14/7K9f5occMlp3zXAuSxn7CKCxt9xbNWG7yF8hTCSUchlfWSe3uLmlPfigevRItzQ==}
     engines: {node: '>=12'}
 
+  drizzle-kit@1.0.0-rc.6:
+    resolution: {integrity: sha512-UNwJcuwG8Iw/5M/aKmmzaX61OQgX+gj87MIEZE4J/2pSDCnQJHjhFhmPq8YNHAHnY81bbGsqiWxlyiybDD1E/g==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      '@types/drizzle-orm': '*'
+      '@types/oxc-parser': '*'
+      drizzle-orm: '>=1.0.0-rc.5'
+      oxc-parser: ^0.157.0
+    peerDependenciesMeta:
+      '@types/drizzle-orm':
+        optional: true
+      '@types/oxc-parser':
+        optional: true
+      drizzle-orm:
+        optional: true
+      oxc-parser:
+        optional: true
+
+  drizzle-orm@1.0.0-rc.6:
+    resolution: {integrity: sha512-z/2UDIuD/IbA862MbficiLc0BZodaWoXqSrv3Opdi1k0lx5oK4iX+rayJ1RwHbwFvvDGJpVP2mTYwxefar1xEg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@aws-sdk/client-rds-data': '>=3'
+      '@aws/aurora-dsql-node-postgres-connector': '>=0.1.9'
+      '@aws/aurora-dsql-postgresjs-connector': '>=0.3.0'
+      '@cloudflare/workers-types': '>=4'
+      '@effect/sql-d1': '>=4.0.0'
+      '@effect/sql-libsql': '>=4.0.0'
+      '@effect/sql-mysql2': '>=4.0.0'
+      '@effect/sql-pg': '>=4.0.0'
+      '@effect/sql-pglite': '>=4.0.0'
+      '@effect/sql-sqlite-bun': '>=4.0.0'
+      '@effect/sql-sqlite-do': '>=4.0.0'
+      '@effect/sql-sqlite-node': '>=4.0.0'
+      '@effect/sql-sqlite-wasm': '>=4.0.0'
+      '@electric-sql/pglite': '>=0.2.0'
+      '@libsql/client': '>=0.10.0'
+      '@libsql/client-wasm': '>=0.10.0'
+      '@neondatabase/serverless': '>=0.10.0'
+      '@op-engineering/op-sqlite': '>=17'
+      '@opentelemetry/api': ^1.4.1
+      '@planetscale/database': '>=1.13'
+      '@sinclair/typebox': '>=0.34.8'
+      '@sqlitecloud/drivers': '>=1.0.653'
+      '@tidbcloud/serverless': '*'
+      '@tursodatabase/database': '>=0.7.1'
+      '@tursodatabase/database-common': '>=0.7.1'
+      '@tursodatabase/database-wasm': '>=0.7.1'
+      '@tursodatabase/serverless': '>=1.4.0'
+      '@tursodatabase/sync': '>=0.7.1'
+      '@types/arktype': '*'
+      '@types/aws-sdk__client-rds-data': '*'
+      '@types/aws__aurora-dsql-node-postgres-connector': '*'
+      '@types/aws__aurora-dsql-postgresjs-connector': '*'
+      '@types/better-sqlite3': '*'
+      '@types/bun-types': '*'
+      '@types/cloudflare__workers-types': '*'
+      '@types/effect': '*'
+      '@types/effect__sql-d1': '*'
+      '@types/effect__sql-libsql': '*'
+      '@types/effect__sql-mysql2': '*'
+      '@types/effect__sql-pg': '*'
+      '@types/effect__sql-pglite': '*'
+      '@types/effect__sql-sqlite-bun': '*'
+      '@types/effect__sql-sqlite-do': '*'
+      '@types/effect__sql-sqlite-node': '*'
+      '@types/effect__sql-sqlite-wasm': '*'
+      '@types/electric-sql__pglite': '*'
+      '@types/expo-sqlite': '*'
+      '@types/libsql__client': '*'
+      '@types/libsql__client-wasm': '*'
+      '@types/mssql': '>=9.1.11'
+      '@types/mysql2': '*'
+      '@types/neondatabase__serverless': '*'
+      '@types/op-engineering__op-sqlite': '*'
+      '@types/opentelemetry__api': '*'
+      '@types/pg': '*'
+      '@types/planetscale__database': '*'
+      '@types/postgres': '*'
+      '@types/sinclair__typebox': '*'
+      '@types/sql.js': '*'
+      '@types/sqlite3': '*'
+      '@types/sqlitecloud__drivers': '*'
+      '@types/tidbcloud__serverless': '*'
+      '@types/tursodatabase__database': '*'
+      '@types/tursodatabase__database-common': '*'
+      '@types/tursodatabase__database-wasm': '*'
+      '@types/tursodatabase__serverless': '*'
+      '@types/tursodatabase__sync': '*'
+      '@types/typebox': '*'
+      '@types/valibot': '*'
+      '@types/vercel__postgres': '*'
+      '@types/xata.io__client': '*'
+      '@types/zod': '*'
+      '@vercel/postgres': '>=0.8.0'
+      '@xata.io/client': '*'
+      arktype: '>=2.0.0'
+      better-sqlite3: '>=9.3.0'
+      bun-types: '*'
+      effect: '>=4.0.0'
+      expo-sqlite: '>=14.0.0'
+      mssql: '>=11.0.1'
+      mysql2: '>=2'
+      pg: '>=8'
+      postgres: '>=3'
+      sql.js: '>=1'
+      sqlite3: '>=5'
+      typebox: '>=1.2.0'
+      valibot: '>=1.0.0-beta.7'
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      '@aws-sdk/client-rds-data':
+        optional: true
+      '@aws/aurora-dsql-node-postgres-connector':
+        optional: true
+      '@aws/aurora-dsql-postgresjs-connector':
+        optional: true
+      '@cloudflare/workers-types':
+        optional: true
+      '@effect/sql-d1':
+        optional: true
+      '@effect/sql-libsql':
+        optional: true
+      '@effect/sql-mysql2':
+        optional: true
+      '@effect/sql-pg':
+        optional: true
+      '@effect/sql-pglite':
+        optional: true
+      '@effect/sql-sqlite-bun':
+        optional: true
+      '@effect/sql-sqlite-do':
+        optional: true
+      '@effect/sql-sqlite-node':
+        optional: true
+      '@effect/sql-sqlite-wasm':
+        optional: true
+      '@electric-sql/pglite':
+        optional: true
+      '@libsql/client':
+        optional: true
+      '@libsql/client-wasm':
+        optional: true
+      '@neondatabase/serverless':
+        optional: true
+      '@op-engineering/op-sqlite':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+      '@planetscale/database':
+        optional: true
+      '@sinclair/typebox':
+        optional: true
+      '@sqlitecloud/drivers':
+        optional: true
+      '@tidbcloud/serverless':
+        optional: true
+      '@tursodatabase/database':
+        optional: true
+      '@tursodatabase/database-common':
+        optional: true
+      '@tursodatabase/database-wasm':
+        optional: true
+      '@tursodatabase/serverless':
+        optional: true
+      '@tursodatabase/sync':
+        optional: true
+      '@types/arktype':
+        optional: true
+      '@types/aws-sdk__client-rds-data':
+        optional: true
+      '@types/aws__aurora-dsql-node-postgres-connector':
+        optional: true
+      '@types/aws__aurora-dsql-postgresjs-connector':
+        optional: true
+      '@types/better-sqlite3':
+        optional: true
+      '@types/bun-types':
+        optional: true
+      '@types/cloudflare__workers-types':
+        optional: true
+      '@types/effect':
+        optional: true
+      '@types/effect__sql-d1':
+        optional: true
+      '@types/effect__sql-libsql':
+        optional: true
+      '@types/effect__sql-mysql2':
+        optional: true
+      '@types/effect__sql-pg':
+        optional: true
+      '@types/effect__sql-pglite':
+        optional: true
+      '@types/effect__sql-sqlite-bun':
+        optional: true
+      '@types/effect__sql-sqlite-do':
+        optional: true
+      '@types/effect__sql-sqlite-node':
+        optional: true
+      '@types/effect__sql-sqlite-wasm':
+        optional: true
+      '@types/electric-sql__pglite':
+        optional: true
+      '@types/expo-sqlite':
+        optional: true
+      '@types/libsql__client':
+        optional: true
+      '@types/libsql__client-wasm':
+        optional: true
+      '@types/mssql':
+        optional: true
+      '@types/mysql2':
+        optional: true
+      '@types/neondatabase__serverless':
+        optional: true
+      '@types/op-engineering__op-sqlite':
+        optional: true
+      '@types/opentelemetry__api':
+        optional: true
+      '@types/pg':
+        optional: true
+      '@types/planetscale__database':
+        optional: true
+      '@types/postgres':
+        optional: true
+      '@types/sinclair__typebox':
+        optional: true
+      '@types/sql.js':
+        optional: true
+      '@types/sqlite3':
+        optional: true
+      '@types/sqlitecloud__drivers':
+        optional: true
+      '@types/tidbcloud__serverless':
+        optional: true
+      '@types/tursodatabase__database':
+        optional: true
+      '@types/tursodatabase__database-common':
+        optional: true
+      '@types/tursodatabase__database-wasm':
+        optional: true
+      '@types/tursodatabase__serverless':
+        optional: true
+      '@types/tursodatabase__sync':
+        optional: true
+      '@types/typebox':
+        optional: true
+      '@types/valibot':
+        optional: true
+      '@types/vercel__postgres':
+        optional: true
+      '@types/xata.io__client':
+        optional: true
+      '@types/zod':
+        optional: true
+      '@vercel/postgres':
+        optional: true
+      '@xata.io/client':
+        optional: true
+      arktype:
+        optional: true
+      better-sqlite3:
+        optional: true
+      bun-types:
+        optional: true
+      effect:
+        optional: true
+      expo-sqlite:
+        optional: true
+      mssql:
+        optional: true
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+      postgres:
+        optional: true
+      sql.js:
+        optional: true
+      sqlite3:
+        optional: true
+      typebox:
+        optional: true
+      valibot:
+        optional: true
+      zod:
+        optional: true
+
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
@@ -2527,10 +2825,12 @@ snapshots:
       nanostores: 1.5.5
       zod: 4.6.7
 
-  '@better-auth/drizzle-adapter@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)':
+  '@better-auth/drizzle-adapter@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
+    optionalDependencies:
+      drizzle-orm: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
 
   '@better-auth/kysely-adapter@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(kysely@0.29.10)':
     dependencies:
@@ -2549,14 +2849,14 @@ snapshots:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
 
-  '@better-auth/passkey@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
+  '@better-auth/passkey@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
     dependencies:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+      better-auth: 1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
       better-call: 1.4.6(zod@4.6.7)
       nanostores: 1.5.5
       zod: 4.6.7
@@ -3139,10 +3439,10 @@ snapshots:
     dependencies:
       safe-buffer: 5.1.2
 
-  better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1):
+  better-auth@1.7.31(@types/pg@8.23.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))(pg@8.23.1(@types/pg@8.23.1))(react-dom@19.3.1(@types/react@19.3.4)(react@19.3.1))(react@19.3.1):
     dependencies:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
-      '@better-auth/drizzle-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)
+      '@better-auth/drizzle-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))
       '@better-auth/kysely-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(kysely@0.29.10)
       '@better-auth/memory-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)
       '@better-auth/mongo-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)
@@ -3162,6 +3462,8 @@ snapshots:
       '@types/pg': 8.23.1
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
+      drizzle-kit: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7))
+      drizzle-orm: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
       pg: 8.23.1(@types/pg@8.23.1)
       react: 19.3.1
       react-dom: 19.3.1(@types/react@19.3.4)(react@19.3.1)
@@ -3282,6 +3584,17 @@ snapshots:
   detect-libc@2.1.2: {}
 
   dotenv@16.0.3: {}
+
+  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)):
+    optionalDependencies:
+      drizzle-orm: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
+
+  drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1(@types/pg@8.23.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7):
+    optionalDependencies:
+      '@types/pg': 8.23.1
+      pg: 8.23.1(@types/pg@8.23.1)
+      valibot: 1.6.0(typescript@7.1.2)
+      zod: 4.6.7
 
   dunder-proto@1.0.1:
     dependencies:

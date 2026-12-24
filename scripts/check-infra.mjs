@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,19 +16,29 @@ const data = mkdtempSync(join(tmpdir(), "immune-graph-tf-"));
 try {
   let workspace = "default";
   function terraform(dir, ...args) {
-    execFileSync("terraform", ["-chdir=" + join(root, dir), ...args], {
+    execFileSync("terraform", ["-chdir=" + join(data, dir), ...args], {
       stdio: "inherit",
       env: {
-        ...process.env,
+        PATH: process.env.PATH,
+        HOME: data,
         TF_IN_AUTOMATION: "1",
         TF_WORKSPACE: workspace,
-        NEON_API_KEY: "",
-        TF_DATA_DIR: join(data, dir),
       },
     });
   }
-  terraform(".", "fmt", "-check", "-recursive", "-diff");
-  for (const dir of ["bootstrap", "service", "neon"]) {
+  // Provider tests must never auto-load live tfvars, credentials or state.
+  for (const dir of ["bootstrap", "service", "neon", "github", "porkbun"]) {
+    const source = join(root, dir);
+    const copy = join(data, dir);
+    mkdirSync(copy);
+    for (const file of readdirSync(source))
+      if (file.endsWith(".tf") || file === ".terraform.lock.hcl")
+        copyFileSync(join(source, file), join(copy, file));
+    cpSync(join(source, "tests"), join(copy, "tests"), {
+      recursive: true,
+      filter: (file) => file.endsWith("tests") || file.endsWith(".tftest.hcl"),
+    });
+    terraform(dir, "fmt", "-check", "-recursive", "-diff");
     terraform(
       dir,
       "init",

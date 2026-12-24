@@ -1,0 +1,26 @@
+# Copy to terraform.tfvars (ignored). Match each existing record in records.tf.
+# Porkbun assigns numeric IDs. Never put API credentials in this file.
+record_ids = {
+  a_32            = ""
+  a_34            = ""
+  a_36            = ""
+  a_38            = ""
+  aaaa_32         = ""
+  aaaa_34         = ""
+  aaaa_36         = ""
+  aaaa_38         = ""
+  staging         = ""
+  send_production = ""
+  send_staging    = ""
+  dkim_production = ""
+  dkim_staging    = ""
+  google          = ""
+  dmarc           = ""
+}
+
+# Copy each full public TXT value, including its prefix. Never use private keys.
+txt = {
+  google          = "google-site-verification=..."
+  dkim_production = "p=..."
+  dkim_staging    = "p=..."
+}

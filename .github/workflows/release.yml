@@ -196,6 +196,15 @@ jobs:
           terraform plan -input=false -lock-timeout=3m -out="$plan"
           # Refuse destructive changes and mismatched targets before applying.
           terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
+          # Compare the live service with the prior state before deploying the
+          # new image. Ignore provider-computed metadata such as revision IDs.
+          jq -e 'all(.resource_drift[]? | select(.type == "google_cloud_run_v2_service");
+            .change.actions != ["delete"] and
+            (.change.before | {ingress,invoker_iam_disabled,scaling,template,traffic}) ==
+            (.change.after | {ingress,invoker_iam_disabled,scaling,template,traffic}))' "$TF_DATA_DIR/plan.json" >/dev/null || {
+              echo "::error::Cloud Run configuration drifted outside Terraform. Review the live service before applying."
+              exit 1
+            }
           jq -e --arg host "$PUBLIC_HOST" --arg runURL "$CLOUD_RUN_URL" \
             --arg target "$TF_VAR_environment" \
             --arg databaseVersion "$TF_VAR_database_secret_version" \

@@ -39,7 +39,9 @@ updates:
   - package-ecosystem: terraform
     directories:
       - /infrastructure/terraform/bootstrap
+      - /infrastructure/terraform/github
       - /infrastructure/terraform/neon
+      - /infrastructure/terraform/porkbun
       - /infrastructure/terraform/service
     cooldown:
       default-days: 3

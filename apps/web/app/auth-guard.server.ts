@@ -1,9 +1,11 @@
 import { createHmac } from "node:crypto";
 
 import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
-import type { Pool } from "pg";
+import { lt, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { reportIncident } from "./report.server.ts";
+import { rateLimit } from "./schema.server.ts";
 
 const minute = 60_000;
 const day = 1440 * minute;
@@ -75,7 +77,7 @@ export async function readAuthBody(
 type Scope = "ip" | "destination" | "global";
 
 export function createAuthGuard(
-  pool: Pool,
+  db: NodePgDatabase,
   secret: string,
   environment: string,
   mailEnabled: boolean,
@@ -130,15 +132,22 @@ export function createAuthGuard(
     if (until && until > now) return denied(scope, until);
     // Better Auth's rateLimit table already has a unique key and DML grants.
     // Atomic conditional increments work across all Cloud Run instances.
-    const result = await pool.query(
-      `INSERT INTO "rateLimit" AS r (id, key, count, "lastRequest")
-         VALUES (gen_random_uuid()::text, $1, $4, $2)
-         ON CONFLICT (key) DO UPDATE SET
-           count = CASE WHEN r."lastRequest" < $2 THEN $4 ELSE r.count + $4 END,
-           "lastRequest" = GREATEST(r."lastRequest", $2)
-         WHERE r."lastRequest" < $2 OR r.count < $3`,
-      [key, start, max, amount],
-    );
+    const result = await db
+      .insert(rateLimit)
+      .values({
+        id: crypto.randomUUID(),
+        key,
+        count: amount,
+        lastRequest: start,
+      })
+      .onConflictDoUpdate({
+        target: rateLimit.key,
+        set: {
+          count: sql`CASE WHEN ${rateLimit.lastRequest} < ${start} THEN excluded.count ELSE ${rateLimit.count} + excluded.count END`,
+          lastRequest: sql`GREATEST(${rateLimit.lastRequest},excluded."lastRequest")`,
+        },
+        setWhere: sql`${rateLimit.lastRequest} < ${start} OR ${rateLimit.count} < ${max}`,
+      });
     if (result.rowCount) return;
     if (cache.size >= 1024) cache.clear();
     cache.set(cacheKey, start + window);
@@ -192,9 +201,7 @@ export function createAuthGuard(
     }
     if (now >= nextPrune) {
       nextPrune = now + 60 * minute;
-      await pool.query('DELETE FROM "rateLimit" WHERE "lastRequest" < $1', [
-        now - day,
-      ]);
+      await db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - day));
     }
     const ip =
       environment === "local" ? "local" : clientNetwork(request.headers);
