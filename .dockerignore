@@ -1,7 +1,8 @@
 # Allow files only. Re-including a parent directory also admits its descendants.
 **
 !package.json
-!package-lock.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
 !apps/web/package.json
 !apps/web/react-router.config.ts
 !apps/web/vite.config.ts

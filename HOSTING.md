@@ -128,7 +128,7 @@ Open the printed HTTPS address and append `/healthz` to check for `{"status":"ok
 
 ## Operator deployment
 
-Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, [Node.js](./.node-version) and the [pinned npm version](./package.json). Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
+Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, [Node.js](./.node-version) and the [pinned pnpm version](./package.json). Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
 
 ```bash
 set -euo pipefail
@@ -140,10 +140,10 @@ bucket=$(terraform -chdir="$boot" output -raw state_bucket)
 registry=$(terraform -chdir="$boot" output -raw image_repository)
 host=$(terraform -chdir="$boot" output -raw public_host)
 image="$registry:manual-$(date -u +%Y%m%d%H%M%S)"
-npm ci
-npm run check
-npx playwright install chromium
-IMAGE="$image" PUBLIC_HOST="$host" npm run test:container -- --browser
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm --filter web exec playwright install chromium
+IMAGE="$image" PUBLIC_HOST="$host" pnpm run test:container --browser
 gcloud auth configure-docker "$region-docker.pkg.dev"
 push_log=$(docker push "$image")
 digest=$(awk '$2 == "digest:" {print $3}' <<< "$push_log")
@@ -158,7 +158,7 @@ Verify the project, region, hostname and digest. Stop on unexpected changes or d
 ```bash
 terraform -chdir="$prod" apply release.tfplan
 url=$(terraform -chdir="$prod" output -raw service_url)
-npm run smoke -- "$url"
+pnpm run smoke -- "$url"
 echo "$url"
 ```
 

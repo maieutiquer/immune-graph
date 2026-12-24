@@ -5,21 +5,21 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "format": "npm run prettier -- --write",
+    "format": "pnpm run prettier --write",
     "check-types": "turbo run check-types",
-    "typecheck": "npm run check-types",
+    "typecheck": "pnpm run check-types",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
-    "preview": "npm run preview -w web",
+    "preview": "pnpm --filter web run preview",
     "docs": "node scripts/architecture.mjs",
-    "docs:check": "npm run docs -- --check",
-    "check": "npm run format:check && npm run docs:check && turbo run lint build",
-    "start": "npm start -w web",
+    "docs:check": "pnpm run docs --check",
+    "check": "pnpm run format:check && pnpm run docs:check && turbo run lint build",
+    "start": "pnpm --filter web start",
     "smoke": "node scripts/smoke.mjs",
     "test:container": "node scripts/test-container.mjs",
     "check:infra": "node scripts/check-infra.mjs",
     "prettier": "prettier \"apps/web/{app,tests}/**/*.{tsx,ts,css}\" \"apps/web/*.{ts,mjs,json}\" \"packages/*/{src,tests}/**/*.{ts,tsx}\" \"packages/*/*.{js,mjs,json}\" package.json turbo.json \"scripts/*.mjs\"",
-    "format:check": "npm run prettier -- --check"
+    "format:check": "pnpm run prettier --check"
   },
   "devDependencies": {
     "prettier": "3.10.3",
@@ -29,15 +29,5 @@
   "engines": {
     "node": "^26.15.1"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "npm",
-      "version": "^11.21.3"
-    }
-  },
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
-  "packageManager": "npm@11.21.3"
+  "packageManager": "pnpm@12.30.1"
 }

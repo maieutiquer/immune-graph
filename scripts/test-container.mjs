@@ -48,7 +48,7 @@ try {
   );
   if (process.argv.includes("--browser")) {
     const port = new URL("http://" + address).port;
-    execFileSync("npm", ["run", "test:e2e", "-w", "web"], {
+    execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
       stdio: "inherit",
       env: { ...process.env, CONTAINER_PORT: port },
     });

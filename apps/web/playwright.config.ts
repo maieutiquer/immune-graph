@@ -37,7 +37,7 @@ export default defineConfig({
   webServer: containerPort
     ? undefined
     : {
-        command: "npm run preview",
+        command: "pnpm run preview",
         url: baseURL + "/healthz",
         reuseExistingServer: false,
       },

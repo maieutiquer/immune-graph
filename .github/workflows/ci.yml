@@ -34,16 +34,16 @@ jobs:
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
             rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
             /workflows/ci.yml /workflows/deploy.yml
-      - &node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci --no-audit
-      - run: npm audit --audit-level=high
-      - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+          require-lockfile: true
+      - run: pnpm audit --audit-level high
+      - run: pnpm audit engines
+      - run: pnpm peers check
+      - run: pnpm run check
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
 
   terraform:
     name: Terraform
@@ -51,12 +51,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - *checkout
-      - *node
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
-      - run: npm run check:infra
+      - run: node scripts/check-infra.mjs
 
   container:
     name: Container
@@ -67,4 +71,4 @@ jobs:
     steps:
       - *checkout
       - *node
-      - run: npm run test:container
+      - run: node scripts/test-container.mjs

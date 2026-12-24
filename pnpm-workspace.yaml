@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+virtualStoreType: global
+autoDedupe: true
+addMissingPeerTypes: true
+failIfNoMatch: true
+lockfile:
+  includeResolutionSettings: true
+
+minimumReleaseAgeStrict: true
+# Already pinned with the same integrity in the original npm lockfile.
+minimumReleaseAgeExclude:
+  - vite@8.4.6

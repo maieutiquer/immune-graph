@@ -4,11 +4,11 @@ An interactive immunology atlas. Follow one protein from B-cell capture to recog
 
 ## Run locally
 
-Use [Node.js](./.node-version) and the [pinned npm version](./package.json) from the workspace root. No database or credentials are required.
+Use [Node.js](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. If needed, [install pnpm](https://pnpm.io/installation) first. No database or credentials are required.
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
 Open the URL Vite prints (usually [localhost:5173](http://localhost:5173/)). Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
@@ -44,15 +44,15 @@ flowchart LR
 
 <!-- architecture:end -->
 
-Run `npm run docs` to refresh this section from the workspace manifests, routes and content.
+Run `pnpm run docs` to refresh this section from the workspace manifests, routes and content.
 
 ## Verify and deploy
 
 | Command | What it checks |
 | --- | --- |
-| `npm run check` | Formatting, README architecture, lint, types, unit tests and production build |
-| `npm run test:e2e` | Desktop and mobile Chromium on port 4173. Run `npx playwright install chromium` once first. |
-| `npm run test:container` | Docker build and HTTPS proxy smoke tests. Add `-- --browser` for Playwright. |
-| `npm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
+| `pnpm run check` | Formatting, README architecture, lint, types, unit tests and production build |
+| `pnpm run test:e2e` | Desktop and mobile Chromium on port 4173. Run `pnpm --filter web exec playwright install chromium` once first. |
+| `pnpm run test:container` | Docker build and HTTPS proxy smoke tests. Add `--browser` for Playwright. |
+| `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
 
 [CI](./.github/workflows/ci.yml) checks pull requests and pushes to `main` without cloud credentials. [Deploy](./.github/workflows/deploy.yml) runs manually. Follow the [Cloud Run hosting guide](./HOSTING.md) for setup, cost controls and rollback.

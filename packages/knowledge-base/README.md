@@ -1,6 +1,6 @@
 # @repo/knowledge-base
 
-The [model](./src/model.ts), [content](./src/content.ts) and [structural checks](./src/validate.ts) live together so editors can review a claim without loading the web app. Only the data and types are exported to the app. Run `npm test -w @repo/knowledge-base` from the root to check references, aliases and source metadata.
+The [model](./src/model.ts), [content](./src/content.ts) and [structural checks](./src/validate.ts) live together so editors can review a claim without loading the web app. Only the data and types are exported to the app. Run `pnpm --filter @repo/knowledge-base test` from the root to check references, aliases and source metadata.
 
 ## Scientific review
 

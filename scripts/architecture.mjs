@@ -1,4 +1,5 @@
-import { globSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { steps } from "../apps/web/app/journey.ts";
@@ -8,11 +9,16 @@ import { claims, entries } from "../packages/knowledge-base/src/content.ts";
 const { values } = parseArgs({ options: { check: { type: "boolean" } } });
 const root = join(import.meta.dirname, "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
-const manifest = (file) => JSON.parse(read(file));
-const patterns = manifest("package.json").workspaces.map(
-  (pattern) => `${pattern}/package.json`,
+const { packages } = JSON.parse(
+  execFileSync("turbo", ["ls", "--output=json"], {
+    cwd: root,
+    encoding: "utf8",
+  }),
 );
-const workspaces = globSync(patterns, { cwd: root }).sort().map(manifest);
+const workspaces = packages.items
+  .map(({ path }) => path)
+  .sort()
+  .map((path) => JSON.parse(read(join(path, "package.json"))));
 const ids = new Map(workspaces.map(({ name }, i) => [name, `w${i}`]));
 const graph = [
   "flowchart LR",
@@ -81,7 +87,7 @@ const updated = lines.join(newline);
 if (updated !== readme) {
   if (values.check) {
     console.error(
-      "README.md architecture is out of date. Run npm run docs and commit the updated README.",
+      "README.md architecture is out of date. Run pnpm run docs and commit the updated README.",
     );
     process.exitCode = 1;
   } else {
