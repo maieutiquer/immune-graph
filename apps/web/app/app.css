@@ -123,7 +123,7 @@ nav button.active:after {
   margin-left: auto;
   gap: 16px;
 }
-.tools button {
+.tools > button {
   height: 39px;
   font-size: 14px;
 }
@@ -156,6 +156,18 @@ kbd {
 .share {
   padding: 0 16px;
   font-weight: 550;
+}
+.account-trigger {
+  color: var(--mint);
+  border-radius: 10px;
+  background: #19393f;
+  border: 1px solid #275856;
+  font-weight: 600;
+  padding: 0 13px;
+  white-space: nowrap;
+}
+.account-trigger:hover {
+  background: #22515a;
 }
 button.share:hover,
 button.search:hover,
@@ -671,6 +683,155 @@ article p {
   justify-content: flex-start;
   padding: 12px;
 }
+.account-content {
+  font-size: 14px;
+}
+.account-content p {
+  font-size: 14px;
+}
+.account-intro {
+  margin: 0 0 20px;
+  overflow-wrap: anywhere;
+}
+.account-content label {
+  display: block;
+  font-weight: 550;
+}
+.account-content input {
+  font-weight: 400;
+}
+.password-field {
+  position: relative;
+}
+.password-field input {
+  padding-right: 56px;
+  margin-bottom: 8px;
+}
+.password-field button {
+  position: absolute;
+  top: 14px;
+  right: 6px;
+}
+.account-content small {
+  display: block;
+  font-size: 13px;
+  color: #aabacf;
+}
+.account-content .primary {
+  margin-top: 16px;
+  font-size: 15px;
+}
+.google-login {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #415067;
+  border-radius: 10px;
+  background: #1a283b;
+  font-weight: 600;
+}
+.google-login:hover {
+  background: #24374e;
+}
+.google-login span {
+  font-weight: 750;
+  font-size: 19px;
+}
+.account-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-divider::before,
+.account-divider::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.account-switch {
+  text-align: center;
+  margin: 14px 0 -7px;
+}
+.account-switch button,
+.forgot-password,
+.resend-code {
+  color: var(--mint);
+  font-weight: 600;
+  min-height: 38px;
+}
+.forgot-password {
+  display: flex;
+  margin: -4px 0 -7px auto;
+  font-size: 13px;
+}
+.resend-code {
+  width: 100%;
+  margin: 12px 0 -10px;
+}
+.account-notice {
+  display: block;
+  color: #a4ffeb;
+  background: #14353b;
+  border-radius: 9px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.account-content .otp-field {
+  letter-spacing: 0.45em;
+  font-size: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.account-profile strong {
+  font-size: 16px;
+}
+.account-content .step-link {
+  padding: 14px;
+}
+.account-content .step-link > .lucide:first-child {
+  color: var(--mint);
+}
+.account-content .saved,
+.sign-out {
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mint);
+}
+.sign-out {
+  color: #b6c4d6;
+  min-height: 40px;
+  margin: 14px auto -6px;
+}
+.account-content [role="alert"] {
+  border-radius: 9px;
+  padding: 12px;
+  color: #ffcabf;
+  background: #42272c;
+  margin-bottom: 0;
+}
+@media (min-width: 1101px) and (max-width: 1200px) {
+  .tools {
+    gap: 10px;
+  }
+  nav {
+    margin-left: 32px;
+    gap: 19px;
+  }
+}
 @media (min-width: 901px) and (max-height: 850px) {
   :root {
     --inset: 18px;
@@ -736,6 +897,7 @@ article p {
   nav,
   .help,
   .share span,
+  .account-trigger span,
   .place {
     display: none;
   }
@@ -753,7 +915,7 @@ article p {
   .tools {
     gap: 3px;
   }
-  .tools button {
+  .tools > button {
     background: none;
     border: none;
     width: 36px;
@@ -844,6 +1006,21 @@ article p {
   }
   .network .target rect {
     transform: scale(1.36);
+  }
+}
+@media (max-width: 360px) {
+  header {
+    padding: 0 8px;
+  }
+  .brand {
+    gap: 4px;
+  }
+  .brand img {
+    width: 23px;
+    height: 23px;
+  }
+  .tools {
+    gap: 0;
   }
 }
 @media (max-width: 390px) {

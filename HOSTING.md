@@ -1,31 +1,12 @@
-# Publish Immune Graph on Google Cloud Run
+# Publish Immune Graph on Cloud Run
 
-For [maieutiquer/immune-graph](https://github.com/maieutiquer/immune-graph), set up Google Cloud once on your Mac, then publish through GitHub Actions. One public HTTPS address serves the atlas and quiz. This path needs no database, custom domain, local Docker installation or Google service-account key. Terraform creates the Cloud Run service during the first release. Skip the **Create service** button in the console.
+**Deploy staging first.** Test the atlas and both sign-in methods, then repeat steps 2–6 for production. Use two Google Cloud projects, two Neon projects and two GitHub environments. Each has its own database, identities, credentials, state and public HTTPS address. Both Cloud Run services are named `immune-graph`. Terraform creates them during release.
 
-**Can this cost $0?** Yes, within allowances. Google requires billing for this setup. A paid billing account can incur charges, including for a low-traffic demo. A public URL lets anyone generate traffic.
+## 1. Prepare once
 
-## 1. Create a dedicated project and check billing
-
-1. New to Google Cloud? Click **Get started for free** on [Google Cloud Free](https://cloud.google.com/free) and verify your payment method. Eligible customers get $300 in trial credit for up to 90 days. The trial stops when credit or time runs out unless you upgrade. The [monthly Free Tier](https://docs.cloud.google.com/free/docs/free-cloud-features) continues on a paid account, which bills overages automatically.
-2. Open [New project](https://console.cloud.google.com/projectcreate). Enter **Immune Graph**, select your billing account if offered, choose **No organization** for a personal project if available, then **Create**. Copy the generated **Project ID** such as `immune-graph-123456`. The display name and numeric project number are different.
-3. In [Billing → My projects](https://console.cloud.google.com/billing/projects), find that ID. If billing is missing, choose **⋮ → Change billing → select account → Set account**. Copy the **Billing account ID** for the optional budget below. Use an account you administer. For managed organizations, check [public access policy](https://docs.cloud.google.com/run/docs/authenticating/public) and permission to manage IAM, APIs and budgets with your administrator.
-4. For an optional extra limit, select the project in Google Cloud, then **Billing → Budgets & alerts → Create new budget → Spend cap enforcement** if available. Name it, select this project and **Cloud Run**, enter a low monthly target you can afford, then **Next → Finish**. [Spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) can pause the service based on estimated costs before credits. Enforcement can lag and other products are billed separately.
-
-| What to watch | Monthly allowances and choices |
-| --- | --- |
-| [Cloud Run](https://cloud.google.com/run/pricing) | Request-based billing includes 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds across a billing account at Tier 1 rates. The service scales from zero to two instances. Expect cold starts. |
-| Region and bandwidth | This guide selects `us-central1` (Iowa) for eligible [state storage](https://docs.cloud.google.com/free/docs/free-cloud-features) and 1 GiB of monthly Cloud Run internet transfer **within North America**. Choose the Terraform default `europe-west4` (Netherlands) before setup if you prefer EU hosting. Budget for EU storage and internet traffic. |
-| [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) | The first 0.5 GiB-month is free across the billing account. Images over seven days old expire except the latest three. This can still exceed the allowance. Logs and GitHub runner usage also have limits. |
-
-## 2. Prepare GitHub and your Mac
-
-Use a trusted checkout of the reviewed `main` branch. Protect `main` and review workflow and infrastructure changes before merging. Pushes run [CI](./.github/workflows/ci.yml) without Google credentials. Only the manual [Deploy workflow](./.github/workflows/deploy.yml) can publish.
-
-In [repository Settings → Environments](https://github.com/maieutiquer/immune-graph/settings/environments), click **New environment → production → Configure environment**. Under **Deployment branches and tags**, choose **Selected branches and tags → Add deployment branch or tag rule → Branch**, enter `main` and save. If someone else can review releases, add them under **Required reviewers**, enable **Prevent self-review** and save. Keep this page open.
-
-**No GitHub environments?** For a [private repository on GitHub Free](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), skip GitHub setup, set `use_github=false` in step 3 and continue to operator deployment.
-
-Open Terminal at the repository root (`cd ~/projects/immune-graph` if that's where you cloned it). Start a Bash shell with `bash` and use that same shell throughout. With [Homebrew](https://brew.sh) installed, install the missing tools. Skip any you already have.
+- Use a trusted, reviewed checkout of [maieutiquer/immune-graph](https://github.com/maieutiquer/immune-graph) on `main`. Run commands from the repository root in **Bash** on your Mac. Install the versions in [`.node-version`](./.node-version) and [`packageManager`](./package.json) using [pnpm's installation guide](https://pnpm.io/installation).
+- With [Homebrew](https://brew.sh), install any missing tools. Match [Terraform 1.17.3](https://releases.hashicorp.com/terraform/1.17.3/) if Homebrew installs a newer minor version. [Google login](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login) opens a browser and replaces the local Application Default Credentials Terraform uses.
+- New to Google Cloud? Start at [Google Cloud Free](https://cloud.google.com/free). Billing and a payment method are required. Eligible new customers get $300 in credit for up to 90 days. The trial stops when credit or time runs out unless you upgrade. The [monthly Free Tier](https://docs.cloud.google.com/free/docs/free-cloud-features) continues on a paid account, **which charges for overages**.
 
 ```bash
 brew install --cask gcloud-cli
@@ -33,71 +14,195 @@ brew install gh
 brew tap hashicorp/tap
 brew install hashicorp/tap/terraform
 terraform version
+gcloud auth login --update-adc
+gh auth status --hostname github.com || gh auth login --hostname github.com --web
+pnpm install --frozen-lockfile
 ```
 
-Use Terraform **1.17.3** to match CI. If Homebrew gives a different version, download [1.17.3](https://releases.hashicorp.com/terraform/1.17.3/) (`darwin_arm64` on Apple silicon, `darwin_amd64` on Intel), verify the SHA-256 checksum, unzip it and put the directory containing `terraform` first on your PATH. See the [Terraform](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli) and [Google CLI](https://docs.cloud.google.com/sdk/docs/downloads-homebrew) installers.
+### Can this stay free?
 
-## 3. Create the infrastructure once
+Yes, within limits, if you already control a domain for email. Public traffic, extra images, secret rotations, logs and network transfer affect costs. Google aggregates allowances across a billing account.
 
-Edit `project` below. For a fork, change `repo` to the repository **you control**. The script reads the immutable repository and owner IDs from GitHub. Set `billing` to your billing account ID to enable email alerts at 1 and 5 billing-currency units each month. Leave it empty to skip. These alerts cannot stop charges.
+| Product | Cost controls |
+| --- | --- |
+| [Cloud Run](https://cloud.google.com/run/pricing) | Request billing, zero to two instances per service. Monthly Tier 1 allowance includes 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds. Choose `us-central1` (Iowa) for eligible state storage and 1 GiB of transfer **within North America**. Budget separately for European traffic. |
+| [Neon Free](https://neon.com/docs/introduction/plans) | Each project gets 1 GB of storage, 100 compute-unit hours and 5 GB of egress monthly. Compute sleeps after five idle minutes. Avoid continuous database probes. |
+| [Secret Manager](https://cloud.google.com/secret-manager/pricing) | Three versions per project use all six free active versions. Disabled versions still count. The first 10,000 accesses per month are free. |
+| [Resend Free](https://resend.com/docs/knowledge-base/account-quotas-and-limits) | Three verified domains, 100 emails per UTC day and 3,000 per month, shared by both environments. Each recipient counts. The [default API limit](https://resend.com/docs/api-reference/rate-limit) is 10 requests/second per team. |
+| [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) | 0.5 GiB-month free across both projects. Cleanup expires images older than seven days except the newest three per repository. This can still exceed the allowance. |
 
-[Google login](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login) opens a browser and replaces any previous local Application Default Credentials used by Terraform. Select the same account as in step 1.
+## 2. Create one environment
+
+1. Open [New project](https://console.cloud.google.com/projectcreate). Name it **Immune Graph Staging** or **Immune Graph Production**, select billing and **No organization** for a personal project if offered, then **Create**. Copy the generated **Project ID**. In [Billing → My projects](https://console.cloud.google.com/billing/projects), confirm the account. To attach it, click **⋮ → Change billing → select account → Set account**. Use an account with permission to enable APIs, manage IAM and allow [public access](https://docs.cloud.google.com/run/docs/authenticating/public).
+2. Optional [spend cap](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) where available. Select this project → **Billing → Budgets & alerts → Create new budget → Spend cap enforcement**. Choose this project and **Cloud Run**, enter an affordable monthly target and click **Next → Finish**. Enforcement can lag and can pause Cloud Run based on gross costs before credits. Other products remain billable.
+3. Sign up for [Neon Free](https://console.neon.tech). Select the intended Free organization. Copy its ID (`org-…`) from **Settings**. Under **Settings → API keys** create a temporary [organization API key](https://neon.com/docs/manage/api-keys). Keep it in a password manager. Terraform will create the database project in step 3. If onboarding already created your intended project, use the console alternative below and skip the API key.
+4. In [GitHub → Settings → Environments](https://github.com/maieutiquer/immune-graph/settings/environments), click **New environment**. Enter exactly `staging` or `production` → **Configure environment**. Under **Deployment branches and tags**, select **Selected branches and tags → Add deployment branch or tag rule → Branch**, enter `main` and save. Protect `main`. Add a required reviewer for production if another maintainer can approve it.
+
+For a [private repository on GitHub Free](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), skip GitHub setup, set `use_github=false` below and use [operator deployment](#operator-deployment) after step 4.
+
+## 3. Bootstrap the project
+
+Start a fresh Bash shell with `bash` for each environment. Set the target and matching project ID. Change `repo` for a fork you control. Keep the same shell through step 6. Stop on errors.
 
 ```bash
+set +x
 set -euo pipefail
+umask 077
+target=staging                 # then production in a fresh shell
 project=REPLACE_WITH_PROJECT_ID
-region=us-central1
-billing=''
 repo=maieutiquer/immune-graph
 use_github=true
 boot=infrastructure/terraform/bootstrap
-
-gcloud auth login --update-adc
+vars="$target.tfvars"
+workspace="$target"
+[[ "$target" == staging || "$target" == production ]] || exit 1
 gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="$project"
+```
+
+### Neon database
+
+The [Neon Terraform root](./infrastructure/terraform/neon) pins the [official beta provider](https://neon.com/docs/reference/terraform). It creates a separate project for each environment and exports only the project ID. The API key grants administrative access. Use it only for these commands on your Mac. Never pass it to the app, the other Terraform roots or GitHub.
+
+```bash
+(
+  unset TF_WORKSPACE TF_LOG TF_LOG_PATH
+  neon=infrastructure/terraform/neon
+  terraform -chdir="$neon" init -lockfile=readonly
+  terraform -chdir="$neon" workspace select -or-create "$target"
+  read -r -p "Neon Free organization ID: " neon_org_id
+  read -rs -p "Neon organization API key: " NEON_API_KEY
+  printf '\n'
+  export NEON_API_KEY
+  terraform -chdir="$neon" apply -var="org_id=$neon_org_id"
+  terraform -chdir="$neon" output -raw project_id
+)
+```
+
+Check the proposed project name (`immune-graph-staging` or `immune-graph-production`) and region before approving. The key leaves scope when the subshell exits. Revoke the temporary key in Neon after provisioning. Back up `infrastructure/terraform/neon/terraform.tfstate.d/<target>/terraform.tfstate` encrypted outside the checkout.
+
+**Console alternative.** To skip the beta provider, choose **New Project → AWS US East (Ohio) → Services → Postgres database → PostgreSQL 18 → Create project**. Keep the default `neondb` and leave Neon Auth off. Use one creation method per project.
+
+### Google Cloud resources
+
+Use a separate [local Terraform workspace](https://developer.hashicorp.com/terraform/cli/workspaces) and settings file per project. **Existing production deployments** must keep the original `default` workspace and state. If you have an existing `terraform.tfvars`, rename it to `production.tfvars` without replacing any existing file. Preserve its project and region. Set `environment = "production"`. On an existing service skip the temporary first-deployment grant.
+
+```bash
+if [[ "$target" == production && -s "$boot/terraform.tfstate" ]]; then workspace=default; fi
+if [[ ! -e "$boot/$vars" ]]; then
+  cp -n "$boot/terraform.tfvars.example" "$boot/$vars"
+fi
 if [[ "$use_github" == true ]]; then
-  gh auth status --hostname github.com || gh auth login --hostname github.com --web
-  repo_id=$(gh api "repos/$repo" --jq .id)
-  owner_id=$(gh api "repos/$repo" --jq .owner.id)
+  gh api "repos/$repo" --jq '{github_repository:.full_name,github_repository_id:.id,github_owner_id:.owner.id}'
 fi
+open -e "$boot/$vars"
 ```
 
-Create the [local settings file](./infrastructure/terraform/bootstrap/terraform.tfvars.example) once. If it already exists, edit it and keep the original `terraform.tfstate`. Never commit settings, credentials, plans or state.
+In TextEdit set `environment`, `project_id` and `github_enabled` to match the shell values. For GitHub paste the repository name and numeric IDs above, keeping all three quoted. For manual deployment omit those three lines. Keep `first_deploy = false`. Optionally uncomment `billing_account` and enter the billing ID to receive alerts at 1 and 5 billing-currency units. Alerts cannot stop spending. **Save and close**.
 
 ```bash
-if [[ ! -e "$boot/terraform.tfvars" ]]; then
-  {
-    echo "project_id = \"$project\""
-    echo "region = \"$region\""
-    echo "github_enabled = $use_github"
-    echo "first_deploy = false"
-    if [[ -n "$billing" ]]; then echo "billing_account = \"$billing\""; fi
-    if [[ "$use_github" == true ]]; then
-      echo "github_repository = \"$repo\""
-      echo "github_repository_id = \"$repo_id\""
-      echo "github_owner_id = \"$owner_id\""
-    fi
-  } > "$boot/terraform.tfvars"
-fi
-cat "$boot/terraform.tfvars"
-```
-
-Check the project, region and trusted repository. For `maieutiquer/immune-graph` the repository ID is `1510116203` and owner ID is `1476049`. Make sure the file says `first_deploy = false`. Run this **only for a new service**. Type `yes` only after reviewing the plan.
-
-```bash
+unset TF_WORKSPACE TF_LOG TF_LOG_PATH
 terraform -chdir="$boot" init -lockfile=readonly
-terraform -chdir="$boot" apply -var="first_deploy=$use_github"
+terraform -chdir="$boot" workspace select -or-create "$workspace"
+export TF_WORKSPACE="$workspace"
+bootstrap() { terraform -chdir="$boot" "$@"; }
+bootstrap workspace show
+cat "$boot/$vars"
 ```
 
-[Bootstrap](./infrastructure/terraform/bootstrap) enables APIs and creates the private versioned production state bucket, image repository, runtime identity and monitoring dashboard. It also sets up GitHub federation if enabled. Back up `infrastructure/terraform/bootstrap/terraform.tfstate` securely outside the checkout. The first apply overrides `first_deploy=false` for GitHub only. Remove that temporary access in step 5. For `use_github=false`, skip to [operator deployment](#operator-deployment).
-
-## 4. Connect GitHub and release
-
-Run this block to set the six [environment variables](https://cli.github.com/manual/gh_variable_set) from Terraform. The last command prints the current `main` commit ID.
+Check the workspace, target, region and project. For a **new service** use the first command below. For an existing service use `bootstrap apply -var-file="$vars"` instead. Review the plan before typing `yes`. Stop on unexpected deletions or replacements.
 
 ```bash
+bootstrap apply -var-file="$vars" -var="first_deploy=$use_github"
+[[ "$(bootstrap output -raw project_id)" == "$project" && "$(bootstrap output -raw environment)" == "$target" ]] || exit 1
+url=$(bootstrap output -raw service_url)
+echo "$url/api/auth/callback/google"
+```
+
+[Bootstrap](./infrastructure/terraform/bootstrap) creates the registry, state bucket, runtime account, secret containers and dashboard. GitHub mode also creates a short-lived identity path restricted to this repository, environment and manual workflow on `main`. Back up `bootstrap/terraform.tfstate.d/<workspace>/terraform.tfstate` securely outside the checkout, or `bootstrap/terraform.tfstate` for default. Never commit state, plans, credentials or local variables.
+
+## 4. Set up Google login and Neon
+
+1. In the **matching Google project**, open [Google Auth Platform → Branding](https://console.cloud.google.com/auth/branding) → **Get started**. Enter app name and support email → **Next → External → Next**, supply a contact email, review the policy and finish with **Create**. Under [Audience](https://console.cloud.google.com/auth/audience) keep staging in **Testing** and add your account under **Test users**. Basic Google sign-in can be [exempt from tester restrictions](https://support.google.com/cloud/answer/15549945). Staging is public.
+2. In [Data Access](https://console.cloud.google.com/auth/scopes) select only the basic identity scopes `openid`, `userinfo.email` and `userinfo.profile`. In [Clients](https://console.cloud.google.com/auth/clients) click **Create client → Web application**. Under **Authorized redirect URIs → Add URI**, paste the exact URL printed above, ending in `/api/auth/callback/google`. For local testing, add `http://localhost:5173/api/auth/callback/google` to the staging client only. Click **Create → Download JSON**. Rename the [web client file](https://developers.google.com/identity/protocols/oauth2/web-server) to `immune-graph-staging.json` or `immune-graph-production.json` in your Downloads folder, outside the repository. Keep the full, unedited JSON with `web.client_id` and `web.client_secret` private.
+3. In the matching Neon project click [Connect](https://neon.com/docs/connect/connect-from-any-app). Select the default branch, `neondb` and `neondb_owner`. Turn **Connection pooling off**. Copy only the direct PostgreSQL URL, without a `psql` command or quotes. Keep this owner credential in your password manager.
+
+The [provisioning script](./apps/web/scripts/migrate.ts) applies the schema and creates `immune_graph_staging` or `immune_graph_production` as a non-superuser with a random password and limited table permissions. No manual role setup is needed. It generates the application's pooled `-pooler` URL with `sslmode=verify-full`. **Run it once per new Neon project.** The owner URL goes only to the local script. Secret values go directly to [Secret Manager](https://docs.cloud.google.com/sdk/gcloud/reference/secrets/versions/add), never to GitHub or Terraform.
+
+```bash
+oauth="$HOME/Downloads/immune-graph-$target.json"
+[[ -s "$oauth" ]] || exit 1
+add_version() {
+  local name number
+  name=$(gcloud secrets versions add "$1" --project="$project" --data-file="$2" --format='value(name)') || return 1
+  number=${name##*/}
+  [[ "$number" =~ ^[1-9][0-9]*$ ]] || return 1
+  printf '%s\n' "$number"
+}
+with_owner() {
+  local owner
+  IFS= read -rs -p "Paste the direct Neon owner URL and press Enter: " owner </dev/tty
+  printf '\n' >&2
+  printf '%s' "$owner" | node apps/web/scripts/migrate.ts "$@"
+}
+pooled=$(with_owner provision "$target")
+```
+
+```bash
+[[ "$pooled" == postgres*://immune_graph_"$target":*@*-pooler.* && "$pooled" != *$'\n'* ]] || exit 1
+if dbver=$(printf '%s' "$pooled" | add_version immune-graph-database-url -); then
+  unset pooled
+else
+  echo 'Database secret upload failed. Retry this block in the same shell.'
+fi
+```
+
+### Verification and password reset with Resend
+
+Continue after the database upload succeeds. Use one recognizable domain you control for both senders. Your site can stay on `run.app`. If you need a domain, compare registration **and renewal** at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/). The [numeric .xyz program](https://gen.xyz/1111b) advertises six to nine digits for $0.99/year, subject to availability and registrar pricing. A recognizable sender is preferable for account emails.
+
+1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Replace `example.org` with your domain. Verify `staging-auth.example.org` for staging and `auth.example.org` for production, each separately.
+2. Open **Records**. In your DNS provider, add the [sending records](https://resend.com/docs/add-a-domain) exactly as shown for DKIM and SPF (TXT and MX or CNAME, including priority where shown). Keep CNAME records DNS-only and leave existing root mail records alone. Wait for **Verified**. DNS changes can take up to 72 hours. Leave click and open tracking off.
+3. In [Resend → API Keys](https://resend.com/api-keys) choose **Create API Key**, name it for the environment, select [Sending access](https://resend.com/docs/create-an-api-key) and restrict it to that environment's verified subdomain. Create a separate key per environment.
+
+Replace `example.org` below with your base domain. Paste the key only at the hidden prompt. This stores a fresh 32-byte signing secret, the sending key and the sender address together in one pinned `BETTER_AUTH_SECRET` JSON version. **Run once per environment.** Recreating the signing secret can invalidate sessions.
+
+```bash
+set +x
+domain=example.org
+[[ "$domain" != example.org ]] || exit 1
+save_auth() {
+  local sender key bundle
+  sender="no-reply@auth.$domain"
+  if [[ "$target" == staging ]]; then sender="no-reply@staging-auth.$domain"; fi
+  IFS= read -rs -p "Paste the Resend key for $sender and press Enter: " key </dev/tty || return 1
+  printf '\n' >&2
+  bundle=$(printf '%s\n%s' "$sender" "$key" | node -e '
+    const [from, resendKey] = require("node:fs").readFileSync(0, "utf8").split("\n");
+    if (!resendKey || /\s/.test(resendKey)) process.exit(1);
+    const secret = require("node:crypto").randomBytes(32).toString("hex");
+    process.stdout.write(JSON.stringify({secret, resendKey, from}));
+  ') || return 1
+  printf '%s' "$bundle" | add_version immune-graph-auth-secret -
+}
+authver=$(save_auth)
+```
+
+Upload the Google client once. Move the downloaded OAuth credentials to encrypted storage and clear the clipboard. Save only **version numbers** for GitHub. If needed, look them up under **Security → Secret Manager → secret name → Versions**.
+
+```bash
+googlever=$(add_version immune-graph-google-oauth "$oauth")
+printf 'Database %s, auth %s, Google %s\n' "$dbver" "$authver" "$googlever"
+```
+
+## 5. Release through GitHub
+
+Set the nine [environment variables](https://cli.github.com/manual/gh_variable_set) for this target. The last command prints the full SHA of `main`.
+
+```bash
+set_var() { gh variable set "$1" --repo "$repo" --env "$target" --body "$2"; }
 while read -r variable output; do
-  value=$(terraform -chdir="$boot" output -raw "$output")
-  gh variable set "$variable" --repo "$repo" --env production --body "$value"
+  value=$(bootstrap output -raw "$output")
+  set_var "$variable" "$value"
 done <<'VARS'
 GCP_PROJECT_ID project_id
 GCP_REGION region
@@ -106,41 +211,45 @@ GCP_STATE_BUCKET state_bucket
 GCP_WORKLOAD_IDENTITY_PROVIDER workload_identity_provider
 GCP_DEPLOY_SERVICE_ACCOUNT deploy_service_account
 VARS
+set_var GCP_DATABASE_SECRET_VERSION "$dbver"
+set_var GCP_AUTH_SECRET_VERSION "$authver"
+set_var GCP_GOOGLE_OAUTH_SECRET_VERSION "$googlever"
 gh api "repos/$repo/commits/main" --jq .sha
 ```
 
-To enter them manually, run `terraform -chdir="$boot" output`. In **Settings → Environments → production → Environment variables → Add environment variable**, use each left-hand name above and the corresponding right-hand output value without quotes. Use the hostname without `https://` for `GCP_PUBLIC_HOST`.
+Alternatively use **Settings → Environments → target → Environment variables → Add environment variable**. Match the first six names to `bootstrap output` without display quotes, then enter the three numeric versions.
 
-1. Check that [CI](https://github.com/maieutiquer/immune-graph/actions/workflows/ci.yml) passed for the printed commit and review it. You can also copy the full SHA from the latest commit on `main`.
-2. Open [Actions → Deploy](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) in your repository. Click **Run workflow**, choose `main`, paste the full SHA in `approved_sha`, leave `rollback_digest` empty and click **Run workflow**. Approve the pending deployment if configured.
-3. The workflow tests the app, builds the image, exchanges GitHub identity for a short-lived Google token and publishes that exact image by digest. If `main` advances, review the new commit and dispatch again. Allow several minutes for new Google permissions to propagate.
+1. Review the printed commit and check its [CI](https://github.com/maieutiquer/immune-graph/actions/workflows/ci.yml) result. Open [Actions → Deploy → Run workflow](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml).
+2. Choose branch `main` and environment `staging` first. Paste the SHA into `approved_sha`, leave `rollback_digest` blank and start the run. Approve if prompted. Allow a few minutes for new Google permissions to propagate.
+3. GitHub tests and builds an image for this hostname, signs in through federation and applies [the service configuration](./infrastructure/terraform/service) by digest. Save the successful run's digest. Production uses a separate build from the same reviewed commit. If `main` advanced, review and test its new tip on staging first.
 
-## 5. Remove temporary access and verify
+## 6. Revoke temporary access and verify
 
-Once the first deployment finishes, check [Cloud Run → Services](https://console.cloud.google.com/run). If `immune-graph` exists, even if the public check failed, run the following without the first-run override. Confirm the plan removes the project-wide creation and service policy grant, and grants access to update only the existing service. Type `yes`. Back up the updated local state.
+As soon as `immune-graph` exists under [Cloud Run → Services](https://console.cloud.google.com/run), even if the public check failed, run the following for GitHub deployments. Confirm the plan removes the project-wide creation and service policy grant and limits updates to this service. Type `yes` and back up the updated local state.
 
 ```bash
-terraform -chdir=infrastructure/terraform/bootstrap apply
-terraform -chdir=infrastructure/terraform/bootstrap output -raw service_url
+bootstrap apply -var-file="$vars"
+echo "$url"
 ```
 
-Open the printed HTTPS address and append `/healthz` to check for `{"status":"ok"}`. Try the quiz on the main page. The build allows that [specific hostname](https://docs.cloud.google.com/run/docs/triggering/https-request) for quiz submissions. Save the successful workflow summary's image digest. For later releases repeat only the dispatch in step 4 with the new reviewed SHA.
+Open the printed address. Check `/healthz` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
+
+1. Register with an email and password. Check the sender matches this environment, enter the **six-digit verification code**, try the quiz and sign out.
+2. Choose **Forgot password**, request a fresh **six-digit reset code**, set a new password and confirm you can sign in. If delivery fails, check [Resend Emails](https://resend.com/emails), spam, domain verification, key restrictions and remaining quota.
+3. Test Google sign-in with a **different email address**. Automatic linking is off. Keep separate accounts and use a unique password. For public Google login review [Google's production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) and select **Audience → Publish app** only in the production project when ready.
+
+**After staging succeeds**, repeat steps 2–6 with `target=production`, a different Google project ID, a fresh Neon project and the production OAuth client.
 
 ## Operator deployment
 
-Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, [Node.js](./.node-version) and the [pinned pnpm version](./package.json). Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
+Use this alternative after step 4 with GitHub disabled and Docker running. These commands upload the image. Keep the hosted service on its default [GCS workspace](https://developer.hashicorp.com/terraform/language/backend/gcs) with a separate bucket and prefix per environment, independent of the local bootstrap workspace.
 
 ```bash
-set -euo pipefail
-boot=infrastructure/terraform/bootstrap
-prod=infrastructure/terraform/production
-project=$(terraform -chdir="$boot" output -raw project_id)
-region=$(terraform -chdir="$boot" output -raw region)
-bucket=$(terraform -chdir="$boot" output -raw state_bucket)
-registry=$(terraform -chdir="$boot" output -raw image_repository)
-host=$(terraform -chdir="$boot" output -raw public_host)
+region=$(bootstrap output -raw region)
+bucket=$(bootstrap output -raw state_bucket)
+registry=$(bootstrap output -raw image_repository)
+host=$(bootstrap output -raw public_host)
 image="$registry:manual-$(date -u +%Y%m%d%H%M%S)"
-pnpm install --frozen-lockfile
 pnpm run check
 pnpm --filter web exec playwright install chromium
 IMAGE="$image" PUBLIC_HOST="$host" pnpm run test:container --browser
@@ -149,21 +258,31 @@ push_log=$(docker push "$image")
 digest=$(awk '$2 == "digest:" {print $3}' <<< "$push_log")
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
 echo "$registry@$digest"
-terraform -chdir="$prod" init -lockfile=readonly -backend-config="bucket=$bucket" -backend-config=prefix=production
-terraform -chdir="$prod" plan -out=release.tfplan -var="project_id=$project" -var="region=$region" -var="image=$registry@$digest"
 ```
-
-Verify the project, region, hostname and digest. Stop on unexpected changes or deletions. To publish the reviewed plan, continue in the same shell.
 
 ```bash
-terraform -chdir="$prod" apply release.tfplan
-url=$(terraform -chdir="$prod" output -raw service_url)
-pnpm run smoke -- "$url"
-echo "$url"
+service_tf() {
+  TF_WORKSPACE=default TF_DATA_DIR="$PWD/infrastructure/terraform/service/.terraform/$target" \
+    terraform -chdir=infrastructure/terraform/service "$@"
+}
+service_tf init -lockfile=readonly -backend-config="bucket=$bucket" -backend-config="prefix=$target"
+service_tf plan -out="$target.tfplan" -var="project_id=$project" -var="region=$region" \
+  -var="environment=$target" -var="image=$registry@$digest" \
+  -var="database_secret_version=$dbver" -var="auth_secret_version=$authver" \
+  -var="google_oauth_secret_version=$googlever"
 ```
 
-## Rollback, monitoring and shutdown
+Inspect the target, hostname, versions and digest. Stop on unexpected changes. To publish, run `service_tf apply "$target.tfplan"`, then `pnpm run smoke "$url"` and follow the health checks in step 6. Manual deployments have no temporary GitHub access to revoke.
 
-- **Rollback.** A failed public check can mean the new revision is already live. Run Deploy again with the current reviewed `main` SHA and the previous successful `sha256:…` in `rollback_digest`. This restores the image with current infrastructure settings. For a manual rollback, use the same project's retained digest in `digest` and repeat the operator commands from `terraform init` onward. If the image expired, revert the code change and release again. Never replace Terraform state to roll back.
-- **Monitoring.** Select your project → Monitoring → Dashboards → **Immune Graph (region)** for requests by response class and p95 latency. In Logs Explorer filter `resource.type="cloud_run_revision" resource.labels.service_name="immune-graph" httpRequest.status>=500`. Remove the status filter to see startup failures. Check **Billing → Reports** for actual charges. Reporting can lag.
-- **Retire the demo.** Disable the deployment workflow first. If this dedicated project has nothing else you need, open [IAM & Admin → Settings](https://console.cloud.google.com/iam-admin/settings), verify the project ID and choose [Shut down](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects). This can permanently delete resources including images and state. Review the final billing report.
+## Credential handling
+
+- Keep staging and production users, API keys, OAuth clients, signing secrets and backups separate. Use MFA on administrator accounts. A deployer can run code with access to runtime secrets, so restrict changes to `main` and production approvals.
+- To rotate a key, add a new version of its existing secret, update the matching GitHub version variable and redeploy. Preserve the existing signing secret when changing only Resend settings. Test sign-in before revoking old credentials and retiring obsolete versions. For a suspected leak, revoke affected access immediately and invalidate affected sessions. Keep recovery copies of the database and signing secret encrypted.
+- Keep secrets out of commands, shell tracing, chat and CI logs. Don't share Terraform plans, state or database backups. The deployment job uses GitHub OIDC and only passes secret references. Google delivers pinned values to the runtime.
+
+## Updates, rollback and costs
+
+- **Updates.** For schema changes, back up Neon, inspect the migration and run `with_owner migrate` with the target's direct owner URL before deploying. Reuse the step 4 helper definition in a new Bash session with shell tracing off. Keep schema changes compatible with the live app. For ordinary releases repeat the dispatch in step 5 for staging, verify it, then repeat for production.
+- **Rollback.** A failed public check can mean the new revision is already live. Dispatch the same environment with the current reviewed SHA and the previous successful `sha256:…` in `rollback_digest`. Operators can set `digest` to that retained value and repeat from `service_tf init`. An image rollback preserves the current database, secrets and infrastructure. If the image expired, revert the code and release again. Never replace Terraform state to roll back.
+- **Monitoring.** In **Monitoring → Dashboards → Immune Graph (region)** inspect status classes and p95 latency. In Logs Explorer filter `resource.type="cloud_run_revision" resource.labels.service_name="immune-graph" httpRequest.status>=500`. Remove the status filter for startup failures. Check **Billing → Reports** for actual charges.
+- **Retirement.** Disable releases first. Only after backing up and confirming the dedicated project can be deleted, use [IAM & Admin → Settings → Shut down](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects). This can permanently remove images and state. Retire the separate Neon project independently.

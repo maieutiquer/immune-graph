@@ -3,6 +3,7 @@
     "*.ts",
     "app/**/*",
     "tests/**/*",
+    "scripts/**/*.ts",
     "**/.server/**/*",
     "**/.client/**/*",
     ".react-router/types/**/*"

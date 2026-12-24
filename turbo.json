@@ -16,7 +16,15 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "APP_ENV",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_SECRET",
+        "GOOGLE_OAUTH_JSON",
+        "TEST_DATABASE"
+      ]
     },
     "test": {
       "dependsOn": ["^test"]
@@ -24,7 +32,17 @@
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
-      "passThroughEnv": ["CI", "PLAYWRIGHT_BROWSERS_PATH", "CONTAINER_PORT"]
+      "passThroughEnv": [
+        "CI",
+        "PLAYWRIGHT_BROWSERS_PATH",
+        "CONTAINER_PORT",
+        "DATABASE_URL",
+        "APP_ENV",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_SECRET",
+        "GOOGLE_OAUTH_JSON",
+        "TEST_DATABASE"
+      ]
     },
     "web#check-types": {
       "dependsOn": ["^check-types"],

@@ -1,3 +1,5 @@
+# Use a separate project and independent bootstrap state per environment.
+environment = "staging" # or "production"
 project_id = "replace-project-id"
 region = "us-central1" # See HOSTING.md for region and cost considerations.
 github_enabled = true # For manual releases use false, omit the next three entries.
@@ -8,3 +10,6 @@ first_deploy = false # Override on the command line for the first GitHub deploym
 
 # Optional. Requires permission to manage budgets on this billing account.
 # billing_account = "ABCDEF-123456-ABCDEF"
+
+# Add DATABASE_URL, BETTER_AUTH_SECRET and GOOGLE_OAUTH_JSON versions directly
+# in Secret Manager after bootstrap. Keep secret values out of Terraform.

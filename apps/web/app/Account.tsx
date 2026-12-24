@@ -1,0 +1,560 @@
+import type { Entry } from "@repo/knowledge-base";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  LogOut,
+  UserRound,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Dialog } from "./Controls";
+import { type AtlasState, linkState, readState, steps } from "./journey";
+
+type AccountData = {
+  user: { name: string; email: string } | null;
+  place: string | null;
+  google: boolean;
+  emailService: boolean;
+};
+
+type Props = {
+  enabled: boolean;
+  open: boolean;
+  show: () => void;
+  close: () => void;
+  state: AtlasState;
+  catalog: Record<string, Entry>;
+  resume: (state: AtlasState) => void;
+  callbackError: boolean;
+};
+
+const messages = {
+  load: "Accounts are unavailable. You can still explore the atlas.",
+  "sign-in/email":
+    "We couldn’t sign you in. Check your email and password and try again.",
+  "sign-up/email":
+    "We couldn’t create your account. Check your details or try signing in.",
+  "sign-in/social":
+    "Google sign-in didn’t finish. Try again or sign in with your email.",
+  "sign-out": "We couldn’t sign you out. Please try again.",
+  "email-otp/verify-email":
+    "We couldn’t verify your email. Check the code or request a new one.",
+  "email-otp/send-verification-otp":
+    "We couldn’t send another code. Please try again later.",
+  "email-otp/request-password-reset":
+    "We couldn’t request a reset code. Please try again later.",
+  "email-otp/reset-password":
+    "We couldn’t reset your password. Check the code or request a new one.",
+  save: "We couldn’t save your place. Try again or sign back in.",
+};
+
+type Task = Exclude<keyof typeof messages, "load">;
+
+const forms = {
+  "sign-in/email": { title: "Sign in", submit: "Sign in" },
+  "sign-up/email": { title: "Create account", submit: "Create account" },
+  "email-otp/verify-email": {
+    title: "Verify your email",
+    submit: "Verify email",
+  },
+  "email-otp/request-password-reset": {
+    title: "Reset password",
+    submit: "Send reset code",
+  },
+  "email-otp/reset-password": {
+    title: "Choose a new password",
+    submit: "Reset password",
+  },
+};
+type Form = keyof typeof forms;
+
+async function request(path: string, signal: AbortSignal, body?: object) {
+  const response = await fetch(path, {
+    signal,
+    mode: "same-origin",
+    redirect: "error",
+    cache: "no-store",
+    ...(body && {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!response.ok) throw new Error("Account request failed");
+  return response;
+}
+
+async function getAccount(
+  signal: AbortSignal,
+  save?: object,
+): Promise<AccountData> {
+  const response = await request("/api/account", signal, save);
+  return response.json();
+}
+
+function PasswordField({ mode }: { mode: Form }) {
+  const [visible, setVisible] = useState(false);
+  const newPassword = mode !== "sign-in/email";
+  return (
+    <>
+      <label htmlFor="account-password">
+        {mode === "email-otp/reset-password" ? "New password" : "Password"}
+      </label>
+      <div className="password-field">
+        <input
+          id="account-password"
+          name="password"
+          type={visible ? "text" : "password"}
+          autoComplete={newPassword ? "new-password" : "current-password"}
+          aria-describedby={newPassword ? "password-hint" : undefined}
+          minLength={15}
+          maxLength={128}
+          required
+        />
+        <button
+          type="button"
+          className="square"
+          aria-label={visible ? "Hide password" : "Show password"}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
+      {newPassword && <small id="password-hint">Use 15–128 characters.</small>}
+    </>
+  );
+}
+
+function Credentials({
+  mode,
+  account,
+  busy,
+  email,
+  setEmail,
+  submissionFailed,
+  submit,
+  social,
+  switchForm,
+}: {
+  mode: Form;
+  account: AccountData;
+  busy: boolean;
+  email: string;
+  setEmail: (value: string) => void;
+  submissionFailed: boolean;
+  submit: (task: Task, payload: object) => void;
+  social: () => void;
+  switchForm: (mode: Form) => void;
+}) {
+  const create = mode === "sign-up/email";
+  const login = mode === "sign-in/email";
+  const verify = mode === "email-otp/verify-email";
+  const reset = mode === "email-otp/reset-password";
+  const needsCode = verify || reset;
+  return (
+    <>
+      {(create || login) && (
+        <p className="account-intro">
+          Save your place in the atlas and pick up where you left off on any
+          device.
+        </p>
+      )}
+      {mode === "email-otp/request-password-reset" && (
+        <p className="account-intro">
+          Enter your account email to request a six-digit reset code.
+        </p>
+      )}
+      {needsCode && (
+        <p className="account-intro">
+          Enter the six-digit code sent to <strong>{email}</strong>.
+        </p>
+      )}
+      {account.google && (create || login) && (
+        <>
+          <button className="google-login" onClick={social} disabled={busy}>
+            <span aria-hidden="true">G</span>
+            Continue with Google
+          </button>
+          <div className="account-divider">or use email</div>
+        </>
+      )}
+      <form
+        method="post"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy) return;
+          const values = new FormData(event.currentTarget);
+          const name = values.get("name");
+          submit(mode, {
+            email: email.trim(),
+            ...(create && typeof name === "string" && { name: name.trim() }),
+            ...(needsCode && { otp: values.get("otp") }),
+            ...((create || login || reset) && {
+              password: values.get("password"),
+            }),
+          });
+        }}
+      >
+        <fieldset disabled={busy}>
+          {create && (
+            <label>
+              Name
+              <input
+                name="name"
+                autoComplete="name"
+                maxLength={80}
+                pattern=".*\S.*"
+                required
+              />
+            </label>
+          )}
+          {needsCode ? (
+            <label>
+              Verification code
+              <input
+                className="otp-field"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                required
+              />
+            </label>
+          ) : (
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+                required
+              />
+            </label>
+          )}
+          {(login || create || reset) && <PasswordField mode={mode} />}
+          {login && account.emailService && (
+            <button
+              type="button"
+              className="forgot-password"
+              onClick={() => switchForm("email-otp/request-password-reset")}
+            >
+              Forgot password?
+            </button>
+          )}
+          <button type="submit" className="primary">
+            {forms[mode].submit}
+            <ArrowRight />
+          </button>
+        </fieldset>
+      </form>
+      {needsCode && (
+        <button
+          className="resend-code"
+          disabled={busy}
+          onClick={() =>
+            verify
+              ? submit("email-otp/send-verification-otp", {
+                  email: email.trim(),
+                  type: "email-verification",
+                })
+              : submit("email-otp/request-password-reset", {
+                  email: email.trim(),
+                })
+          }
+        >
+          Resend code
+        </button>
+      )}
+      {login && account.emailService && submissionFailed && email && (
+        <button
+          className="resend-code"
+          disabled={busy}
+          onClick={() => switchForm("email-otp/verify-email")}
+        >
+          Enter verification code
+        </button>
+      )}
+      <p className="account-switch">
+        {create
+          ? "Already have an account?"
+          : login
+            ? "New to Immune Graph?"
+            : ""}{" "}
+        <button
+          disabled={busy}
+          onClick={() => switchForm(login ? "sign-up/email" : "sign-in/email")}
+        >
+          {login ? "Create account" : create ? "Sign in" : "Back to sign in"}
+        </button>
+      </p>
+    </>
+  );
+}
+
+export function Account({
+  enabled,
+  open,
+  show,
+  close,
+  state,
+  catalog,
+  resume,
+  callbackError,
+}: Props) {
+  const [account, setAccount] = useState<AccountData | null>(null);
+  const [mode, setMode] = useState<Form>("sign-in/email");
+  const [email, setEmail] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(enabled);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(
+    callbackError ? messages["sign-in/social"] : "",
+  );
+  const active = useRef<AbortController | null>(null);
+
+  // Recheck the cookie when opening or leaving the dialog, including if
+  // another tab has switched accounts or a sign-out request was interrupted.
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    async function refresh() {
+      try {
+        const data = await getAccount(signal);
+        if (signal.aborted) return;
+        setAccount(data);
+        if (data.user) setError("");
+      } catch {
+        if (!signal.aborted) setAccount(null);
+      } finally {
+        if (!signal.aborted) setBusy(false);
+      }
+    }
+    void refresh();
+    return () => active.current?.abort();
+  }, [enabled, open]);
+
+  function switchForm(next: Form, message = "") {
+    setError("");
+    setNotice(message);
+    setMode(next);
+  }
+
+  async function run(task: Task, payload?: object) {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    setSaved(false);
+    setError("");
+    setNotice("");
+    const failure =
+      task === "sign-in/email" && account?.emailService
+        ? messages[task] + " Make sure you’ve verified your email."
+        : messages[task];
+    try {
+      if (task !== "save") {
+        const response = await request("/api/auth/" + task, signal, payload);
+        if (signal.aborted) return;
+        // Hosted email flows exchange codes only through POST bodies.
+        if (task === "sign-up/email" && account?.emailService) {
+          switchForm(
+            "email-otp/verify-email",
+            "Check your email to verify your account.",
+          );
+          return;
+        }
+        if (task === "email-otp/send-verification-otp") {
+          setNotice(
+            "If your account needs verification, a new code is on its way.",
+          );
+          return;
+        }
+        if (task === "email-otp/request-password-reset") {
+          switchForm(
+            "email-otp/reset-password",
+            "If the email matches an account, a reset code is on its way.",
+          );
+          return;
+        }
+        if (
+          task === "email-otp/verify-email" ||
+          task === "email-otp/reset-password"
+        ) {
+          switchForm(
+            "sign-in/email",
+            task === "email-otp/verify-email"
+              ? "Email verified. You can now sign in."
+              : "Password updated. Sign in with your new password.",
+          );
+          return;
+        }
+        if (task === "sign-in/social") {
+          const result = (await response.json()) as { url?: string };
+          const url = new URL(result.url || "");
+          if (
+            url.protocol !== "https:" ||
+            url.origin !== "https://accounts.google.com" ||
+            url.username ||
+            url.password
+          )
+            throw new Error("Unexpected sign-in destination");
+          if (!signal.aborted) window.location.assign(url.href);
+          return;
+        }
+      }
+      const data = await getAccount(
+        signal,
+        task === "save" ? payload : undefined,
+      );
+      if (signal.aborted) return;
+      setAccount(data);
+      if (task === "sign-out") {
+        if (!data.user) close();
+        else setError(failure);
+      } else if (!data.user) {
+        setError(failure);
+      } else if (task === "save") setSaved(true);
+    } catch {
+      if (signal.aborted) return;
+      setError(failure);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  const user = account?.user;
+  const bookmark =
+    account?.place == null
+      ? null
+      : readState(new URLSearchParams(account.place), catalog);
+  const title = user ? "Your account" : forms[mode].title;
+  const label = user ? "Account" : "Sign in";
+
+  return (
+    <>
+      <button
+        className="account-trigger"
+        aria-label={label}
+        aria-haspopup="dialog"
+        onClick={() => {
+          switchForm("sign-in/email");
+          setEmail("");
+          setAccount(null);
+          setBusy(enabled);
+          setSaved(false);
+          show();
+        }}
+      >
+        <UserRound />
+        <span>{label}</span>
+      </button>
+      {open && (
+        <Dialog
+          key={account ? title : "loading"}
+          title={title}
+          close={() => {
+            active.current?.abort();
+            setEmail("");
+            close();
+          }}
+        >
+          <div className="account-content" aria-busy={busy}>
+            {notice && <output className="account-notice">{notice}</output>}
+            {!account ? (
+              <output>{busy ? "Checking your account…" : messages.load}</output>
+            ) : user ? (
+              <>
+                <div className="account-profile">
+                  <span className="thumb">
+                    <UserRound />
+                  </span>
+                  <span>
+                    <strong>{user.name}</strong>
+                    <small>{user.email}</small>
+                  </span>
+                </div>
+                <h3>Private bookmark</h3>
+                {bookmark ? (
+                  <button
+                    className="step-link"
+                    aria-label="Resume saved view"
+                    disabled={busy}
+                    onClick={() => resume(bookmark)}
+                  >
+                    <Bookmark />
+                    <div>
+                      <strong>Resume saved view</strong>
+                      <small>
+                        Step {bookmark.step} ·{" "}
+                        {catalog[bookmark.topic]?.title ||
+                          steps[bookmark.step - 1].title}
+                      </small>
+                    </div>
+                    <ChevronRight />
+                  </button>
+                ) : (
+                  <p>
+                    Save your current view and journey step here. Quiz answers
+                    stay on this device.
+                  </p>
+                )}
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run("save", { place: linkState(state).toString() })
+                  }
+                >
+                  <Bookmark />
+                  Save my place
+                </button>
+                {saved && (
+                  <output className="saved">
+                    <Check /> Place saved.
+                  </output>
+                )}
+                <button
+                  className="sign-out"
+                  disabled={busy}
+                  onClick={() => void run("sign-out", {})}
+                >
+                  <LogOut /> Sign out
+                </button>
+              </>
+            ) : (
+              <Credentials
+                mode={mode}
+                account={account}
+                email={email}
+                setEmail={setEmail}
+                submissionFailed={Boolean(error)}
+                busy={busy}
+                submit={(task, credentials) => void run(task, credentials)}
+                switchForm={switchForm}
+                social={() =>
+                  void run("sign-in/social", {
+                    provider: "google",
+                    callbackURL: "/?" + linkState(state).toString(),
+                    disableRedirect: true,
+                  })
+                }
+              />
+            )}
+            {error && account && <p role="alert">{error}</p>}
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

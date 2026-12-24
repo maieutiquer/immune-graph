@@ -1,3 +1,44 @@
+variable "environment" {
+  description = "Environment served by this dedicated project."
+  type        = string
+  default     = "production"
+  nullable    = false
+  validation {
+    condition     = contains(["staging", "production"], var.environment)
+    error_message = "Use staging or production."
+  }
+}
+
+variable "database_secret_version" {
+  description = "Positive version number of this project's immune-graph-database-url secret."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.database_secret_version))
+    error_message = "Pin a positive numeric Secret Manager version."
+  }
+}
+
+variable "auth_secret_version" {
+  description = "Positive version number of this project's immune-graph-auth-secret secret."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.auth_secret_version))
+    error_message = "Pin a positive numeric Secret Manager version."
+  }
+}
+
+variable "google_oauth_secret_version" {
+  description = "Positive version number of this project's immune-graph-google-oauth secret."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.google_oauth_secret_version))
+    error_message = "Pin a positive numeric Secret Manager version."
+  }
+}
+
 variable "project_id" {
   description = "Dedicated Google Cloud project ID."
   type        = string
@@ -24,7 +65,12 @@ locals {
   name             = "immune-graph"
   host_label       = "${local.name}-${data.google_project.target.number}"
   public_host      = "${local.host_label}.${var.region}.run.app"
+  service_url      = "https://${local.public_host}"
   image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"
+}
+
+output "environment" {
+  value = var.environment
 }
 
 output "public_host" {
@@ -36,7 +82,7 @@ output "public_host" {
 }
 
 output "service_url" {
-  value = "https://${local.public_host}"
+  value = local.service_url
 }
 
 variable "image" {
@@ -66,6 +112,46 @@ resource "google_cloud_run_v2_service" "app" {
     max_instance_request_concurrency = 40
     containers {
       image = var.image
+
+      env {
+        name  = "APP_ENV"
+        value = var.environment
+      }
+
+      env {
+        name  = "BETTER_AUTH_URL"
+        value = local.service_url
+      }
+
+      env {
+        name = "BETTER_AUTH_SECRET"
+        value_source {
+          secret_key_ref {
+            secret  = "immune-graph-auth-secret"
+            version = var.auth_secret_version
+          }
+        }
+      }
+
+      env {
+        name = "GOOGLE_OAUTH_JSON"
+        value_source {
+          secret_key_ref {
+            secret  = "immune-graph-google-oauth"
+            version = var.google_oauth_secret_version
+          }
+        }
+      }
+
+      env {
+        name = "DATABASE_URL"
+        value_source {
+          secret_key_ref {
+            secret  = "immune-graph-database-url"
+            version = var.database_secret_version
+          }
+        }
+      }
 
       ports {
         container_port = 8080

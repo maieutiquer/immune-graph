@@ -4,18 +4,22 @@ An interactive immunology atlas. Follow one protein from B-cell capture to recog
 
 ## Run locally
 
-Use [Node.js](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. If needed, [install pnpm](https://pnpm.io/installation) first. No database or credentials are required.
+Use [Node.js](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. Start Docker with Compose v2 or newer. [Install pnpm](https://pnpm.io/installation) if needed. No hosted credentials are required.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run dev
+pnpm dev
 ```
 
-Open the URL Vite prints (usually [localhost:5173](http://localhost:5173/)). Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
+`pnpm dev` starts PostgreSQL 18 on loopback, waits for it, applies Better Auth migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login, [register the localhost callback](./HOSTING.md#4-set-up-google-login-and-neon) and run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
+
+The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume. Never use hosted database credentials for development.
+
+Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
 ## Architecture
 
-React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. There are no accounts or saved answers.
+React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
 
 <!-- architecture:start -->
 
@@ -34,7 +38,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/`](./apps/web/app/routes/home.tsx), [`/healthz`](./apps/web/app/routes/healthz.ts)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/`](./apps/web/app/routes/home.tsx), [`/healthz`](./apps/web/app/routes/healthz.ts)
 - [Journey](./apps/web/app/journey.ts) · 5 steps
 - [Catalog](./packages/knowledge-base/src/content.ts) · 13 concepts, 8 claims
 
@@ -48,7 +52,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | --- | --- |
 | `pnpm run check` | Formatting, README architecture, lint, imports, types, unit tests and production build |
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
-| `pnpm run test:e2e` | Desktop and mobile Chromium on port 4173. Run `pnpm --filter web exec playwright install chromium` once first. |
+| `pnpm run test:e2e` | An isolated Compose database, mocked email verification and desktop/mobile Chromium on port 4173. Run `pnpm --filter web exec playwright install chromium` once first. |
 | `pnpm run test:container` | Docker build and HTTPS proxy smoke tests. Add `--browser` for Playwright. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
 

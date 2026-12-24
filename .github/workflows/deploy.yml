@@ -1,7 +1,16 @@
 name: Deploy
+run-name: Deploy to ${{ inputs.environment }} by @${{ github.actor }}
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: Target Cloud Run environment
+        type: choice
+        required: true
+        default: staging
+        options:
+          - staging
+          - production
       approved_sha:
         description: Reviewed main commit (full Git object ID)
         type: string
@@ -20,12 +29,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require an explicit main revision and optional digest
+      - name: Validate the target, reviewed main revision and optional digest
         env:
+          TARGET: ${{ inputs.environment }}
           APPROVED_SHA: ${{ inputs.approved_sha }}
           ROLLBACK_DIGEST: ${{ inputs.rollback_digest }}
         shell: bash
         run: |
+          [[ "$TARGET" == staging || "$TARGET" == production ]] || {
+            echo "::error::Select staging or production."
+            exit 1
+          }
           [[ "$GITHUB_REF" == refs/heads/main && "$APPROVED_SHA" == "$GITHUB_SHA" ]] || {
             echo "::error::Select main and supply the full SHA of its reviewed tip."
             exit 1
@@ -34,7 +48,8 @@ jobs:
             echo "::error::Invalid rollback digest."
             exit 1
           }
-          printf 'Main commit: %s\n\nImage: %s\n' "$GITHUB_SHA" "${ROLLBACK_DIGEST:-new build}" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Environment: %s\n\nMain commit: %s\n\nImage: %s\n' \
+            "$TARGET" "$GITHUB_SHA" "${ROLLBACK_DIGEST:-new build}" >> "$GITHUB_STEP_SUMMARY"
 
   checks:
     needs: review
@@ -43,14 +58,14 @@ jobs:
       release: true
 
   release:
-    name: Release to Cloud Run
+    name: Release to Cloud Run (${{ inputs.environment }})
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     environment:
-      name: production
+      name: ${{ inputs.environment }}
       url: ${{ steps.apply.outputs.url }}
     concurrency:
-      group: immune-graph-production
+      group: immune-graph-${{ inputs.environment }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -62,9 +77,16 @@ jobs:
         shell: bash
     env:
       PUBLIC_HOST: ${{ vars.GCP_PUBLIC_HOST }}
+      TF_VAR_environment: ${{ inputs.environment }}
       TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
       TF_VAR_region: ${{ vars.GCP_REGION }}
+      # Only version numbers pass through Actions. Cloud Run resolves the secrets.
+      TF_VAR_database_secret_version: ${{ vars.GCP_DATABASE_SECRET_VERSION }}
+      TF_VAR_auth_secret_version: ${{ vars.GCP_AUTH_SECRET_VERSION }}
+      TF_VAR_google_oauth_secret_version: ${{ vars.GCP_GOOGLE_OAUTH_SECRET_VERSION }}
       STATE_BUCKET: ${{ vars.GCP_STATE_BUCKET }}
+      IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      DEPLOY_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       ROLLBACK_DIGEST: ${{ inputs.rollback_digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,9 +108,17 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || fail 'Checkout does not match the reviewed commit.'
           [[ "$TF_VAR_project_id" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || fail 'Check GCP_PROJECT_ID.'
           [[ "$TF_VAR_region" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || fail 'Check GCP_REGION.'
+          [[ "$TF_VAR_database_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_DATABASE_SECRET_VERSION must be a positive integer.'
+          [[ "$TF_VAR_auth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_AUTH_SECRET_VERSION must be a positive integer.'
+          [[ "$TF_VAR_google_oauth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_GOOGLE_OAUTH_SECRET_VERSION must be a positive integer.'
           [[ "$PUBLIC_HOST" =~ ^immune-graph-([0-9]+)\.([a-z0-9-]+)\.run\.app$ ]] || fail 'Check GCP_PUBLIC_HOST.'
-          [[ "${BASH_REMATCH[2]}" == "$TF_VAR_region" && "$STATE_BUCKET" == "immune-graph-tfstate-${BASH_REMATCH[1]}" ]] ||
+          project_number="${BASH_REMATCH[1]}"
+          [[ "${BASH_REMATCH[2]}" == "$TF_VAR_region" && "$STATE_BUCKET" == "immune-graph-tfstate-$project_number" ]] ||
             fail 'GCP_PUBLIC_HOST, GCP_REGION and GCP_STATE_BUCKET must describe the same target.'
+          [[ "$IDENTITY_PROVIDER" == "projects/$project_number/locations/global/workloadIdentityPools/immune-graph-github/providers/$TF_VAR_environment" ]] ||
+            fail 'GCP_WORKLOAD_IDENTITY_PROVIDER must match the selected environment and project number.'
+          [[ "$DEPLOY_ACCOUNT" == "immune-graph-deploy@$TF_VAR_project_id.iam.gserviceaccount.com" ]] ||
+            fail 'GCP_DEPLOY_SERVICE_ACCOUNT must belong to the selected project.'
           registry="$TF_VAR_region-docker.pkg.dev"
           repo="$registry/$TF_VAR_project_id/immune-graph/immune-graph"
           {
@@ -115,9 +145,9 @@ jobs:
         id: google
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ env.TF_VAR_project_id }}
+          workload_identity_provider: ${{ env.IDENTITY_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
           token_format: access_token
           access_token_lifetime: 1800s
           create_credentials_file: false
@@ -151,9 +181,9 @@ jobs:
           SKIP_BUILD: 'true'
         run: node scripts/test-container.mjs
 
-      - name: Apply the exact production plan
+      - name: Apply the exact ${{ inputs.environment }} plan
         id: apply
-        working-directory: infrastructure/terraform/production
+        working-directory: infrastructure/terraform/service
         env:
           TF_IN_AUTOMATION: '1'
           TF_VAR_image: ${{ steps.image.outputs.ref }}
@@ -163,10 +193,19 @@ jobs:
           export TF_DATA_DIR
           trap 'rm -rf "$TF_DATA_DIR"' EXIT
           plan="$TF_DATA_DIR/release.tfplan"
-          terraform init -input=false -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config=prefix=production
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$TF_VAR_environment"
           terraform plan -input=false -lock-timeout=3m -out="$plan"
-          # Refuse destructive changes and mismatched action origins before applying.
-          terraform show -json "$plan" | jq -e --arg host "$PUBLIC_HOST" '
+          # Refuse destructive changes and mismatched targets before applying.
+          terraform show -json "$plan" | jq -e --arg host "$PUBLIC_HOST" \
+            --arg target "$TF_VAR_environment" \
+            --arg databaseVersion "$TF_VAR_database_secret_version" \
+            --arg authVersion "$TF_VAR_auth_secret_version" \
+            --arg googleVersion "$TF_VAR_google_oauth_secret_version" '
+            .variables.environment.value == $target and
+            (.variables.database_secret_version.value | tostring) == $databaseVersion and
+            (.variables.auth_secret_version.value | tostring) == $authVersion and
+            (.variables.google_oauth_secret_version.value | tostring) == $googleVersion and
             .planned_values.outputs.public_host.value == $host and
             all(.resource_changes[]?; (.change.actions | index("delete")) == null)'
           terraform apply -input=false -lock-timeout=3m "$plan"

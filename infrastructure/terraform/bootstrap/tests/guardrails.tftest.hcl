@@ -16,6 +16,55 @@ variables {
 
 run "restricted_deployment" {
   command = plan
+  override_resource {
+    target          = google_service_account.runtime
+    override_during = plan
+    values = {
+      name  = "projects/atlas-example/serviceAccounts/immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
+      email = "immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
+    }
+  }
+  override_resource {
+    target          = google_secret_manager_secret.app["database"]
+    override_during = plan
+    values = {
+      id = "projects/atlas-example/secrets/immune-graph-database-url"
+    }
+  }
+  override_resource {
+    target          = google_secret_manager_secret.app["auth"]
+    override_during = plan
+    values = {
+      id = "projects/atlas-example/secrets/immune-graph-auth-secret"
+    }
+  }
+  override_resource {
+    target          = google_secret_manager_secret.app["google_oauth"]
+    override_during = plan
+    values = {
+      id = "projects/atlas-example/secrets/immune-graph-google-oauth"
+    }
+  }
+  assert {
+    condition = alltrue([
+      contains(keys(google_project_service.api), "secretmanager.googleapis.com"),
+      output.database_secret_id == "immune-graph-database-url",
+      output.auth_secret_id == "immune-graph-auth-secret",
+      output.google_oauth_secret_id == "immune-graph-google-oauth",
+      google_secret_manager_secret_iam_member.runtime["database"].secret_id == "projects/atlas-example/secrets/immune-graph-database-url",
+      google_secret_manager_secret_iam_member.runtime["auth"].secret_id == "projects/atlas-example/secrets/immune-graph-auth-secret",
+      google_secret_manager_secret_iam_member.runtime["google_oauth"].secret_id == "projects/atlas-example/secrets/immune-graph-google-oauth",
+      alltrue([for grant in google_secret_manager_secret_iam_member.runtime :
+        grant.role == "roles/secretmanager.secretAccessor" &&
+        grant.member == "serviceAccount:immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
+      ]),
+    ])
+    error_message = "Grant the runtime identity access to its project's database and authentication secrets."
+  }
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.github[0].workload_identity_pool_provider_id == "production"
+    error_message = "Existing deployments must keep their production identity."
+  }
   assert {
     condition = google_iam_workload_identity_pool_provider.github[0].attribute_condition == join(" && ", [
       "assertion.repository_id == '2002'",
@@ -53,6 +102,30 @@ run "restricted_deployment" {
     ])
     error_message = "Both charts must filter this service and region."
   }
+}
+
+run "staging_identity" {
+  command = plan
+  variables {
+    environment = "staging"
+    project_id  = "atlas-staging"
+  }
+  assert {
+    condition = (
+      google_iam_workload_identity_pool_provider.github[0].workload_identity_pool_provider_id == "staging" &&
+      endswith(google_iam_workload_identity_pool_provider.github[0].attribute_condition, " && assertion.environment == 'staging'") &&
+      !strcontains(google_iam_workload_identity_pool_provider.github[0].attribute_condition, "production")
+    )
+    error_message = "The staging provider should accept only the staging environment."
+  }
+}
+
+run "reject_unknown_environment" {
+  command = plan
+  variables {
+    environment = "preview"
+  }
+  expect_failures = [var.environment]
 }
 
 run "bootstrap_once" {

@@ -28,6 +28,7 @@ import {
   useSearchParams,
 } from "react-router";
 
+import { Account } from "../Account";
 import { Canvas } from "../Canvas";
 import { Dialog, Share, Topics } from "../Controls";
 import {
@@ -41,7 +42,11 @@ import {
 import type { Route } from "./+types/home";
 
 export function loader() {
-  return { entries, claims };
+  return {
+    entries,
+    claims,
+    accountsEnabled: Boolean(process.env.DATABASE_URL),
+  };
 }
 // Atlas content is immutable within a build. Panning and navigating never need a refetch.
 export function shouldRevalidate() {
@@ -74,6 +79,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 type Panel =
+  | "account"
   | "journeys"
   | "library"
   | "search"
@@ -152,7 +158,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const state = readState(params, catalog);
   const { step, view, topic } = state;
   const current = steps[step - 1];
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(() =>
+    loaderData.accountsEnabled && params.has("error") && !state.evidence
+      ? "account"
+      : null,
+  );
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -300,6 +310,19 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           >
             <CircleHelp />
           </button>
+          <Account
+            enabled={loaderData.accountsEnabled}
+            callbackError={params.has("error")}
+            open={panel === "account"}
+            show={() => show("account")}
+            close={() => show(null)}
+            state={state}
+            catalog={catalog}
+            resume={(saved) => {
+              setExpanded(false);
+              change(saved);
+            }}
+          />
           <button
             className="square hamburger"
             aria-label="Menu"
@@ -476,7 +499,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           })}
         </Dialog>
       )}
-      {panel && (
+      {panel && panel !== "account" && (
         <Dialog
           key={panel}
           title={

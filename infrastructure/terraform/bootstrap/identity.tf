@@ -32,7 +32,7 @@ resource "google_iam_workload_identity_pool" "github" {
 resource "google_iam_workload_identity_pool_provider" "github" {
   count                              = var.github_enabled ? 1 : 0
   workload_identity_pool_id          = google_iam_workload_identity_pool.github[0].workload_identity_pool_id
-  workload_identity_pool_provider_id = "production"
+  workload_identity_pool_provider_id = var.environment
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
   }
@@ -46,7 +46,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "assertion.ref == 'refs/heads/main'",
     "assertion.event_name == 'workflow_dispatch'",
     "assertion.workflow_ref == '${var.github_repository}/.github/workflows/deploy.yml@refs/heads/main'",
-    "assertion.environment == 'production'",
+    "assertion.environment == '${var.environment}'",
   ])
 }
 

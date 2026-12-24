@@ -24,7 +24,7 @@ resource "google_storage_bucket" "state" {
   }
 }
 
-# Dedicated bucket holds only production state and locks. No bucket policy rights.
+# Dedicated bucket holds only this environment's state and locks. No bucket policy rights.
 resource "google_storage_bucket_iam_member" "state" {
   count  = var.github_enabled ? 1 : 0
   bucket = google_storage_bucket.state.name

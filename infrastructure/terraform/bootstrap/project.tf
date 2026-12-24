@@ -1,3 +1,14 @@
+variable "environment" {
+  description = "GitHub environment allowed to deploy to this dedicated project."
+  type        = string
+  default     = "production"
+  nullable    = false
+  validation {
+    condition     = contains(["staging", "production"], var.environment)
+    error_message = "Use staging or production."
+  }
+}
+
 variable "project_id" {
   description = "Dedicated Google Cloud project ID."
   type        = string
@@ -93,6 +104,7 @@ resource "google_project_service" "api" {
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "run.googleapis.com",
+    "secretmanager.googleapis.com",
     "storage.googleapis.com",
     "sts.googleapis.com",
   ], var.billing_account == null ? [] : ["billingbudgets.googleapis.com"]))
@@ -119,6 +131,10 @@ resource "google_billing_budget" "project" {
   threshold_rules {
     threshold_percent = 1.0
   }
+}
+
+output "environment" {
+  value = var.environment
 }
 
 output "project_id" {

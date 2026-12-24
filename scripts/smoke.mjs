@@ -16,7 +16,7 @@ assert.ok(
 const origin = proxyHost ? "https://" + proxyHost : url.origin;
 const get = (path, init = {}) =>
   fetch(new URL(path, url.origin), {
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(15000),
     redirect: "error",
     ...init,
   });
@@ -34,6 +34,13 @@ while (true) {
     await sleep(1000);
   }
 }
+const ready = await get("/readyz");
+assert.equal(
+  ready.status,
+  200,
+  "Database or authentication configuration unavailable",
+);
+assert.equal((await ready.json()).status, "ready");
 const page = await get("/?step=4&view=anatomy");
 assert.equal(page.status, 200);
 const html = await page.text();
@@ -67,6 +74,6 @@ if (proxyHost) {
   await unexpected.body.cancel();
 }
 console.log(
-  "Passed health, server rendering, artwork and quiz checks for",
+  "Passed health, database, server rendering, artwork and quiz checks for",
   origin,
 );

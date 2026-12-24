@@ -45,6 +45,9 @@ CLAUDE.local.md
 .gcloud/
 application_default_credentials.json
 credentials.json
+client_secret*.json
+immune-graph-staging.json
+immune-graph-production.json
 service-account*.json
 service_account*.json
 gcp-credentials*.json
@@ -55,6 +58,7 @@ gha-creds-*.json
 .terraformrc
 terraform.rc
 credentials.tfrc.json
+terraform.tfstate.d/
 *.tfstate
 *.tfstate.*
 *.tfplan

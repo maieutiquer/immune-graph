@@ -19,9 +19,14 @@ updates:
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: dependencies
+  - package-ecosystem: docker-compose
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
   - package-ecosystem: terraform
     directories:
       - /infrastructure/terraform/bootstrap
-      - /infrastructure/terraform/production
+      - /infrastructure/terraform/neon
+      - /infrastructure/terraform/service
     patterns: ["*"]
     multi-ecosystem-group: dependencies

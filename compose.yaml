@@ -1,0 +1,20 @@
+name: immune-graph
+services:
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_DB: immune_graph
+      POSTGRES_USER: immune_graph_local
+      POSTGRES_PASSWORD: ${IG_POSTGRES_PASSWORD:?Run pnpm db:up first}
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${IG_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "immune_graph_local", "-d", "immune_graph"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres:

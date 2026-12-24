@@ -1,6 +1,9 @@
-// Exercise Cloud Run's architecture, injected port and HTTPS proxy on a random local port.
+// Test the production image against an isolated Postgres instance and HTTPS proxy.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+
+import { localDatabase } from "./local-db.mjs";
 
 const host = process.env.PUBLIC_HOST || "atlas.example.org";
 const image = process.env.IMAGE || "immune-graph:local-amd64";
@@ -19,40 +22,79 @@ if (process.env.SKIP_BUILD !== "true")
     image,
     ".",
   );
-run(
-  "run",
-  "--pull=never",
-  "-d",
-  "--rm",
-  "--name",
-  name,
-  "--platform",
-  platform,
-  "--read-only",
-  "--cap-drop=ALL",
-  "--security-opt=no-new-privileges",
-  "-e",
-  "PORT=8765",
-  "-p",
-  "127.0.0.1::8765",
-  image,
+
+// Better Auth needs the exact browser origin before the container starts.
+const socket = createServer();
+await new Promise((resolve, reject) =>
+  socket.once("error", reject).listen(0, "127.0.0.1", resolve),
 );
+const { port } = socket.address();
+await new Promise((resolve) => socket.close(resolve));
+const origin = "http://127.0.0.1:" + port;
+const db = localDatabase(true);
 try {
-  const address = execFileSync("docker", ["port", name, "8765/tcp"], {
-    encoding: "utf8",
-  }).trim();
-  execFileSync(
-    process.execPath,
-    ["scripts/smoke.mjs", "http://" + address, host],
-    { stdio: "inherit" },
+  const { app, migration } = db.up(true);
+  const args = [
+    "run",
+    "--rm",
+    "--platform",
+    platform,
+    "--network",
+    db.network,
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+  ];
+  const start = (config, ...other) =>
+    execFileSync(
+      "docker",
+      [...args, ...Object.keys(config).flatMap((key) => ["-e", key]), ...other],
+      {
+        stdio: "inherit",
+        env: { ...process.env, ...config },
+      },
+    );
+  // Supply the operator code only to this one-off migration container.
+  start(
+    migration,
+    "-v",
+    process.cwd() + "/apps/web/scripts:/app/scripts:ro",
+    "-v",
+    process.cwd() +
+      "/apps/web/app/auth-config.server.ts:/app/app/auth-config.server.ts:ro",
+    image,
+    "./scripts/migrate.ts",
+    "local",
   );
-  if (process.argv.includes("--browser")) {
-    const port = new URL("http://" + address).port;
-    execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
+  start(
+    { ...app, BETTER_AUTH_URL: origin },
+    "--pull=never",
+    "-d",
+    "--name",
+    name,
+    "-e",
+    "PORT=8765",
+    "-p",
+    "127.0.0.1:" + port + ":8765",
+    image,
+  );
+  try {
+    execFileSync(process.execPath, ["scripts/smoke.mjs", origin, host], {
       stdio: "inherit",
-      env: { ...process.env, CONTAINER_PORT: port },
     });
+    if (process.argv.includes("--browser")) {
+      execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          CONTAINER_PORT: String(port),
+          TEST_DATABASE: "1",
+        },
+      });
+    }
+  } finally {
+    run("stop", name);
   }
 } finally {
-  run("stop", name);
+  db.cleanup();
 }
