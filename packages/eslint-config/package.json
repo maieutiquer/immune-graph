@@ -10,7 +10,7 @@
   "devDependencies": {
     "@babel/core": "8.0.1",
     "@babel/eslint-parser": "8.0.1",
-    "@babel/preset-typescript": "8.0.1",
+    "@babel/preset-typescript": "8.1.8",
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.1.8",
