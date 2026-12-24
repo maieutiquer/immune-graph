@@ -1,12 +1,45 @@
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { defineRelations } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-import { authSchema, passkeyPlugin } from "./auth-config.server.ts";
+import { authFields, passkeyPlugin } from "./auth-config.server.ts";
 import { createAuthGuard } from "./auth-guard.server.ts";
 import { hostedOrigin } from "./origin.server.ts";
 import { reportIncident } from "./report.server.ts";
+import * as schema from "./schema.server.ts";
+
+const relations = defineRelations(schema, (r) => ({
+  user: {
+    sessions: r.many.session(),
+    accounts: r.many.account(),
+    passkeys: r.many.passkey(),
+  },
+  session: {
+    user: r.one.user({
+      from: r.session.userId,
+      to: r.user.id,
+      optional: false,
+    }),
+  },
+  account: {
+    user: r.one.user({
+      from: r.account.userId,
+      to: r.user.id,
+      optional: false,
+    }),
+  },
+  passkey: {
+    user: r.one.user({
+      from: r.passkey.userId,
+      to: r.user.id,
+      optional: false,
+    }),
+  },
+}));
 
 function googleCredentials(raw: string | undefined, callback: string) {
   if (!raw) return;
@@ -131,21 +164,27 @@ export function createServices(testMail?: Mail) {
     enableChannelBinding: !local,
   });
   pool.on("error", () => console.error("Idle database connection closed"));
+  const db = drizzle({ client: pool, relations, paramsInErrors: false });
   const passwordLogin = local || Boolean(mail);
   const { guard, reserveDelivery } = createAuthGuard(
-    pool,
+    db,
     secret,
     environment,
     Boolean(mail),
   );
   const auth = betterAuth({
-    ...authSchema,
+    ...authFields,
     appName: "Immune Graph",
     onAPIError: { errorURL: baseURL + "/" },
     telemetry: { enabled: false },
     baseURL,
     secret,
-    database: pool,
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema,
+      camelCase: true,
+      transaction: true,
+    }),
     plugins: [
       ...(mail ? [mailPlugin(mail, reserveDelivery)] : []),
       ...(passkeys ? [passkeyPlugin(baseURL)] : []),
@@ -169,6 +208,7 @@ export function createServices(testMail?: Mail) {
     // owns the shared rateLimit table and stores only keyed hashes.
     advanced: {
       useSecureCookies: !local,
+      database: { joins: true },
       ipAddress: { disableIpTracking: true },
     },
     // Auth errors can contain database details. Public responses stay generic.
@@ -177,6 +217,7 @@ export function createServices(testMail?: Mail) {
   return {
     auth,
     guard,
+    db,
     pool,
     baseURL,
     methods: {

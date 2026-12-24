@@ -1,8 +1,8 @@
 import { passkey } from "@better-auth/passkey";
 import type { BetterAuthOptions } from "better-auth";
 
-// Use the same schema for the runtime and the operator-only migration command.
-export const authSchema = {
+// Keep these Better Auth fields in sync with schema.server.ts.
+export const authFields = {
   user: {
     additionalFields: {
       savedPlace: { type: "string", required: false, input: false },
@@ -11,14 +11,13 @@ export const authSchema = {
   rateLimit: { enabled: true, storage: "database" },
 } satisfies BetterAuthOptions;
 
-// Each environment gets its own RP and exact origin. The migration only
-// inspects the plugin schema and does not need a public hostname.
-export function passkeyPlugin(baseURL?: string) {
-  const url = baseURL ? new URL(baseURL) : undefined;
+// Each environment gets its own relying party and exact origin.
+export function passkeyPlugin(baseURL: string) {
+  const url = new URL(baseURL);
   return passkey({
     rpName: "Immune Graph",
-    rpID: url?.hostname,
-    origin: url?.origin,
+    rpID: url.hostname,
+    origin: url.origin,
     registration: { requireSession: true },
     authenticatorSelection: {
       residentKey: "required",

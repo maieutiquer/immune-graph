@@ -1,4 +1,5 @@
 import { getAuthenticatorName } from "@better-auth/passkey";
+import { eq } from "drizzle-orm";
 
 import { readAuthBody } from "./auth-guard.server.ts";
 import {
@@ -7,6 +8,7 @@ import {
   reply,
   unavailable,
 } from "./auth.server.ts";
+import { passkey } from "./schema.server.ts";
 
 const reads = new Set([
   "passkey/generate-register-options",
@@ -27,7 +29,7 @@ export async function handlePasskey(request: Request, path: string) {
   if (url.pathname !== "/api/auth/" + path || url.search)
     return reply(null, 400);
   try {
-    const { auth, baseURL, guard, methods, pool } = getServices();
+    const { auth, baseURL, guard, methods, db } = getServices();
     if (!methods.passkeys) return reply(null, 404);
     // GET options set a challenge cookie. Reject navigations and cross-site
     // requests even though the browser doesn't send Origin on same-origin GET.
@@ -62,11 +64,12 @@ export async function handlePasskey(request: Request, path: string) {
       if (!(age >= 0 && age < auth.options.session.freshAge * 1000))
         return reply(null, 403);
       if (enrolling) {
-        const keys = await pool.query(
-          'SELECT 1 FROM public.passkey WHERE "userId" = $1 LIMIT 10',
-          [active.user.id],
-        );
-        if (keys.rowCount === 10) return reply(null, 409);
+        const keys = await db
+          .select({ id: passkey.id })
+          .from(passkey)
+          .where(eq(passkey.userId, active.user.id))
+          .limit(10);
+        if (keys.length === 10) return reply(null, 409);
       }
     }
 

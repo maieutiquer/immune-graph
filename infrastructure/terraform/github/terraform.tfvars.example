@@ -1,0 +1,20 @@
+# Replace with the two projects from bootstrap and their current GitHub version
+# numbers. Update these pins in the same operation as each secret rotation.
+projects = {
+  staging = {
+    project_id                  = "immune-graph-staging-example"
+    project_number              = "111111111111"
+    region                      = "us-central1"
+    auth_secret_version         = 1
+    database_secret_version     = 1
+    google_oauth_secret_version = 1
+  }
+  production = {
+    project_id                  = "immune-graph-production-example"
+    project_number              = "222222222222"
+    region                      = "us-central1"
+    auth_secret_version         = 1
+    database_secret_version     = 1
+    google_oauth_secret_version = 1
+  }
+}

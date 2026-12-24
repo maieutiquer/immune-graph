@@ -49,8 +49,7 @@ try {
     "-v",
     process.cwd() + "/apps/web/scripts:/app/scripts:ro",
     "-v",
-    process.cwd() +
-      "/apps/web/app/auth-config.server.ts:/app/app/auth-config.server.ts:ro",
+    process.cwd() + "/apps/web/drizzle:/app/drizzle:ro",
     image,
     "./scripts/migrate.ts",
     "local",

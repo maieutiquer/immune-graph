@@ -1,0 +1,113 @@
+mock_provider "github" {}
+
+# Import blocks require explicit overrides so no provider imports run in tests.
+override_resource {
+  target = github_repository.app
+  values = {
+    repo_id   = 1510116203
+    full_name = "maieutiquer/immune-graph"
+  }
+}
+override_resource {
+  target = github_branch_default.main
+}
+override_resource {
+  target = github_repository_vulnerability_alerts.app
+}
+override_resource {
+  target = github_repository_dependabot_security_updates.app
+}
+override_resource {
+  target = github_actions_repository_permissions.app
+}
+override_resource {
+  target = github_workflow_repository_permissions.app
+}
+override_resource {
+  target = github_repository_ruleset.main
+}
+override_resource {
+  target = github_repository_environment.deploy
+}
+override_resource {
+  target = github_repository_environment_deployment_policy.main
+}
+override_resource {
+  target = github_actions_environment_variable.release
+}
+
+variables {
+  projects = {
+    staging = {
+      project_id                  = "immune-graph-staging-example"
+      project_number              = "111111111111"
+      region                      = "us-central1"
+      auth_secret_version         = 11
+      database_secret_version     = 12
+      google_oauth_secret_version = 13
+    }
+    production = {
+      project_id                  = "immune-graph-production-example"
+      project_number              = "222222222222"
+      region                      = "us-central1"
+      auth_secret_version         = 21
+      database_secret_version     = 22
+      google_oauth_secret_version = 23
+    }
+  }
+}
+
+run "preserve_release_controls" {
+  command = plan
+
+  assert {
+    condition = (
+      github_repository.app.visibility == "public" &&
+      github_repository.app.security_and_analysis[0].secret_scanning[0].status == "enabled" &&
+      github_repository.app.security_and_analysis[0].secret_scanning_push_protection[0].status == "enabled" &&
+      github_repository_ruleset.main.enforcement == "active" &&
+      github_repository_ruleset.main.rules[0].deletion &&
+      github_repository_ruleset.main.rules[0].non_fast_forward &&
+      github_repository_ruleset.main.rules[0].pull_request[0].required_approving_review_count == 0 &&
+      github_repository_ruleset.main.rules[0].required_status_checks[0].strict_required_status_checks_policy &&
+      toset([for c in github_repository_ruleset.main.rules[0].required_status_checks[0].required_check : c.context if c.integration_id == 15368]) == toset(["Application", "Terraform", "Image and desktop Chrome"]) &&
+      one(github_repository_ruleset.main.rules[0].required_code_scanning[0].required_code_scanning_tool).security_alerts_threshold == "medium_or_higher"
+    )
+    error_message = "Require up-to-date GitHub Actions checks and code scanning while keeping solo PRs possible."
+  }
+  assert {
+    condition = (
+      github_actions_repository_permissions.app.sha_pinning_required &&
+      github_actions_repository_permissions.app.allowed_actions == "selected" &&
+      !github_actions_repository_permissions.app.allowed_actions_config[0].verified_allowed &&
+      github_workflow_repository_permissions.app.default_workflow_permissions == "read" &&
+      !github_workflow_repository_permissions.app.can_approve_pull_request_reviews &&
+      github_repository.app.security_and_analysis[0].secret_scanning_push_protection[0].status == "enabled" &&
+      github_repository_vulnerability_alerts.app.enabled &&
+      github_repository_dependabot_security_updates.app.enabled
+    )
+    error_message = "Keep the Actions allowlist, immutable pins, read-only default and security protections."
+  }
+  assert {
+    condition = (
+      length(github_repository_environment.deploy["staging"].reviewers) == 0 &&
+      one(github_repository_environment.deploy["production"].reviewers[0].users) == 1476049 &&
+      !github_repository_environment.deploy["production"].prevent_self_review &&
+      alltrue([for env, policy in github_repository_environment_deployment_policy.main :
+        policy.branch_pattern == "main" && github_repository_environment.deploy[env].deployment_branch_policy[0].custom_branch_policies
+      ])
+    )
+    error_message = "Both environments use main and production requires owner approval."
+  }
+  assert {
+    condition = (
+      length(github_actions_environment_variable.release) == 18 &&
+      github_actions_environment_variable.release["staging:GCP_PUBLIC_HOST"].value == "staging.immuneroutes.org" &&
+      github_actions_environment_variable.release["production:GCP_PUBLIC_HOST"].value == "immuneroutes.org" &&
+      github_actions_environment_variable.release["staging:GCP_AUTH_SECRET_VERSION"].value == "11" &&
+      github_actions_environment_variable.release["production:GCP_DATABASE_SECRET_VERSION"].value == "22" &&
+      github_actions_environment_variable.release["production:GCP_GOOGLE_OAUTH_SECRET_VERSION"].value == "23"
+    )
+    error_message = "Publish exactly nine non-secret environment variables per target with their own version pins."
+  }
+}

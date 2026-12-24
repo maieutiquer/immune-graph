@@ -1,7 +1,14 @@
 // Operator check. Only GET/HEAD, public DNS and optional local metadata.
 // Never print response bodies, credentials, alert details or variable values.
 import { execFileSync } from "node:child_process";
-import { resolveMx, resolveTxt } from "node:dns/promises";
+import { createHash } from "node:crypto";
+import {
+  resolve4,
+  resolve6,
+  resolveCname,
+  resolveMx,
+  resolveTxt,
+} from "node:dns/promises";
 import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +16,8 @@ import { join } from "node:path";
 const repo = "maieutiquer/immune-graph";
 const domain = "immuneroutes.org";
 const mac = process.argv.includes("--mac");
+const publicOnly = process.argv.includes("--public");
+if (mac && publicOnly) throw new Error("Choose --public or --mac.");
 const command = (name, args) =>
   execFileSync(name, args, {
     encoding: "utf8",
@@ -40,16 +49,37 @@ async function check(label, inspect) {
   }
   process.exitCode = 1;
 }
+// No operator credentials in Actions. Only public, read-only endpoints below.
+async function metadata(path) {
+  if (!publicOnly) return github(path);
+  const url = "https://api.github.com/repos/" + repo + path;
+  let response = await fetch(url, {
+    headers: process.env.GH_TOKEN
+      ? { Authorization: "Bearer " + process.env.GH_TOKEN }
+      : {},
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  // Some public endpoints reject a restricted Actions installation token.
+  if ([403, 404].includes(response.status) && process.env.GH_TOKEN)
+    response = await request(url);
+  if (!response.ok) throw new Error("Could not read GitHub policy");
+  return response.json();
+}
 const request = (url, method = "GET") =>
   fetch(url, { method, redirect: "error", signal: AbortSignal.timeout(15000) });
 const txt = async (name) =>
   (await resolveTxt(name)).map((parts) => parts.join(""));
 
-console.log(repo, new Date().toISOString());
+console.log(
+  repo,
+  new Date().toISOString(),
+  publicOnly ? "public checks" : "operator checks",
+);
 await check(
   "main requires pull requests, resolved threads, current checks and CodeQL",
-  () => {
-    const rules = github("/rules/branches/main?per_page=100");
+  async () => {
+    const rules = await metadata("/rules/branches/main?per_page=100");
     const rule = (type) => rules.find((r) => r.type === type);
     const status = rule("required_status_checks")?.parameters;
     const actionsApp = 15368; // GitHub Actions integration ID
@@ -59,6 +89,8 @@ await check(
       rule("deletion") &&
       rule("non_fast_forward") &&
       rule("pull_request")?.parameters.required_review_thread_resolution &&
+      rule("pull_request").parameters
+        .require_extra_approval_for_unattributed_changes &&
       status?.strict_required_status_checks_policy &&
       ["Application", "Terraform", "Image and desktop Chrome"].every((name) =>
         status.required_status_checks.some(
@@ -71,66 +103,95 @@ await check(
           t.alerts_threshold === "errors" &&
           t.security_alerts_threshold === "medium_or_higher",
       ) &&
-      [...ids].every(
-        (id) => github("/rulesets/" + id).bypass_actors?.length === 0,
-      )
+      (publicOnly ||
+        [...ids].every(
+          (id) => github("/rulesets/" + id).bypass_actors?.length === 0,
+        ))
     );
   },
 );
-await check(
-  "Actions allowlist, SHA pinning and read-only token defaults",
-  () => {
-    const path = "/actions/permissions";
-    const policy = github(path);
-    const allowed = github(path + "/selected-actions");
-    const token = github(path + "/workflow");
-    const approval = github(path + "/fork-pr-contributor-approval");
+if (!publicOnly) {
+  await check(
+    "Actions allowlist, SHA pinning and read-only token defaults",
+    () => {
+      const path = "/actions/permissions";
+      const policy = github(path);
+      const allowed = github(path + "/selected-actions");
+      const token = github(path + "/workflow");
+      const approval = github(path + "/fork-pr-contributor-approval");
+      return (
+        policy.enabled &&
+        policy.allowed_actions === "selected" &&
+        policy.sha_pinning_required &&
+        github(path + "/artifact-and-log-retention").days <= 90 &&
+        ["first_time_contributors", "all_external_contributors"].includes(
+          approval.approval_policy,
+        ) &&
+        allowed.github_owned_allowed &&
+        allowed.verified_allowed === false &&
+        allowed.patterns_allowed.toSorted().join() ===
+          "google-github-actions/auth@*,pnpm/setup@*" &&
+        token.default_workflow_permissions === "read" &&
+        token.can_approve_pull_request_reviews === false
+      );
+    },
+  );
+  await check(
+    "Dependabot alerts and updates, secret scanning and push protection",
+    () => {
+      const flags = github("", ".security_and_analysis");
+      github("/vulnerability-alerts"); // HTTP 204 when enabled
+      return [
+        "dependabot_security_updates",
+        "secret_scanning",
+        "secret_scanning_push_protection",
+      ].every((key) => flags[key]?.status === "enabled");
+    },
+  );
+  await check("CodeQL default setup covers Actions and TypeScript", () => {
+    const scan = github("/code-scanning/default-setup");
     return (
-      policy.enabled &&
-      policy.allowed_actions === "selected" &&
-      policy.sha_pinning_required &&
-      ["first_time_contributors", "all_external_contributors"].includes(
-        approval.approval_policy,
-      ) &&
-      allowed.github_owned_allowed &&
-      allowed.verified_allowed === false &&
-      allowed.patterns_allowed.toSorted().join() ===
-        "google-github-actions/auth@*,pnpm/setup@*" &&
-      token.default_workflow_permissions === "read" &&
-      token.can_approve_pull_request_reviews === false
+      scan.state === "configured" &&
+      scan.languages.includes("actions") &&
+      scan.languages.includes("javascript-typescript")
     );
-  },
-);
-await check(
-  "Dependabot alerts and updates, secret scanning and push protection",
-  () => {
-    const flags = github("", ".security_and_analysis");
-    github("/vulnerability-alerts"); // HTTP 204 when enabled
-    return [
-      "dependabot_security_updates",
-      "secret_scanning",
-      "secret_scanning_push_protection",
-    ].every((key) => flags[key]?.status === "enabled");
-  },
-);
-await check("CodeQL default setup covers Actions and TypeScript", () => {
-  const scan = github("/code-scanning/default-setup");
+  });
+  for (const category of ["dependabot", "code-scanning", "secret-scanning"])
+    await check(
+      "No open GitHub " + category + " alerts",
+      () =>
+        github("/" + category + "/alerts?state=open&per_page=1", "length") ===
+        0,
+    );
+  await check(
+    "No repository Actions secrets",
+    () => github("/actions/secrets", ".total_count") === 0,
+  );
+}
+
+// Pin the public answers without copying ownership tokens into source.
+const fingerprint = (text) => createHash("sha256").update(text).digest("hex");
+const dkim = {
+  staging: "93f1b74eda40dd6bb9bbf2a6f7589ef9f9aae3546c2b52ee22a4ef5f16c5ec23",
+  production:
+    "a8ea1e3e4fc476e00bfab401f63c8cc92a9a7d9daa45322038cb3f7316e12cd8",
+};
+await check("Cloud Run routing and Google domain ownership", async () => {
+  const octets = [32, 34, 36, 38];
   return (
-    scan.state === "configured" &&
-    scan.languages.includes("actions") &&
-    scan.languages.includes("javascript-typescript")
+    (await resolve4(domain)).sort().join() ===
+      octets.map((n) => "216.239." + n + ".21").join() &&
+    (await resolve6(domain)).sort().join() ===
+      octets.map((n) => "2001:4860:4802:" + n + "::15").join() &&
+    (await resolveCname("staging." + domain)).join() ===
+      "ghs.googlehosted.com" &&
+    (await txt(domain)).some(
+      (record) =>
+        fingerprint(record) ===
+        "88f93effe8c3cca63ae58e0a2f96193a41dc80a19edbaa302dbcbeb4175a5459",
+    )
   );
 });
-for (const category of ["dependabot", "code-scanning", "secret-scanning"])
-  await check(
-    "No open GitHub " + category + " alerts",
-    () =>
-      github("/" + category + "/alerts?state=open&per_page=1", "length") === 0,
-  );
-await check(
-  "No repository Actions secrets",
-  () => github("/actions/secrets", ".total_count") === 0,
-);
 
 const identities = [
   "PROJECT_ID",
@@ -143,51 +204,55 @@ for (const target of ["staging", "production"]) {
   const production = target === "production";
   const host = production ? domain : "staging." + domain;
   const path = "/environments/" + target;
-  await check(target + " main-only deployment and reviewer policy", () => {
-    const env = github(path);
-    const branches = github(path + "/deployment-branch-policies");
-    const [branch] = branches.branch_policies;
-    const gate = env.protection_rules.find(
-      (r) => r.type === "required_reviewers",
-    );
-    if (production)
-      console.log(
-        "INFO production admin bypass",
-        env.can_admins_bypass,
-        "self-review",
-        gate?.prevent_self_review === false,
-      );
-    return (
-      env.deployment_branch_policy?.custom_branch_policies &&
-      branches.total_count === 1 &&
-      branch.type === "branch" &&
-      branch.name === "main" &&
-      (production
-        ? gate?.reviewers.length === 1 &&
-          gate.reviewers[0].reviewer.login === repo.split("/")[0]
-        : !gate)
-    );
-  });
   await check(
-    target +
-      " deployment variable names, host, region, version references and no Actions secrets",
-    () => {
-      const vars = github(path + "/variables");
-      const value = (name) =>
-        vars.variables.find((v) => v.name === "GCP_" + name)?.value;
-      references.set(target, identities.map(value));
+    target + " main-only deployment and reviewer policy",
+    async () => {
+      const env = await metadata(path);
+      const branches = await metadata(path + "/deployment-branch-policies");
+      const [branch] = branches.branch_policies;
+      const gate = env.protection_rules.find(
+        (r) => r.type === "required_reviewers",
+      );
+      if (production)
+        console.log(
+          "INFO production admin bypass",
+          env.can_admins_bypass,
+          "self-review",
+          gate?.prevent_self_review === false,
+        );
       return (
-        vars.total_count === 9 &&
-        value("PUBLIC_HOST") === host &&
-        value("REGION") === "us-central1" &&
-        identities.every(value) &&
-        ["DATABASE", "AUTH", "GOOGLE_OAUTH"].every((key) =>
-          /^[1-9]\d*$/.test(value(key + "_SECRET_VERSION")),
-        ) &&
-        github(path + "/secrets", ".total_count") === 0
+        env.deployment_branch_policy?.custom_branch_policies &&
+        branches.total_count === 1 &&
+        branch.type === "branch" &&
+        branch.name === "main" &&
+        (production
+          ? gate?.reviewers.length === 1 &&
+            gate.reviewers[0].reviewer.login === repo.split("/")[0]
+          : !gate)
       );
     },
   );
+  if (!publicOnly)
+    await check(
+      target +
+        " deployment variable names, host, region, version references and no Actions secrets",
+      () => {
+        const vars = github(path + "/variables");
+        const value = (name) =>
+          vars.variables.find((v) => v.name === "GCP_" + name)?.value;
+        references.set(target, identities.map(value));
+        return (
+          vars.total_count === 9 &&
+          value("PUBLIC_HOST") === host &&
+          value("REGION") === "us-central1" &&
+          identities.every(value) &&
+          ["DATABASE", "AUTH", "GOOGLE_OAUTH"].every((key) =>
+            /^[1-9]\d*$/.test(value(key + "_SECRET_VERSION")),
+          ) &&
+          github(path + "/secrets", ".total_count") === 0
+        );
+      },
+    );
   await check(
     host + " HTTPS, anti-framing, MIME and referrer headers",
     async () => {
@@ -206,16 +271,19 @@ for (const target of ["staging", "production"]) {
     },
   );
   const sender = (production ? "auth." : "staging-auth.") + domain;
-  await check(sender + " DKIM, SPF and return-path MX present", async () => {
-    const bounce = "send." + sender;
-    return (
-      (await txt("resend._domainkey." + sender)).some((s) =>
-        /(?:^|;\s*)p=\S+/.test(s),
-      ) &&
-      (await txt(bounce)).some((s) => s.startsWith("v=spf1 ")) &&
-      (await resolveMx(bounce)).length > 0
-    );
-  });
+  await check(
+    sender + " pinned DKIM, Resend return path, SPF and MX",
+    async () => {
+      const bounce = "send." + sender;
+      return (
+        (await txt("resend._domainkey." + sender)).map(fingerprint).join() ===
+          dkim[target] &&
+        (await resolveCname(bounce)).join() === "send.forge.rmta.net" &&
+        (await txt(bounce)).some((s) => s.startsWith("v=spf1 ")) &&
+        (await resolveMx(bounce)).length > 0
+      );
+    },
+  );
   if (mac)
     await check(
       target + " loaded backup job, last exit and recent daily archive",
@@ -252,42 +320,52 @@ for (const target of ["staging", "production"]) {
       },
     );
 }
+if (!publicOnly)
+  await check(
+    "Separate project, state bucket and deploy identities",
+    () =>
+      references.size === 2 &&
+      references
+        .get("staging")
+        .every(
+          (v, i) =>
+            v &&
+            references.get("production")[i] &&
+            v !== references.get("production")[i],
+        ),
+  );
 await check(
-  "Separate project, state bucket and deploy identities",
-  () =>
-    references.size === 2 &&
-    references
-      .get("staging")
-      .every(
-        (v, i) =>
-          v &&
-          references.get("production")[i] &&
-          v !== references.get("production")[i],
-      ),
+  "Registrar transfer lock and signed DNSSEC delegation",
+  async () => {
+    const response = await request(
+      "https://rdap.publicinterestregistry.org/rdap/domain/" + domain,
+    );
+    const record = await response.json();
+    console.log(
+      "INFO registry DNSSEC delegation signed",
+      record.secureDNS?.delegationSigned ?? "unknown",
+    );
+    return (
+      record.status.includes("client transfer prohibited") &&
+      record.secureDNS?.delegationSigned === true
+    );
+  },
 );
-await check("Registrar transfer lock", async () => {
-  const response = await request(
-    "https://rdap.publicinterestregistry.org/rdap/domain/" + domain,
-  );
-  const record = await response.json();
-  console.log(
-    "INFO registry DNSSEC delegation signed",
-    record.secureDNS?.delegationSigned ?? "unknown",
-  );
-  return record.status.includes("client transfer prohibited");
-});
-await check("Root DMARC policy published", async () => {
-  const records = (await txt("_dmarc." + domain)).filter((s) =>
-    s.startsWith("v=DMARC1;"),
-  );
-  const policy = records[0]?.match(
-    /;\s*p=(none|quarantine|reject)\s*(?:;|$)/,
-  )?.[1];
-  console.log("INFO root DMARC", policy ?? "unknown");
-  return records.length === 1 && Boolean(policy);
-});
-console.log(
-  "Manual provider checks" +
-    (mac ? "" : " and Mac backups") +
-    " still need review in HOSTING.md.",
+await check(
+  "DMARC rejects root spoofing and monitors sender subdomains",
+  async () => {
+    const records = (await txt("_dmarc." + domain)).filter((s) =>
+      s.startsWith("v=DMARC1;"),
+    );
+    const policy = records[0]?.match(
+      /;\s*p=(none|quarantine|reject)\s*(?:;|$)/,
+    )?.[1];
+    console.log("INFO root DMARC", policy ?? "unknown");
+    return (
+      records.length === 1 &&
+      policy === "reject" &&
+      /;\s*sp=none\s*(?:;|$)/.test(records[0])
+    );
+  },
 );
+console.log("Scope and remaining provider checks are listed in HOSTING.md.");
