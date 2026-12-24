@@ -30,7 +30,7 @@ const get = (path, init = {}) =>
 const deadline = Date.now() + 45000;
 while (true) {
   try {
-    const health = await get("/healthz");
+    const health = await get("/health");
     assert.equal(health.status, 200, "Health endpoint unavailable");
     assert.equal((await health.json()).status, "ok");
     break;

@@ -51,7 +51,7 @@ run "bounded_public_service" {
       output.service_url == "https://immuneroutes.org" &&
       output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
       google_cloud_run_v2_service.app.template[0].containers[0].ports[0].container_port == 8080 &&
-      google_cloud_run_v2_service.app.template[0].containers[0].startup_probe[0].http_get[0].path == "/healthz"
+      google_cloud_run_v2_service.app.template[0].containers[0].startup_probe[0].http_get[0].path == "/health"
     )
     error_message = "The deterministic hostname, port or probe no longer matches the delivery contract."
   }

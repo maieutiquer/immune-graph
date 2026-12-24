@@ -227,8 +227,8 @@ jobs:
           FIRST_DEPLOY: ${{ steps.apply.outputs.first_deploy }}
         run: |
           # A new service must exist before its domain can be mapped to Cloud Run.
+          node scripts/smoke.mjs "$CLOUD_RUN_URL" "$PUBLIC_HOST"
           if [[ "$FIRST_DEPLOY" == true ]]; then
-            node scripts/smoke.mjs "$CLOUD_RUN_URL" "$PUBLIC_HOST"
             echo "Verify $SERVICE_URL after DNS and TLS setup (HOSTING.md, step 6)." >> "$GITHUB_STEP_SUMMARY"
           else
             node scripts/smoke.mjs "$SERVICE_URL"

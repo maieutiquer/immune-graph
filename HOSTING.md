@@ -225,7 +225,7 @@ bootstrap output domain_records
 
 In Porkbun **Domain Management → immuneroutes.org → DNS**, publish every returned record for this environment. Use the root (blank host) for production and `staging` for staging. Replace only conflicting parking records. Preserve ownership TXT records and mail settings. Wait for Cloud Run to issue its managed TLS certificate, then run `pnpm run smoke "$url"` and open that HTTPS address. Back up the updated bootstrap state.
 
-Check `/healthz` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
+Check `/health` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
 
 Sign in with Google, save a bookmark, sign out, then sign back in to resume. No email code is needed. Leave Google OAuth in **Testing** during your own tests. The GitHub environment name and Google's publishing status are separate. Before opening Google login to the public, review [Google's production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) and [brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification). Google can require proof of domain ownership for public branding independently of email delivery.
 

@@ -176,7 +176,7 @@ resource "google_cloud_run_v2_service" "app" {
         period_seconds        = 3
         failure_threshold     = 10
         http_get {
-          path = "/healthz"
+          path = "/health"
           port = 8080
         }
       }

@@ -38,7 +38,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "pnpm run preview",
-        url: baseURL + "/healthz",
+        url: baseURL + "/health",
         reuseExistingServer: false,
       },
 });
