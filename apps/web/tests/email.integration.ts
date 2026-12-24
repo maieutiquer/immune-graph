@@ -49,7 +49,6 @@ await test("verification and recovery codes are single use, and resetting revoke
   }
 
   const { auth, pool, baseURL } = createServices({
-    secret: process.env.BETTER_AUTH_SECRET!,
     resendKey: "fake",
     from: "noreply@example.org",
   });

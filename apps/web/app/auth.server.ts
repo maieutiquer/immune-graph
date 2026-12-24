@@ -21,7 +21,30 @@ function googleCredentials(raw: string | undefined, callback: string) {
   };
 }
 
-type Mail = { secret: string; resendKey: string; from: string };
+type Mail = { resendKey: string; from: string };
+
+function hostedCredentials(raw: string | undefined) {
+  const config: Partial<Mail & { secret: string }> = JSON.parse(raw || "{}");
+  if (typeof config?.secret !== "string" || config.secret.length < 32)
+    throw new Error("Missing session signing secret");
+  if (!("resendKey" in config) && !("from" in config))
+    return { secret: config.secret, mail: undefined };
+  // A partial mail setup is a configuration error. Never skip verification.
+  if (
+    typeof config.resendKey !== "string" ||
+    !config.resendKey.startsWith("re_") ||
+    typeof config.from !== "string" ||
+    !/^[^\s@<>]+@[^\s@<>]+$/.test(config.from)
+  )
+    throw new Error("Invalid email configuration");
+  return {
+    secret: config.secret,
+    mail: {
+      resendKey: config.resendKey,
+      from: config.from,
+    },
+  };
+}
 
 function mailPlugin(mail: Mail) {
   return emailOTP({
@@ -59,8 +82,9 @@ function mailPlugin(mail: Mail) {
 export function createServices(testMail?: Mail) {
   const local = process.env.APP_ENV === "local";
   const raw = process.env.BETTER_AUTH_SECRET;
-  const mail: Mail | undefined = local ? testMail : JSON.parse(raw || "{}");
-  const secret = local ? raw : mail?.secret;
+  const { secret, mail } = local
+    ? { secret: raw, mail: testMail }
+    : hostedCredentials(raw);
   const baseURL = process.env.BETTER_AUTH_URL;
   const connectionString = process.env.DATABASE_URL;
   if (!secret || secret.length < 32 || !baseURL || !connectionString)
@@ -74,9 +98,6 @@ export function createServices(testMail?: Mail) {
       throw new Error("Expected local database and origin");
   } else if (
     !["production", "staging"].includes(process.env.APP_ENV ?? "") ||
-    typeof mail?.resendKey !== "string" ||
-    !mail.resendKey.startsWith("re_") ||
-    !/^[^\s@<>]+@[^\s@<>]+$/.test(mail.from) ||
     !/^https:\/\/immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(baseURL) ||
     !url.password ||
     !url.hostname.split(".")[0].endsWith("-pooler") ||
@@ -101,6 +122,7 @@ export function createServices(testMail?: Mail) {
     enableChannelBinding: !local,
   });
   pool.on("error", () => console.error("Idle database connection closed"));
+  const passwordLogin = local || Boolean(mail);
   const auth = betterAuth({
     ...authSchema,
     appName: "Immune Graph",
@@ -117,7 +139,7 @@ export function createServices(testMail?: Mail) {
     emailAndPassword: {
       requireEmailVerification: Boolean(mail),
       revokeSessionsOnPasswordReset: true,
-      enabled: true,
+      enabled: passwordLogin,
       minPasswordLength: 15,
       maxPasswordLength: 128,
     },
@@ -131,8 +153,11 @@ export function createServices(testMail?: Mail) {
     auth,
     pool,
     baseURL,
-    google: Boolean(google),
-    emailService: Boolean(mail),
+    methods: {
+      google: Boolean(google),
+      passwordLogin,
+      emailService: Boolean(mail),
+    },
   };
 }
 

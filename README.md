@@ -17,6 +17,8 @@ The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
+Hosted staging and production use Google sign-in by default. [Enable email and password](./HOSTING.md#optional-email-and-password-setup) by adding Resend credentials and deploying the new secret version. Hosted password signup requires email verification.
+
 ## Architecture
 
 React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.

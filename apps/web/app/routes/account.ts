@@ -6,17 +6,16 @@ import type { Route } from "./+types/account";
 
 async function account(request: Request, save: boolean) {
   try {
-    const { auth, baseURL, google, emailService, pool } = getServices();
+    const { auth, baseURL, methods, pool } = getServices();
     if (save && !isSameOrigin(request, baseURL)) return reply(null, 403);
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session)
       return save
         ? reply(null, 401)
-        : reply({ user: null, place: null, google, emailService });
+        : reply({ user: null, place: null, ...methods });
     const { id, name, email, savedPlace } = session.user;
     const user = { name, email };
-    if (!save)
-      return reply({ user, place: savedPlace ?? null, google, emailService });
+    if (!save) return reply({ user, place: savedPlace ?? null, ...methods });
     if (
       request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
     )
@@ -33,7 +32,7 @@ async function account(request: Request, save: boolean) {
       [place, id],
     );
     if (result.rowCount !== 1) return reply(null, 401);
-    return reply({ user, place, google, emailService });
+    return reply({ user, place, ...methods });
   } catch {
     return reply(null, 503);
   }

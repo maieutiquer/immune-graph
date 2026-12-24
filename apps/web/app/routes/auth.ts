@@ -1,4 +1,4 @@
-import { getServices, isSameOrigin, reply } from "../auth.server";
+import { getServices, isSameOrigin, reply } from "../auth.server.ts";
 import type { Route } from "./+types/auth";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -30,7 +30,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   )
     return reply(null, 404);
   try {
-    const { auth, baseURL } = getServices();
+    const { auth, baseURL, methods } = getServices();
+    const path = params["*"];
+    if (
+      (path === "sign-in/email" || path === "sign-up/email") &&
+      !methods.passwordLogin
+    )
+      return reply(null, 404);
+    if (path?.startsWith("email-otp/") && !methods.emailService)
+      return reply(null, 404);
     if (!isSameOrigin(request, baseURL)) return reply(null, 403);
     if (
       request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
@@ -38,7 +46,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       return reply(null, 415);
     if (Number(request.headers.get("content-length")) > 8192)
       return reply(null, 413);
-    const path = params["*"];
     const body = await request
       .clone()
       .json()

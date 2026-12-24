@@ -18,6 +18,7 @@ type AccountData = {
   user: { name: string; email: string } | null;
   place: string | null;
   google: boolean;
+  passwordLogin: boolean;
   emailService: boolean;
 };
 
@@ -38,8 +39,7 @@ const messages = {
     "We couldn’t sign you in. Check your email and password and try again.",
   "sign-up/email":
     "We couldn’t create your account. Check your details or try signing in.",
-  "sign-in/social":
-    "Google sign-in didn’t finish. Try again or sign in with your email.",
+  "sign-in/social": "Google sign-in didn’t finish. Please try again.",
   "sign-out": "We couldn’t sign you out. Please try again.",
   "email-otp/verify-email":
     "We couldn’t verify your email. Check the code or request a new one.",
@@ -155,14 +155,24 @@ function Credentials({
   const verify = mode === "email-otp/verify-email";
   const reset = mode === "email-otp/reset-password";
   const needsCode = verify || reset;
+  const introduction = (
+    <>
+      <p className="account-intro">
+        Save your place in the atlas and pick up where you left off on any
+        device.
+      </p>
+      {account.google && (
+        <button className="google-login" onClick={social} disabled={busy}>
+          <span aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+      )}
+    </>
+  );
+  if (!account.passwordLogin) return introduction;
   return (
     <>
-      {(create || login) && (
-        <p className="account-intro">
-          Save your place in the atlas and pick up where you left off on any
-          device.
-        </p>
-      )}
+      {(create || login) && introduction}
       {mode === "email-otp/request-password-reset" && (
         <p className="account-intro">
           Enter your account email to request a six-digit reset code.
@@ -174,13 +184,7 @@ function Credentials({
         </p>
       )}
       {account.google && (create || login) && (
-        <>
-          <button className="google-login" onClick={social} disabled={busy}>
-            <span aria-hidden="true">G</span>
-            Continue with Google
-          </button>
-          <div className="account-divider">or use email</div>
-        </>
+        <div className="account-divider">or use email</div>
       )}
       <form
         method="post"

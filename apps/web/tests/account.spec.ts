@@ -87,6 +87,7 @@ test("saved views are private and survive signing out and back in", async ({
     ...saved,
     google: true,
     emailService: false,
+    passwordLogin: true,
   });
 
   // Exercise a simultaneous, independent session once across the browser matrix.
@@ -148,13 +149,31 @@ test("Google sign-in starts a local callback flow without contacting Google", as
   const origin = new URL(baseURL!).origin;
   await context.route("**/*", async (route) => {
     const target = new URL(route.request().url());
+    if (target.origin === origin && target.pathname === endpoint) {
+      await route.fulfill({
+        json: {
+          user: null,
+          place: null,
+          google: true,
+          passwordLogin: false,
+          emailService: false,
+        },
+      });
+      return;
+    }
     if (target.origin === origin) await route.continue();
     else
       await route.fulfill({ contentType: "text/plain", body: "Mock provider" });
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign in" });
+  const google = dialog.getByRole("button", { name: "Continue with Google" });
+  await expect(google).toBeVisible();
+  await expect(dialog.getByLabel("Email", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Create account")).toHaveCount(0);
+  await google.click();
   await expect(page).toHaveURL(
     /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/,
   );

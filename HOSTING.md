@@ -1,6 +1,6 @@
 # Publish Immune Graph on Cloud Run
 
-**Deploy staging first.** Test the atlas and both sign-in methods, then repeat steps 2–6 for production. Use two Google Cloud projects, two Neon projects and two GitHub environments. Each has its own database, identities, credentials, state and public HTTPS address. Both Cloud Run services are named `immune-graph`. Terraform creates them during release.
+**Deploy staging first.** Test the atlas and Google sign-in, then repeat steps 2–6 for production. You can start with Google only, without Resend or a custom sender domain. [Add verified email login later](#optional-email-and-password-setup). Use two Google Cloud projects, two Neon projects and two GitHub environments. Each has its own database, identities, credentials, state and public HTTPS address. Both Cloud Run services are named `immune-graph`. Terraform creates them during release.
 
 ## 1. Prepare once
 
@@ -21,14 +21,14 @@ pnpm install --frozen-lockfile
 
 ### Can this stay free?
 
-Yes, within limits, if you already control a domain for email. Public traffic, extra images, secret rotations, logs and network transfer affect costs. Google aggregates allowances across a billing account.
+Yes, within limits. The optional email service needs a domain you control. Public traffic, extra images, secret rotations, logs and network transfer affect costs. Google aggregates allowances across a billing account.
 
 | Product | Cost controls |
 | --- | --- |
 | [Cloud Run](https://cloud.google.com/run/pricing) | Request billing, zero to two instances per service. Monthly Tier 1 allowance includes 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds. Choose `us-central1` (Iowa) for eligible state storage and 1 GiB of transfer **within North America**. Budget separately for European traffic. |
 | [Neon Free](https://neon.com/docs/introduction/plans) | Each project gets 1 GB of storage, 100 compute-unit hours and 5 GB of egress monthly. Compute sleeps after five idle minutes. Avoid continuous database probes. |
 | [Secret Manager](https://cloud.google.com/secret-manager/pricing) | Three versions per project use all six free active versions. Disabled versions still count. The first 10,000 accesses per month are free. |
-| [Resend Free](https://resend.com/docs/knowledge-base/account-quotas-and-limits) | Three verified domains, 100 emails per UTC day and 3,000 per month, shared by both environments. Each recipient counts. The [default API limit](https://resend.com/docs/api-reference/rate-limit) is 10 requests/second per team. |
+| Optional [Resend Free](https://resend.com/docs/knowledge-base/account-quotas-and-limits) | Three verified domains, 100 emails per UTC day and 3,000 per month, shared by both environments. Each recipient counts. The [default API limit](https://resend.com/docs/api-reference/rate-limit) is 10 requests/second per team. |
 | [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) | 0.5 GiB-month free across both projects. Cleanup expires images older than seven days except the newest three per repository. This can still exceed the allowance. |
 
 ## 2. Create one environment
@@ -156,35 +156,15 @@ else
 fi
 ```
 
-### Verification and password reset with Resend
+### Start with Google only
 
-Continue after the database upload succeeds. Use one recognizable domain you control for both senders. Your site can stay on `run.app`. If you need a domain, compare registration **and renewal** at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/). The [numeric .xyz program](https://gen.xyz/1111b) advertises six to nine digits for $0.99/year, subject to availability and registrar pricing. A recognizable sender is preferable for account emails.
-
-1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Replace `example.org` with your domain. Verify `staging-auth.example.org` for staging and `auth.example.org` for production, each separately.
-2. Open **Records**. In your DNS provider, add the [sending records](https://resend.com/docs/add-a-domain) exactly as shown for DKIM and SPF (TXT and MX or CNAME, including priority where shown). Keep CNAME records DNS-only and leave existing root mail records alone. Wait for **Verified**. DNS changes can take up to 72 hours. Leave click and open tracking off.
-3. In [Resend → API Keys](https://resend.com/api-keys) choose **Create API Key**, name it for the environment, select [Sending access](https://resend.com/docs/create-an-api-key) and restrict it to that environment's verified subdomain. Create a separate key per environment.
-
-Replace `example.org` below with your base domain. Paste the key only at the hidden prompt. This stores a fresh 32-byte signing secret, the sending key and the sender address together in one pinned `BETTER_AUTH_SECRET` JSON version. **Run once per environment.** Recreating the signing secret can invalidate sessions.
+After the database upload succeeds, generate the session signing secret **once per environment**. The app enables Google login and blocks all password and email-code endpoints when this JSON contains only the signing secret. Keep this secret when adding email later.
 
 ```bash
-set +x
-domain=example.org
-[[ "$domain" != example.org ]] || exit 1
-save_auth() {
-  local sender key bundle
-  sender="no-reply@auth.$domain"
-  if [[ "$target" == staging ]]; then sender="no-reply@staging-auth.$domain"; fi
-  IFS= read -rs -p "Paste the Resend key for $sender and press Enter: " key </dev/tty || return 1
-  printf '\n' >&2
-  bundle=$(printf '%s\n%s' "$sender" "$key" | node -e '
-    const [from, resendKey] = require("node:fs").readFileSync(0, "utf8").split("\n");
-    if (!resendKey || /\s/.test(resendKey)) process.exit(1);
-    const secret = require("node:crypto").randomBytes(32).toString("hex");
-    process.stdout.write(JSON.stringify({secret, resendKey, from}));
-  ') || return 1
-  printf '%s' "$bundle" | add_version immune-graph-auth-secret -
-}
-authver=$(save_auth)
+authver=$(node -e '
+  const secret = require("node:crypto").randomBytes(32).toString("hex");
+  process.stdout.write(JSON.stringify({secret}));
+' | add_version immune-graph-auth-secret -)
 ```
 
 Upload the Google client once. Move the downloaded OAuth credentials to encrypted storage and clear the clipboard. Save only **version numbers** for GitHub. If needed, look them up under **Security → Secret Manager → secret name → Versions**.
@@ -234,11 +214,53 @@ echo "$url"
 
 Open the printed address. Check `/healthz` for process health and `/readyz` once for database connectivity. Continuous readiness polling can keep Neon awake.
 
-1. Register with an email and password. Check the sender matches this environment, enter the **six-digit verification code**, try the quiz and sign out.
-2. Choose **Forgot password**, request a fresh **six-digit reset code**, set a new password and confirm you can sign in. If delivery fails, check [Resend Emails](https://resend.com/emails), spam, domain verification, key restrictions and remaining quota.
-3. Test Google sign-in with a **different email address**. Automatic linking is off. Keep separate accounts and use a unique password. For public Google login review [Google's production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) and select **Audience → Publish app** only in the production project when ready.
+Sign in with Google, save a bookmark, sign out, then sign back in to resume. No email code is needed. Leave Google OAuth in **Testing** during your own tests. The GitHub environment name and Google's publishing status are separate. Before opening Google login to the public, review [Google's production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) and [brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification). Google can require proof of domain ownership for public branding independently of email delivery.
 
 **After staging succeeds**, repeat steps 2–6 with `target=production`, a different Google project ID, a fresh Neon project and the production OAuth client.
+
+## Optional email and password setup
+
+Use one recognizable domain you control for both senders. Your site can stay on `run.app`. If you need a domain, compare registration **and renewal** at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/). The [numeric .xyz program](https://gen.xyz/1111b) advertises six to nine digits for $0.99/year, subject to availability and registrar pricing. A recognizable sender is preferable for account emails.
+
+1. In [Resend → Domains](https://resend.com/domains) click **Add Domain**. Replace `example.org` with your domain. Verify `staging-auth.example.org` for staging and `auth.example.org` for production, each separately.
+2. Open **Records**. In your DNS provider, add the [sending records](https://resend.com/docs/add-a-domain) exactly as shown for DKIM and SPF (TXT and MX or CNAME, including priority where shown). Keep CNAME records DNS-only and leave existing root mail records alone. Wait for **Verified**. DNS changes can take up to 72 hours. Leave click and open tracking off.
+3. In [Resend → API Keys](https://resend.com/api-keys) choose **Create API Key**, name it for the environment, select [Sending access](https://resend.com/docs/create-an-api-key) and restrict it to that environment's verified subdomain. Create a separate key per environment.
+
+Start with staging. In the step 3 Bash shell, reuse the `add_version` function from step 4 and the current `authver` for this environment (the value of `GCP_AUTH_SECRET_VERSION`). Confirm `project` and `target`. This requires an authorized operator who can read the pinned version. The command keeps the signing secret and adds the sender and key in a new Secret Manager version. Never print the secret bundle.
+
+```bash
+set +x
+domain=example.org
+[[ "$domain" != example.org && "$authver" =~ ^[1-9][0-9]*$ ]] || exit 1
+enable_email() {
+  local sender key existing bundle
+  sender="no-reply@auth.$domain"
+  if [[ "$target" == staging ]]; then sender="no-reply@staging-auth.$domain"; fi
+  IFS= read -rs -p "Paste the Resend key for $sender and press Enter: " key </dev/tty || return 1
+  printf '\n' >&2
+  existing=$(gcloud secrets versions access "$authver" --secret=immune-graph-auth-secret --project="$project") || return 1
+  bundle=$(printf '%s\n%s\n%s' "$sender" "$key" "$existing" | node -e '
+    const [from, resendKey, ...json] = require("node:fs").readFileSync(0, "utf8").split("\n");
+    if (!/^re_\S+$/.test(resendKey)) process.exit(1);
+    let secret;
+    try { secret = JSON.parse(json.join("\n")).secret; } catch { process.exit(1); }
+    if (typeof secret !== "string" || secret.length < 32) process.exit(1);
+    process.stdout.write(JSON.stringify({secret, resendKey, from}));
+  ') || return 1
+  printf '%s' "$bundle" | add_version immune-graph-auth-secret -
+}
+authver=$(enable_email)
+if [[ "$use_github" == true ]]; then
+  gh variable set GCP_AUTH_SECRET_VERSION --repo "$repo" --env "$target" --body "$authver"
+fi
+```
+
+Redeploy the reviewed commit to that environment (step 5 or operator deployment). The new revision automatically displays both options. Creating a Resend account alone does not update Cloud Run. Existing Google users should continue using Google. Automatic account linking is off, so test password signup with a different address.
+
+1. Register with an email and password. Check the sender matches this environment, enter the **six-digit verification code**, try the quiz and sign out.
+2. Choose **Forgot password**, request a fresh **six-digit reset code**, set a new password and confirm you can sign in. If delivery fails, check [Resend Emails](https://resend.com/emails), spam, domain verification, key restrictions and remaining quota.
+
+Repeat for production after verifying staging. To go back to Google only, pin the previous Google-only version and deploy again. This blocks password login for existing password users as well.
 
 ## Operator deployment
 
