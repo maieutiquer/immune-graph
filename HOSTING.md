@@ -206,7 +206,7 @@ Alternatively use **Settings → Environments → target → Environment variabl
 ### Release and approve
 
 1. A merge or direct push to `main` starts [Deploy](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) through [Start release](./.github/workflows/main.yml). The small launcher dispatches the pushed SHA to match the existing Google identity policy. Open the **Deploy** run for the actual test and release results. Pull requests run only [CI](./.github/workflows/ci.yml).
-2. CI checks the app, database integration and Terraform. It builds one Linux AMD64 OCI image, loads it into Docker, checks its image ID and tests it with disposable Compose Postgres and the Ubuntu runner’s Chrome Stable at 1280 × 720. Login tests disable tracing. The tested archive stays in this run for seven days. The image contains no environment credentials.
+2. CI checks the app, database integration and Terraform. It builds one Linux AMD64 OCI image, loads it into Docker, checks its image ID and tests it with disposable Compose Postgres and the Ubuntu runner’s Chrome Stable at 1280 × 720. Login tests disable tracing. Trivy scans the runtime image. Any critical finding or high finding with a fix blocks deployment. Review other findings in the image job. The archive and SPDX SBOM stay in this run for seven days. A separate job signs the image digest and its SBOM, then verifies both against the repository, workflow and commit before staging. The image contains no environment credentials.
 3. [Release image](./.github/workflows/release.yml) validates the manifest digest, publishes it unchanged into the staging registry and applies Terraform. It checks the Cloud Run revision and the public URL. For a brand new service, complete step 6 before relying on its custom domain.
 4. Try [staging](https://staging.immuneroutes.org). In that same **Deploy** run choose **Review deployments → production → Approve and deploy**. The protected job publishes the same digest to the production project and runs the same checks. Production stays unchanged until approval. A newer `main` invalidates old approvals.
 5. For initial setup, an expired artifact or a configuration-only release, choose **Deploy → Run workflow**, select `main`, paste the current full commit ID into `approved_sha` and leave both rollback fields at their defaults. This runs the whole pipeline. If only staging is configured, wait to approve until production is prepared.
@@ -292,6 +292,7 @@ image="$registry:manual-$(date -u +%Y%m%d%H%M%S)"
 pnpm run check
 # Install Google Chrome Stable before running the browser checks.
 IMAGE="$image" pnpm run test:container --browser
+node scripts/scan-image.mjs --docker "$image" "$(mktemp -d)/sbom.spdx.json"
 gcloud auth configure-docker "$region-docker.pkg.dev"
 push_log=$(docker push "$image")
 digest=$(awk '$2 == "digest:" {print $3}' <<< "$push_log")

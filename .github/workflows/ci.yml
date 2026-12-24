@@ -2,6 +2,8 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 3"
   workflow_call:
     inputs:
       release:
@@ -29,21 +31,40 @@ jobs:
     timeout-minutes: 20
     steps:
       - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Check every workflow against its upstream lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download v0.5.1 -R github/gh-actions-lock -p linux-amd64 -O gh-actions-lock
+          echo "94009f287cfcc046ff371824824c203a8a44c981ca2dac344052744897c29c3a  gh-actions-lock" | sha256sum --check
+          chmod +x gh-actions-lock
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gh-actions-lock" --verify --no-interactive
+      - name: Review newly introduced dependencies
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: moderate
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
       - name: Lint workflows and embedded shell scripts
         run: |
+          linter=$(docker compose -f .github/compose.yaml config --images actionlint)
+          [[ "$linter" =~ ^rhysd/actionlint:[0-9.]+@sha256:[a-f0-9]{64}$ ]]
           docker run --rm --network none --read-only --cap-drop=ALL \
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
-            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
+            "$linter" \
             /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
       - &pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        uses: pnpm/setup@v3.2.0
         with:
           node-version-file: .node-version
           require-lockfile: true
-      - run: pnpm audit --audit-level high
+      - run: pnpm audit --audit-level moderate
       - run: pnpm audit engines
       - run: pnpm peers check
       - run: pnpm run check
@@ -55,14 +76,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - *checkout
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: 1.17.3
-          terraform_wrapper: false
+      - name: Install digest-pinned Terraform
+        run: bash scripts/ci-terraform.sh
       - run: node scripts/check-infra.mjs
 
   container:
@@ -86,23 +105,40 @@ jobs:
         id: build
         run: |
           archive="$RUNNER_TEMP/image.tar"
-          docker buildx create --use --driver docker-container
+          builder=$(docker compose -f .github/compose.yaml config --images buildkit)
+          frontend=$(docker compose -f .github/compose.yaml config --images frontend)
+          [[ "$builder" =~ ^moby/buildkit:v[0-9.]+@sha256:[a-f0-9]{64}$ ]]
+          [[ "$frontend" =~ ^docker/dockerfile:[0-9.]+@sha256:[a-f0-9]{64}$ ]]
+          docker buildx create --use --driver docker-container --driver-opt "image=$builder"
           docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-            --output "type=oci,dest=$archive" .
+            --build-arg "BUILDKIT_SYNTAX=$frontend" --output "type=oci,dest=$archive" .
           skopeo inspect --raw "oci-archive:$archive" > "$RUNNER_TEMP/manifest.json"
           config=$(jq -er '.config.digest' "$RUNNER_TEMP/manifest.json")
           digest="sha256:$(sha256sum "$RUNNER_TEMP/manifest.json" | cut -d' ' -f1)"
           skopeo copy "oci-archive:$archive" "docker-daemon:$IMAGE"
           [[ "$(docker image inspect --format '{{.Id}}' "$IMAGE")" == "$config" ]]
+          echo "config=$config" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Image for $GITHUB_SHA · $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Scan the runtime image and generate an SPDX SBOM
+        env:
+          EXPECTED_CONFIG_DIGEST: ${{ steps.build.outputs.config }}
+        run: node scripts/scan-image.mjs "$RUNNER_TEMP/image.tar" "$RUNNER_TEMP/sbom.spdx.json"
+      - name: Check the distroless Node runtime against the project version
+        run: |
+          runtime=$(docker run --rm --pull=never --network none --read-only --cap-drop=ALL "$IMAGE" --version)
+          echo "Runtime $runtime"
+          [[ "$runtime" == "v$(cat .node-version)" ]] || {
+            echo "::error::Align .node-version and the Node builder and runtime pins before release."
+            exit 1
+          }
       - name: Run smoke checks and Playwright against this image and disposable Postgres
         env:
           SKIP_BUILD: 'true'
         run: node scripts/test-container.mjs --browser
       - name: Attach failure traces from non-account tests
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: chrome-traces-${{ github.run_attempt }}
           path: apps/web/test-results/**/trace.zip
@@ -111,10 +147,12 @@ jobs:
       - name: Save the tested image for both deployments
         id: upload
         if: inputs.release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: image-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/image.tar
+          path: |
+            ${{ runner.temp }}/image.tar
+            ${{ runner.temp }}/sbom.spdx.json
           compression-level: 0
           retention-days: 7
           if-no-files-found: error

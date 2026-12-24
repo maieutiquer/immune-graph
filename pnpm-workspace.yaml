@@ -9,7 +9,7 @@ failIfNoMatch: true
 lockfile:
   includeResolutionSettings: true
 
+# Require 72 hours of public availability, including transitive dependencies.
+minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
-# Already pinned with the same integrity in the original npm lockfile.
-minimumReleaseAgeExclude:
-  - vite@8.4.6
+minimumReleaseAgeIgnoreMissingTime: false
