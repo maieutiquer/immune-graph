@@ -4,6 +4,36 @@
 
 The app and deployment checks pin [staging.immuneroutes.org](https://staging.immuneroutes.org) to staging and [immuneroutes.org](https://immuneroutes.org) to production. [Cloud Run domain mapping](https://docs.cloud.google.com/run/docs/mapping-custom-domains) avoids a dedicated load balancer for this showcase. Choose a supported region such as `us-central1`. Google labels direct mapping Preview and recommends a global external Application Load Balancer for production. Revisit this before commercial launch.
 
+## Security review
+
+From a trusted checkout, run `pnpm run check:security` with the repository owner's signed-in GitHub CLI. On the backup Mac use `pnpm run check:security --mac`. The [check](./scripts/check-security.mjs) targets `maieutiquer/immune-graph` and the two public domains. It reads GitHub settings and alerts, HTTPS headers, DNS and registry data. The Mac option checks job status and archive freshness without decrypting anything. No Neon, Google or Resend credentials are needed.
+
+**REVIEW** means a check disagrees with the expected settings. **UNKNOWN** means it could not verify them. Both exit nonzero. **INFO** shows details for human review, including administrator bypass, self-approval, DNSSEC and DMARC policy. A pass covers only the named checks. Review the [latest Deploy run](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) separately for each environment's deployed revision, signatures and remaining image vulnerabilities.
+
+### Settings outside source control
+
+Use this checklist after provider changes and before a public launch. Repeat project checks for **staging** and **production**. The baseline below records the setup reviewed on 2026-12-24. Recheck live settings before relying on it.
+
+| Where to look | Configuration and manual verification |
+| --- | --- |
+| GitHub → Settings → [Rulesets](https://github.com/maieutiquer/immune-graph/settings/rules) | **Protect main** is active, with no bypass actors. Block deletion and force pushes. Require a PR, resolved conversations, an up-to-date branch, the three [CI jobs](./.github/workflows/ci.yml) and CodeQL at medium or higher. The solo-owner setup requires zero approving PR reviews. |
+| GitHub → Settings → [Actions → General](https://github.com/maieutiquer/immune-graph/settings/actions) | Allow GitHub-owned actions plus `pnpm/setup@*` and `google-github-actions/auth@*`. Require SHA pinning, read-only token defaults and first-time contributor approval. Workflow PR approval is disabled. See [the workflow lock](./.github/workflows/actions.lock). |
+| GitHub → Settings → [Environments](https://github.com/maieutiquer/immune-graph/settings/environments) | Both accept only the `main` branch. Staging is automatic. Production requires the owner and allows self-review and administrator bypass. Compare [the nine variables](#5-release-through-github) with bootstrap outputs and enabled secret versions. No repository or environment Actions secrets. |
+| GitHub → [Security](https://github.com/maieutiquer/immune-graph/security) | Inspect access and alerts. Enable Dependabot alerts and security updates, secret scanning with push protection and CodeQL default setup for Actions and JavaScript/TypeScript. Recheck collaborators, installed apps and deploy keys separately. |
+| Google Cloud → Billing, IAM, Secret Manager | Separate projects linked to billing, both in `us-central1`. Private bootstrap settings enable the budget and email channel. Check budget notifications at $1 and $5 per project, with no guaranteed spending cap. Review IAM for unexpected members, user-managed service account keys and leftover first-deploy grants. Match the three pinned secret versions to [the containers](./infrastructure/terraform/bootstrap/secrets.tf) without viewing values. |
+| Google Auth Platform → [Audience](https://console.cloud.google.com/auth/audience), Clients, Data Access | Both apps are **External → Testing**, including the production host. Check the support contact, test users, basic identity scopes and each web client's exact HTTPS callback from [step 4](#4-set-up-google-login-and-neon). Review publishing separately before commercial launch. |
+| Google Cloud → [Error Reporting](https://console.cloud.google.com/errors) → Configure Notifications | Each project's matching email channel was selected manually after Terraform created it. Confirm the recipient and [notification settings](#monitoring-and-recovery). Check GitHub Actions failure notifications separately. |
+| [Neon](https://console.neon.tech) → Projects → Roles & Databases | `immune-graph-staging` and `immune-graph-production` use Ohio, PostgreSQL 18 and `neondb`. Review organization members, keys and authorized apps. Confirm owner access stays with operators. Compare runtime and recovery grants against [migration](./apps/web/scripts/migrate.ts) and [backup role](./apps/web/scripts/backup-role.ts) SQL. Temporary Neon and Google CLI sessions for the backup setup were revoked. |
+| Resend → [Domains](https://resend.com/domains) and [API keys](https://resend.com/api-keys) | Both [sender domains](#optional-email-and-password-setup) verified, TLS enforced, tracking unconfigured. Each `immune-graph-<environment>-mail` key has sending access only to its matching domain. Recheck scope and remove obsolete keys after rotation. Public DNS alone cannot establish key permissions or mail delivery. |
+| Porkbun → Domain Management → `immuneroutes.org` | Check transfer lock, renewal date, auto-renewal, payment method, contact verification and WHOIS privacy. Compare DNS with [step 6](#6-revoke-temporary-access-and-verify) and Resend's records. Preserve Search Console ownership TXT. The public registry showed a registrar transfer lock and no DNSSEC delegation. Root [DMARC](https://resend.com/docs/dashboard/domains/dmarc) was monitoring only (`p=none`). Verify renewal and privacy in a signed-in session. |
+| Operator Mac | Review [daily recovery](#daily-account-backups-on-macos), run a restore drill and confirm separate offline key and archive copies. Check MFA and recovery access directly in every provider account. |
+
+### Checking infrastructure drift
+
+The [Neon](./infrastructure/terraform/neon), [bootstrap](./infrastructure/terraform/bootstrap) and [Cloud Run service](./infrastructure/terraform/service) configurations cover resources they manage. The local mock tests do not query live resources. With authorized temporary access and the existing state, select the matching workspace from [step 3](#3-bootstrap-the-project). Use `bootstrap plan -var-file="$vars" -detailed-exitcode` or `TF_WORKSPACE="$target" terraform -chdir=infrastructure/terraform/neon plan -var="org_id=$neon_org_id" -detailed-exitcode`. [Exit codes](https://developer.hashicorp.com/terraform/cli/commands/plan#detailed-exitcode) are 0 for no changes, 2 for a proposed change and 1 for an error. Review privately. Never apply during an audit or initialize replacement state. For Cloud Run compare the serving revision and digest with the last successful release for that environment. Keep all state, local variables, logs containing account details and recovery material outside Git.
+
+For changes made through a provider console or CLI, record the date, environment, new setting and verification method here. Keep credentials, account identifiers and personal addresses private. Git history records documented changes. Provider activity logs, when available, are the evidence for who changed a live setting.
+
 ## 1. Prepare once
 
 In [Google Search Console](https://search.google.com/search-console), sign in as the Google account that runs Terraform locally. Add a **Domain** property for `immuneroutes.org`, publish its TXT record in the registrar's DNS settings, click **Verify** and keep the TXT record. The same owner can map both hosts.
@@ -110,7 +140,7 @@ terraform -chdir="$boot" workspace select -or-create "$workspace"
 export TF_WORKSPACE="$workspace"
 bootstrap() { terraform -chdir="$boot" "$@"; }
 bootstrap workspace show
-cat "$boot/$vars"
+grep -E '^(environment|region|github_enabled|first_deploy|enable_domain_mapping) ' "$boot/$vars"
 ```
 
 Check the workspace, target, region and project. For a **new service** use the first command below. For an existing service use `bootstrap apply -var-file="$vars"` instead. Review the plan before typing `yes`. Stop on unexpected deletions or replacements.

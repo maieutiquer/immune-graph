@@ -57,6 +57,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run test:e2e` | A preview on port 4173 with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
 | `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
+| `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Requires authenticated GitHub CLI access. Add `--mac` on the backup Mac. |
 | `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
 [CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [hosting and rollback](./HOSTING.md#5-release-through-github).

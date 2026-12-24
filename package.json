@@ -19,6 +19,7 @@
     "smoke": "node scripts/smoke.mjs",
     "test:container": "node scripts/test-container.mjs",
     "check:infra": "node scripts/check-infra.mjs",
+    "check:security": "node scripts/check-security.mjs",
     "format:check": "oxfmt --check .",
     "check:imports": "fallow dead-code --only-rules unresolved-import,unlisted-dependency,dev-dependency-in-production,unused-deps,unused-export --fail-on-issues",
     "lint:fix": "oxlint --fix && pnpm run format",
