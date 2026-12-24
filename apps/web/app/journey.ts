@@ -4,7 +4,6 @@ export type AtlasState = {
   step: number;
   topic: string;
   evidence: boolean;
-  vector: boolean;
   scene: number;
 };
 
@@ -59,7 +58,6 @@ export function readState(
   const topic = params.get("topic") || "";
   return {
     step,
-    vector: params.get("art") === "vector",
     scene: [2, 3, 4].includes(scene) ? scene : defaultScene(step),
     view,
     topic: Object.hasOwn(catalog, topic) ? topic : "",
@@ -77,7 +75,6 @@ export function linkState(state: AtlasState) {
   if (state.view !== steps[state.step - 1].view) params.set("view", state.view);
   if (state.scene !== defaultScene(state.step))
     params.set("scene", String(state.scene));
-  if (state.vector) params.set("art", "vector");
   if (state.topic) params.set("topic", state.topic);
   if (state.evidence) params.set("evidence", "1");
   return params;

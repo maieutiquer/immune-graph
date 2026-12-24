@@ -1,15 +1,13 @@
 import { useId } from "react";
+import { Artwork } from "./Artwork.js";
+import { aqua, lilac, amber } from "./artwork/Molecules.js";
 
 type DetailProps = {
   view: "anatomy" | "mechanism";
   step: number;
-  vector: boolean;
   inspect: (id: string) => void;
 };
 
-const aqua = "#4ce1d0";
-const lilac = "#bc91ff";
-const amber = "#ffb74e";
 const white = "#eef4ff";
 const outline =
   "M206 271C196 165 274 82 398 69C511 57 635 104 646 195C657 280 552 254 556 323C560 381 590 444 486 474C366 508 218 427 206 271Z";
@@ -28,11 +26,6 @@ function Definitions() {
         <stop offset=".65" stopColor="#1c596c" />
         <stop offset="1" stopColor="#102d42" />
       </radialGradient>
-      <radialGradient id="ig-amber" cx=".31" cy=".21" r=".8">
-        <stop stopColor="#ffedba" />
-        <stop offset=".48" stopColor={amber} />
-        <stop offset="1" stopColor="#ad550e" />
-      </radialGradient>
       {(
         [
           ["b", aqua, "#135364"],
@@ -45,12 +38,6 @@ function Definitions() {
             <stop offset=".45" stopColor={shadow} stopOpacity=".52" />
             <stop offset="1" stopColor={shadow} stopOpacity=".12" />
           </radialGradient>
-          <linearGradient id={`ig-${id}-domain`} x1="0" x2=".28" y1="0" y2="1">
-            <stop stopColor={color} />
-            <stop offset=".37" stopColor={shadow} />
-            <stop offset=".88" stopColor={shadow} />
-            <stop offset="1" stopColor={color} stopOpacity=".75" />
-          </linearGradient>
           <radialGradient id={`ig-${id}-halo`}>
             <stop stopColor={color} stopOpacity=".23" />
             <stop offset="1" stopColor={color} stopOpacity="0" />
@@ -64,11 +51,6 @@ function Definitions() {
             />
             <circle cx="-14" r="3.1" fill={shadow} />
             <circle cx="14" r="3.1" fill={shadow} />
-          </g>
-          <g id={`ig-${id}-cell`} stroke={color}>
-            <circle r="19" fill={`url(#ig-${id}-domain)`} strokeWidth="2" />
-            <circle cx="-2" cy="1" r="12" fill={shadow} strokeOpacity=".48" />
-            <path d="M-14 -7Q-8 -18 4 -15" fill="none" strokeWidth="2" />
           </g>
         </g>
       ))}
@@ -101,18 +83,6 @@ function Definitions() {
           opacity=".14"
         />
       </pattern>
-      <g id="ig-chain">
-        {[0, 3, 0, -3, 1, 3, 0].map((x, i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={i * 11 - 33}
-            r="7.5"
-            stroke={amber}
-            fill="url(#ig-amber)"
-          />
-        ))}
-      </g>
     </defs>
   );
 }
@@ -267,19 +237,21 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           stroke="#eef4ff"
           strokeOpacity=".25"
         />
-        <use
-          href="#ig-b-cell"
-          x="394"
-          y="204"
+        <Artwork
+          name="bcell"
+          size={44}
+          x={372}
+          y={182}
+          cursor="pointer"
           onClick={() => inspect("bcell")}
-          cursor="pointer"
         />
-        <use
-          href="#ig-t-cell"
-          x="418"
-          y="236"
-          onClick={() => inspect("tcell")}
+        <Artwork
+          name="tcell"
+          size={44}
+          x={396}
+          y={214}
           cursor="pointer"
+          onClick={() => inspect("tcell")}
         />
       </g>
       <Label
@@ -368,37 +340,11 @@ function Display({
 }) {
   return (
     <g transform={`translate(${x} 280)`}>
-      <g
-        onClick={() => inspect("mhc")}
-        cursor="pointer"
-        stroke={aqua}
-        strokeWidth="2"
-      >
-        {[-1, 1].map((side) => (
-          <g key={side} transform={`scale(1 ${side})`}>
-            <path
-              d="M-39 14Q-31 6 -21 10L32 14V27L-20 21Q-31 26 -39 14Z"
-              fill="#1b6772"
-            />
-            <path
-              d="M24 17C26 1 57 -3 80 5C109 16 105 36 83 44C55 54 19 43 24 17Z"
-              fill="url(#ig-b-domain)"
-            />
-            <path
-              d="M92 22Q95 3 121 3H148Q160 3 165 24Q171 41 182 38Q195 35 191 49C185 66 138 60 124 48Q94 47 92 22Z"
-              fill="url(#ig-b-domain)"
-            />
-            <path
-              d="M32 29Q54 44 82 34M114 15L145 14Q151 15 157 28"
-              strokeOpacity=".5"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </g>
-        ))}
+      <g onClick={() => inspect("mhc")} cursor="pointer">
+        <Artwork name="mhc" />
       </g>
       <g onClick={() => inspect("peptide")} cursor="pointer">
-        <use href="#ig-chain" x="177" />
+        <Artwork name="peptide" transform="translate(177 0)" />
       </g>
     </g>
   );
@@ -413,25 +359,10 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
         <Display x={236} inspect={inspect} />
         <g
           transform="translate(605 280) scale(-1 1)"
-          stroke={lilac}
-          strokeWidth="2"
-          fill="url(#ig-t-domain)"
           onClick={() => inspect("tcr")}
           cursor="pointer"
         >
-          {[-1, 1].map((side) => (
-            <g key={side} transform={`scale(1 ${side})`}>
-              <path d="M-35 22Q-42 9 -30 11L43 13L41 27L-19 21Q-29 31 -35 22Z" />
-              <path d="M24 15C33 2 58 1 82 10C107 18 104 44 75 49C52 54 13 44 24 15Z" />
-              <path d="M93 22C92 5 113 2 139 1Q171 -1 181 10Q188 19 179 28Q164 41 166 53C162 74 94 55 93 22Z" />
-              <path
-                d="M104 21Q109 11 148 11Q162 10 167 15M34 22Q44 13 73 18"
-                fill="none"
-                strokeOpacity=".5"
-                strokeLinecap="round"
-              />
-            </g>
-          ))}
+          <Artwork name="tcr" />
         </g>
       </g>
       <Label
@@ -486,40 +417,23 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
   );
 }
 
-function Capture({ inspect, vector }: Pick<DetailProps, "inspect" | "vector">) {
+function Capture({ inspect }: Pick<DetailProps, "inspect">) {
   return (
     <>
       <g aria-hidden="true">
         <Membrane edge={238} type="b" />
         <g
           transform="translate(238 280)"
-          fill="url(#ig-b-domain)"
-          stroke={aqua}
-          strokeWidth="2"
           onClick={() => inspect("bcr")}
           cursor="pointer"
         >
-          {[-1, 1].map((side) => (
-            <g key={side} transform={`scale(1 ${side})`}>
-              <path d="M-37 12Q-28 4 -12 7L42 11V23L-20 19Q-37 23 -37 12Z" />
-              <rect x="26" y="3" width="70" height="36" rx="17" />
-              <rect x="93" y="3" width="70" height="36" rx="17" />
-              <path d="M153 15L189 33" strokeWidth="9" strokeLinecap="round" />
-              <g transform="translate(171 28) rotate(37)">
-                <rect x="0" y="-17" width="71" height="34" rx="16" />
-                <rect x="7" y="20" width="65" height="31" rx="15" />
-                <path d="M65 0Q63 -17 84 -17H121Q149 -17 139 -3L132 6Q126 17 111 17H83Q68 17 65 0Z" />
-                <path d="M69 35Q70 21 86 21H117Q130 20 136 32Q149 52 126 52H87Q68 52 69 35Z" />
-              </g>
-            </g>
-          ))}
+          <Artwork name="bcr" />
         </g>
-        <image
-          href={vector ? "/antigen.svg" : "/antigen.webp"}
-          x="478"
-          y="48"
-          width="234"
-          height="234"
+        <Artwork
+          name="antigen"
+          x={478}
+          y={48}
+          size={234}
           onClick={() => inspect("antigen")}
           cursor="pointer"
         />
@@ -581,21 +495,21 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
             strokeOpacity=".36"
             strokeWidth="3"
           />
-          <use
-            href="#ig-chain"
+          <Artwork
+            name="peptide"
             transform="translate(203 213) rotate(68) scale(.8)"
           />
-          <use
-            href="#ig-chain"
+          <Artwork
+            name="peptide"
             transform="translate(163 283) rotate(-23) scale(.58)"
           />
-          <use href="#ig-chain" transform="translate(237 271) rotate(-51)" />
-          <use
-            href="#ig-chain"
+          <Artwork name="peptide" transform="translate(237 271) rotate(-51)" />
+          <Artwork
+            name="peptide"
             transform="translate(226 338) rotate(99) scale(.7)"
           />
-          <use
-            href="#ig-chain"
+          <Artwork
+            name="peptide"
             transform="translate(295 243) rotate(12) scale(.6)"
           />
         </g>
@@ -644,7 +558,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
   );
 }
 
-export default function Detail({ view, step, inspect, vector }: DetailProps) {
+export default function Detail({ view, step, inspect }: DetailProps) {
   const id = useId();
   const [Scene, title, description] =
     view === "anatomy"
@@ -688,7 +602,7 @@ export default function Detail({ view, step, inspect, vector }: DetailProps) {
         .ig-callout:is(:hover, :focus-visible) path { stroke-width: 3; }
       `}</style>
       <Definitions />
-      <Scene inspect={inspect} vector={vector} />
+      <Scene inspect={inspect} />
     </svg>
   );
 }

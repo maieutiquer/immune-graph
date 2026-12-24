@@ -1,4 +1,5 @@
-import type { KeyboardEvent } from "react";
+import { useId, type KeyboardEvent } from "react";
+import { Artwork } from "./Artwork.js";
 
 const nodes = [
   {
@@ -18,11 +19,12 @@ const nodes = [
     color: "#bf98ff",
     name: "Helper T cell",
   },
-];
+] as const;
 
-type Props = { inspect: (id: string) => void; topic: string; vector: boolean };
+type Props = { inspect: (id: string) => void; topic: string };
 
-export default function Network({ inspect, topic, vector }: Props) {
+export default function Network({ inspect, topic }: Props) {
+  const prefix = useId();
   function control(id: string, label: string) {
     return {
       role: "button",
@@ -58,7 +60,7 @@ export default function Network({ inspect, topic, vector }: Props) {
           stroke={col}
           strokeWidth="2"
           strokeDasharray="6 6"
-          markerEnd={"url(#" + marker + ")"}
+          markerEnd={"url(#" + prefix + marker + ")"}
         />
         <g transform={"translate(" + x + " " + y + ")"}>
           <rect
@@ -97,13 +99,13 @@ export default function Network({ inspect, topic, vector }: Props) {
       <defs>
         {nodes.map(({ id, color }) => (
           <g key={id}>
-            <radialGradient id={id + "-halo"}>
+            <radialGradient id={prefix + id + "-halo"}>
               <stop offset="0" stopColor={color} stopOpacity=".33" />
               <stop offset=".54" stopColor={color} stopOpacity=".115" />
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </radialGradient>
             <marker
-              id={id + "-arrow"}
+              id={prefix + id + "-arrow"}
               viewBox="0 0 12 12"
               refX="10"
               refY="6"
@@ -122,7 +124,7 @@ export default function Network({ inspect, topic, vector }: Props) {
           cx={x}
           cy={y}
           r={id === "antigen" ? r * 1.6 : r * 2}
-          fill={"url(#" + id + "-halo)"}
+          fill={"url(#" + prefix + id + "-halo)"}
           pointerEvents="none"
         />
       ))}
@@ -179,14 +181,9 @@ export default function Network({ inspect, topic, vector }: Props) {
             stroke={color}
             opacity=".42"
           />
-          <image
-            href={"/" + id + (vector ? ".svg" : ".webp")}
-            x={-r}
-            y={-r}
-            width={r * 2}
-            height={r * 2}
-            className="cell-art"
-          />
+          <g className="cell-art">
+            <Artwork name={id} x={-r} y={-r} size={r * 2} />
+          </g>
           <text
             fill={color}
             y={r + 48}

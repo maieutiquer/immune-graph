@@ -39,7 +39,7 @@ assert.equal(page.status, 200);
 const html = await page.text();
 assert.match(html, /Recognise the pair/);
 assert.match(html, /T-cell zone/);
-const asset = await get("/bcell.svg");
+const asset = await get("/mark.svg");
 assert.equal(asset.status, 200);
 assert.match(asset.headers.get("content-type") ?? "", /^image\/svg\+xml/);
 await asset.body.cancel();

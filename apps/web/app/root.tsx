@@ -1,3 +1,4 @@
+import { ArtworkProvider } from "@repo/visualisations/Artwork";
 import {
   isRouteErrorResponse,
   Links,
@@ -37,7 +38,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <ArtworkProvider>
+      <Outlet />
+    </ArtworkProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

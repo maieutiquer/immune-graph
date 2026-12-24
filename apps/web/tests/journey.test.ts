@@ -16,21 +16,25 @@ test("links preserve the step during detours, even when the default view is impl
     for (const view of ["network", "anatomy", "mechanism"] as View[]) {
       for (const scene of [2, 3, 4]) {
         for (const topic of ["", ...Object.keys(entries)]) {
-          for (const vector of [true, false]) {
-            const state = {
-              step,
-              view,
-              topic,
-              vector,
-              scene,
-              evidence: !!topic,
-            };
-            assert.deepEqual(readState(linkState(state), entries), state);
-          }
+          const state = { step, view, topic, scene, evidence: !!topic };
+          assert.deepEqual(readState(linkState(state), entries), state);
         }
       }
     }
   }
+});
+
+test("legacy artwork links preserve the detour and share a canonical URL", () => {
+  const query = "step=3&view=anatomy&scene=2&topic=bcr&evidence=1";
+  const state = readState(new URLSearchParams(query + "&art=vector"), entries);
+  assert.deepEqual(state, {
+    step: 3,
+    view: "anatomy",
+    scene: 2,
+    topic: "bcr",
+    evidence: true,
+  });
+  assert.equal(linkState(state).toString(), query);
 });
 
 test("malformed public links recover safely", () => {

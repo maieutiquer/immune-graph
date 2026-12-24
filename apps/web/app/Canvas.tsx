@@ -9,7 +9,6 @@ import {
   Minimize,
   Scan,
   MousePointer2,
-  Layers,
 } from "lucide-react";
 import Detail from "@repo/visualisations/Detail";
 import Network from "@repo/visualisations/Network";
@@ -32,7 +31,7 @@ export function Canvas({
   expanded: boolean;
   toggle: () => void;
 }) {
-  const { scene, view, topic, vector } = state;
+  const { scene, view, topic } = state;
   return (
     <section className="canvas" aria-label="Interactive atlas">
       <div className="top-controls">
@@ -62,7 +61,6 @@ export function Canvas({
       <Stage
         key={view + scene}
         step={scene}
-        vector={vector}
         view={view}
         topic={topic}
         inspect={(id) => {
@@ -70,17 +68,6 @@ export function Canvas({
           change({ topic: id });
         }}
       />
-      {(view === "network" || (view === "mechanism" && scene === 2)) && (
-        <button
-          className="art box"
-          aria-pressed={vector}
-          title="Toggle vector artwork"
-          onClick={() => change({ vector: !vector })}
-        >
-          <Layers />
-          Vector
-        </button>
-      )}
       <button
         className="square box expand"
         title={expanded ? "Show journey" : "Expand canvas"}
@@ -98,9 +85,7 @@ function Stage({
   view,
   topic,
   inspect,
-  vector,
 }: {
-  vector: boolean;
   step: number;
   view: View;
   topic: string;
@@ -157,9 +142,9 @@ function Stage({
           }}
         >
           {view === "network" ? (
-            <Network vector={vector} inspect={inspect} topic={topic} />
+            <Network inspect={inspect} topic={topic} />
           ) : (
-            <Detail vector={vector} view={view} step={step} inspect={inspect} />
+            <Detail view={view} step={step} inspect={inspect} />
           )}
         </div>
       </div>

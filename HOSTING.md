@@ -1,54 +1,134 @@
-# Run Immune Graph on Google Cloud
+# Publish Immune Graph on Google Cloud Run
 
-The app is one public, stateless [Cloud Run service](https://docs.cloud.google.com/run/docs/overview). It serves the React Router frontend, renders shared links, loads the scientific catalog and handles the quiz. The only persisted infrastructure data is deployment metadata, Terraform state, logs and images. No database or separate API is needed.
+For [maieutiquer/immune-graph](https://github.com/maieutiquer/immune-graph), set up Google Cloud once on your Mac, then publish through GitHub Actions. One public HTTPS address serves the atlas and quiz. This path needs no database, custom domain, local Docker installation or Google service-account key. Terraform creates the Cloud Run service during the first release. Skip the **Create service** button in the console.
 
-```mermaid
-flowchart LR
-    A[Reviewed commit] --> B[Build and test Linux image]
-    B --> C[Artifact Registry]
-    C -->|Image digest| D[Terraform production]
-    D --> E[Cloud Run]
-    D <-->|Locked state| F[Private Cloud Storage bucket]
-    G[Browser] -->|HTTPS| E
-    E --> H[Cloud Logging and Monitoring]
+**Can this cost $0?** Yes, within allowances. Google requires billing for this setup. A paid billing account can incur charges, including for a low-traffic demo. A public URL lets anyone generate traffic.
+
+## 1. Create a dedicated project and check billing
+
+1. New to Google Cloud? Click **Get started for free** on [Google Cloud Free](https://cloud.google.com/free) and verify your payment method. Eligible customers get $300 in trial credit for up to 90 days. The trial stops when credit or time runs out unless you upgrade. The [monthly Free Tier](https://docs.cloud.google.com/free/docs/free-cloud-features) continues on a paid account, which bills overages automatically.
+2. Open [New project](https://console.cloud.google.com/projectcreate). Enter **Immune Graph**, select your billing account if offered, choose **No organization** for a personal project if available, then **Create**. Copy the generated **Project ID** such as `immune-graph-123456`. The display name and numeric project number are different.
+3. In [Billing → My projects](https://console.cloud.google.com/billing/projects), find that ID. If billing is missing, choose **⋮ → Change billing → select account → Set account**. Copy the **Billing account ID** for the optional budget below. Use an account you administer. For managed organizations, check [public access policy](https://docs.cloud.google.com/run/docs/authenticating/public) and permission to manage IAM, APIs and budgets with your administrator.
+4. For an optional extra limit, select the project in Google Cloud, then **Billing → Budgets & alerts → Create new budget → Spend cap enforcement** if available. Name it, select this project and **Cloud Run**, enter a low monthly target you can afford, then **Next → Finish**. [Spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) can pause the service based on estimated costs before credits. Enforcement can lag and other products are billed separately.
+
+| What to watch | Monthly allowances and choices |
+| --- | --- |
+| [Cloud Run](https://cloud.google.com/run/pricing) | Request-based billing includes 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds across a billing account at Tier 1 rates. The service scales from zero to two instances. Expect cold starts. |
+| Region and bandwidth | This guide selects `us-central1` (Iowa) for eligible [state storage](https://docs.cloud.google.com/free/docs/free-cloud-features) and 1 GiB of monthly Cloud Run internet transfer **within North America**. Choose the Terraform default `europe-west4` (Netherlands) before setup if you prefer EU hosting. Budget for EU storage and internet traffic. |
+| [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) | The first 0.5 GiB-month is free across the billing account. Images over seven days old expire except the latest three. This can still exceed the allowance. Logs and GitHub runner usage also have limits. |
+
+## 2. Prepare GitHub and your Mac
+
+Use a trusted checkout of the reviewed `main` branch. Protect `main` and review workflow and infrastructure changes before merging. Pushes run [CI](./.github/workflows/ci.yml) without Google credentials. Only the manual [Deploy workflow](./.github/workflows/deploy.yml) can publish.
+
+In [repository Settings → Environments](https://github.com/maieutiquer/immune-graph/settings/environments), click **New environment → production → Configure environment**. Under **Deployment branches and tags**, choose **Selected branches and tags → Add deployment branch or tag rule → Branch**, enter `main` and save. If someone else can review releases, add them under **Required reviewers**, enable **Prevent self-review** and save. Keep this page open.
+
+**No GitHub environments?** For a [private repository on GitHub Free](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), skip GitHub setup, set `use_github=false` in step 3 and continue to operator deployment.
+
+Open Terminal at the repository root (`cd ~/projects/immune-graph` if that's where you cloned it). Start a Bash shell with `bash` and use that same shell throughout. With [Homebrew](https://brew.sh) installed, install the missing tools. Skip any you already have.
+
+```bash
+brew install --cask gcloud-cli
+brew install gh
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+terraform version
 ```
 
-## Verify locally without a Google account
+Use Terraform **1.17.3** to match CI. If Homebrew gives a different version, download [1.17.3](https://releases.hashicorp.com/terraform/1.17.3/) (`darwin_arm64` on Apple silicon, `darwin_amd64` on Intel), verify the SHA-256 checksum, unzip it and put the directory containing `terraform` first on your PATH. See the [Terraform](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli) and [Google CLI](https://docs.cloud.google.com/sdk/docs/downloads-homebrew) installers.
 
-Use Node 24.11+, npm 11.12.1 or a newer 11.x, Docker with Linux amd64 support and [Terraform 1.17.3](https://developer.hashicorp.com/terraform/install) on PATH. Only live deployment needs the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). From the repository root run
+## 3. Create the infrastructure once
 
-```sh
-npm ci
-npm run check
-npx playwright install chromium
-npm run test:container -- --browser
-npm run check:infra
+Edit `project` below. For a fork, change `repo` to the repository **you control**. The script reads the immutable repository and owner IDs from GitHub. Set `billing` to your billing account ID to enable email alerts at 1 and 5 billing-currency units each month. Leave it empty to skip. These alerts cannot stop charges.
+
+[Google login](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login) opens a browser and replaces any previous local Application Default Credentials used by Terraform. Select the same account as in step 1.
+
+```bash
+set -euo pipefail
+project=REPLACE_WITH_PROJECT_ID
+region=us-central1
+billing=''
+repo=maieutiquer/immune-graph
+use_github=true
+boot=infrastructure/terraform/bootstrap
+
+gcloud auth login --update-adc
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="$project"
+if [[ "$use_github" == true ]]; then
+  gh auth status --hostname github.com || gh auth login --hostname github.com --web
+  repo_id=$(gh api "repos/$repo" --jq .id)
+  owner_id=$(gh api "repos/$repo" --jq .owner.id)
+fi
 ```
 
-The [container test](./scripts/test-container.mjs) builds the root [Dockerfile](./Dockerfile). It runs the non-root image read-only with no Linux capabilities, uses an injected port and checks an HTTPS proxy origin. The browser flag runs the desktop and mobile suites against that image. The test stops its own container. The infrastructure check uses isolated Terraform metadata, pinned providers and mock plans. It does not read remote state or apply changes.
+Create the [local settings file](./infrastructure/terraform/bootstrap/terraform.tfvars.example) once. If it already exists, edit it and keep the original `terraform.tfstate`. Never commit settings, credentials, plans or state.
 
-To browse that image locally, run `docker run --rm --platform linux/amd64 -p 127.0.0.1:8080:8080 immune-graph:local-amd64` and open [localhost:8080](http://127.0.0.1:8080). The test image allows the synthetic host `atlas.example.org`. Build a fresh image for a real deployment.
+```bash
+if [[ ! -e "$boot/terraform.tfvars" ]]; then
+  {
+    echo "project_id = \"$project\""
+    echo "region = \"$region\""
+    echo "github_enabled = $use_github"
+    echo "first_deploy = false"
+    if [[ -n "$billing" ]]; then echo "billing_account = \"$billing\""; fi
+    if [[ "$use_github" == true ]]; then
+      echo "github_repository = \"$repo\""
+      echo "github_repository_id = \"$repo_id\""
+      echo "github_owner_id = \"$owner_id\""
+    fi
+  } > "$boot/terraform.tfvars"
+fi
+cat "$boot/terraform.tfvars"
+```
 
-## Before the first public release
+Check the project, region and trusted repository. For `maieutiquer/immune-graph` the repository ID is `1510116203` and owner ID is `1476049`. Make sure the file says `first_deploy = false`. Run this **only for a new service**. Type `yes` only after reviewing the plan.
 
-**Billing is required.** Select an existing dedicated project and check its billing account, applicable free allowances and organization policies. [Cloud Run pricing](https://cloud.google.com/run/pricing) aggregates allowances across a billing account. This setup can incur charges even at low traffic.
+```bash
+terraform -chdir="$boot" init -lockfile=readonly
+terraform -chdir="$boot" apply -var="first_deploy=$use_github"
+```
 
-- The default region is `europe-west4` (Netherlands). The service uses request-based billing, 1 vCPU, 512 MiB, concurrency 40, minimum zero and maximum two instances. Expect cold starts. Google documents the 1 GiB outbound internet allowance for North America. Budget separately for European traffic.
-- [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) includes 0.5 GiB-month per billing account. Old images expire after seven days except the latest three versions. [Cloud Storage](https://cloud.google.com/storage/pricing) in this region, logs and CI minutes can also accrue costs. Image builds run locally or on GitHub runners.
-- Supply `billing_account` for the optional monthly project budget of five billing-currency units. It alerts at 20% and 100%. For additional protection, review [Cloud Run spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps). They use gross estimated costs, apply per service and allow overages during enforcement delays.
-- Review the educational prototype and scientific status before publishing. The service is publicly accessible to anyone with its URL. Keep secrets and personal information out of URLs, logs, images and Terraform inputs.
+[Bootstrap](./infrastructure/terraform/bootstrap) enables APIs and creates the private versioned production state bucket, image repository, runtime identity and monitoring dashboard. It also sets up GitHub federation if enabled. Back up `infrastructure/terraform/bootstrap/terraform.tfstate` securely outside the checkout. The first apply overrides `first_deploy=false` for GitHub only. Remove that temporary access in step 5. For `use_github=false`, skip to [operator deployment](#operator-deployment).
 
-Follow the [Terraform bootstrap guide](./infrastructure/terraform/README.md) to create the registry, runtime identity, dashboard and private state bucket. The operator owns bootstrap state locally and must back it up separately. Choose a release method **before** applying bootstrap.
+## 4. Connect GitHub and release
 
-### GitHub Actions
+Run this block to set the six [environment variables](https://cli.github.com/manual/gh_variable_set) from Terraform. The last command prints the current `main` commit ID.
 
-Use `github_enabled = true` and `first_deploy = true` on a new service. Follow the [pipeline guide](./docs/pipeline.md) for environment protection, variables from bootstrap, manual dispatch, checks and rollback. Pull requests never authenticate to Google Cloud. After first creation, reapply bootstrap with `first_deploy = false` to revoke the temporary creation and policy grant.
+```bash
+while read -r variable output; do
+  value=$(terraform -chdir="$boot" output -raw "$output")
+  gh variable set "$variable" --repo "$repo" --env production --body "$value"
+done <<'VARS'
+GCP_PROJECT_ID project_id
+GCP_REGION region
+GCP_PUBLIC_HOST public_host
+GCP_STATE_BUCKET state_bucket
+GCP_WORKLOAD_IDENTITY_PROVIDER workload_identity_provider
+GCP_DEPLOY_SERVICE_ACCOUNT deploy_service_account
+VARS
+gh api "repos/$repo/commits/main" --jq .sha
+```
 
-### Operator deployment without GitHub environments
+To enter them manually, run `terraform -chdir="$boot" output`. In **Settings → Environments → production → Environment variables → Add environment variable**, use each left-hand name above and the corresponding right-hand output value without quotes. Use the hostname without `https://` for `GCP_PUBLIC_HOST`.
 
-For a private repository on GitHub Free, or a local project, set `github_enabled = false` and `first_deploy = false`. Omit all GitHub inputs. Complete the administrator bootstrap first. No CI identity is created. Use a trusted operator with permission to push the image, manage this service and its public access, use the runtime service account and access production state.
+1. Check that [CI](https://github.com/maieutiquer/immune-graph/actions/workflows/ci.yml) passed for the printed commit and review it. You can also copy the full SHA from the latest commit on `main`.
+2. Open [Actions → Deploy](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) in your repository. Click **Run workflow**, choose `main`, paste the full SHA in `approved_sha`, leave `rollback_digest` empty and click **Run workflow**. Approve the pending deployment if configured.
+3. The workflow tests the app, builds the image, exchanges GitHub identity for a short-lived Google token and publishes that exact image by digest. If `main` advances, review the new commit and dispatch again. Allow several minutes for new Google permissions to propagate.
 
-From the repository root use a Bash shell with Google CLI and Application Default Credentials authenticated for the same project. Check every output before continuing. These steps **upload an image and prepare a billable deployment**. [Configuring the credential helper](https://docs.cloud.google.com/artifact-registry/docs/docker/authentication) updates Docker’s local authentication settings for this registry.
+## 5. Remove temporary access and verify
+
+Once the first deployment finishes, check [Cloud Run → Services](https://console.cloud.google.com/run). If `immune-graph` exists, even if the public check failed, run the following without the first-run override. Confirm the plan removes the project-wide creation and service policy grant, and grants access to update only the existing service. Type `yes`. Back up the updated local state.
+
+```bash
+terraform -chdir=infrastructure/terraform/bootstrap apply
+terraform -chdir=infrastructure/terraform/bootstrap output -raw service_url
+```
+
+Open the printed HTTPS address and append `/healthz` to check for `{"status":"ok"}`. Try the quiz on the main page. The build allows that [specific hostname](https://docs.cloud.google.com/run/docs/triggering/https-request) for quiz submissions. Save the successful workflow summary's image digest. For later releases repeat only the dispatch in step 4 with the new reviewed SHA.
+
+## Operator deployment
+
+Use this alternative after step 3 with GitHub disabled. Install Docker with Linux amd64 support, Node 24.11+ and npm 11.12.1. Run from the repository root with the administrator account signed in. The Docker credential helper changes local settings for this registry. These commands upload the image and display the production plan.
 
 ```bash
 set -euo pipefail
@@ -57,21 +137,23 @@ prod=infrastructure/terraform/production
 project=$(terraform -chdir="$boot" output -raw project_id)
 region=$(terraform -chdir="$boot" output -raw region)
 bucket=$(terraform -chdir="$boot" output -raw state_bucket)
-repo=$(terraform -chdir="$boot" output -raw image_repository)
+registry=$(terraform -chdir="$boot" output -raw image_repository)
 host=$(terraform -chdir="$boot" output -raw public_host)
-image="$repo:manual-$(date -u +%Y%m%d%H%M%S)"
+image="$registry:manual-$(date -u +%Y%m%d%H%M%S)"
+npm ci
 npm run check
+npx playwright install chromium
 IMAGE="$image" PUBLIC_HOST="$host" npm run test:container -- --browser
 gcloud auth configure-docker "$region-docker.pkg.dev"
 push_log=$(docker push "$image")
 digest=$(awk '$2 == "digest:" {print $3}' <<< "$push_log")
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-echo "$repo@$digest"
+echo "$registry@$digest"
 terraform -chdir="$prod" init -lockfile=readonly -backend-config="bucket=$bucket" -backend-config=prefix=production
-terraform -chdir="$prod" plan -out=release.tfplan -var="project_id=$project" -var="region=$region" -var="image=$repo@$digest"
+terraform -chdir="$prod" plan -out=release.tfplan -var="project_id=$project" -var="region=$region" -var="image=$registry@$digest"
 ```
 
-Inspect the plan for the expected project, region, hostname, digest and scope. Stop on any unplanned changes or deletions. To publish the reviewed plan, continue in the same shell.
+Verify the project, region, hostname and digest. Stop on unexpected changes or deletions. To publish the reviewed plan, continue in the same shell.
 
 ```bash
 terraform -chdir="$prod" apply release.tfplan
@@ -80,10 +162,8 @@ npm run smoke -- "$url"
 echo "$url"
 ```
 
-Save the known-good digest for rollback. Treat saved plans as sensitive. The [operator rollback and monitoring notes](./infrastructure/terraform/README.md#updates-and-rollback) cover failures and recovery. Coordinate manual and automated releases to avoid competing deployments.
+## Rollback, monitoring and shutdown
 
-## Runtime contract
-
-[Cloud Run terminates HTTPS](https://docs.cloud.google.com/run/docs/triggering/https-request) and sends HTTP to the process listening on `0.0.0.0:$PORT`. [React Router](https://reactrouter.com/api/framework-conventions/react-router.config.ts#allowedactionorigins) checks action origins. The Docker build embeds one exact DNS hostname from Terraform's `public_host` output. Share the corresponding `service_url`. A different hostname requires a rebuild and matching smoke test. Never allow all `run.app` subdomains.
-
-The service uses `GET /healthz` for startup. HTML is rendered with a fresh script nonce and is not cached. Hashed assets use the React Router server's static caching. Server errors produce structured JSON on stderr. Cloud Run captures platform request logs and container output. Use `npm run smoke -- https://your-service-host` to verify startup, SSR, SVGs and the quiz after a release.
+- **Rollback.** A failed public check can mean the new revision is already live. Run Deploy again with the current reviewed `main` SHA and the previous successful `sha256:…` in `rollback_digest`. This restores the image with current infrastructure settings. For a manual rollback, use the same project's retained digest in `digest` and repeat the operator commands from `terraform init` onward. If the image expired, revert the code change and release again. Never replace Terraform state to roll back.
+- **Monitoring.** Select your project → Monitoring → Dashboards → **Immune Graph (region)** for requests by response class and p95 latency. In Logs Explorer filter `resource.type="cloud_run_revision" resource.labels.service_name="immune-graph" httpRequest.status>=500`. Remove the status filter to see startup failures. Check **Billing → Reports** for actual charges. Reporting can lag.
+- **Retire the demo.** Disable the deployment workflow first. If this dedicated project has nothing else you need, open [IAM & Admin → Settings](https://console.cloud.google.com/iam-admin/settings), verify the project ID and choose [Shut down](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects). This can permanently delete resources including images and state. Review the final billing report.

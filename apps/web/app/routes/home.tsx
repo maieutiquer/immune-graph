@@ -401,12 +401,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                         ? "In this view"
                         : "Explore further"}
                   </h3>
-                  <Topics
-                    vector={state.vector}
-                    ids={ids}
-                    catalog={catalog}
-                    select={inspect}
-                  />
+                  <Topics ids={ids} catalog={catalog} select={inspect} />
                 </>
               )}
               <button
@@ -509,12 +504,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 onChange={(e) => setFilter(e.target.value)}
               />
               {matching.length ? (
-                <Topics
-                  vector={state.vector}
-                  ids={matching}
-                  catalog={catalog}
-                  select={inspect}
-                />
+                <Topics ids={matching} catalog={catalog} select={inspect} />
               ) : (
                 <p>No results. Try “B cell” or “MHC”.</p>
               )}
@@ -555,8 +545,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Network arrows describe relationships. They don’t show movement,
                 timing or physical distances. Colours and receptor counts are
                 illustrative. Anatomy shows the meeting place and Mechanism
-                shows molecular contacts. Use Vector on the network to switch
-                from AI-generated illustrations to scalable drawings.
+                shows molecular contacts.
               </p>
               <button className="primary" onClick={() => show("library")}>
                 Open library

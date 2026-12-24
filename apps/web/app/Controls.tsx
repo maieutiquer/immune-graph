@@ -1,5 +1,6 @@
+import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, ChevronRight, Dna, MapPin, Copy, Check } from "lucide-react";
+import { X, ChevronRight, Waypoints, MapPin, Copy, Check } from "lucide-react";
 import type { Entry } from "@repo/knowledge-base";
 import { linkState, type AtlasState } from "./journey";
 
@@ -54,9 +55,7 @@ export function Topics({
   catalog,
   ids,
   select,
-  vector,
 }: {
-  vector: boolean;
   catalog: Record<string, Entry>;
   ids: readonly string[];
   select: (id: string) => void;
@@ -65,16 +64,11 @@ export function Topics({
     <div className="topics">
       {ids.map((id) => (
         <button key={id} onClick={() => select(id)}>
-          {captions[id] ? (
-            <img
-              width="42"
-              height="42"
-              src={"/" + id + (vector ? ".svg" : ".webp")}
-              alt=""
-            />
+          {hasArtwork(id) ? (
+            <Artwork name={id} size={42} />
           ) : (
             <span className="thumb">
-              {id === "location" ? <MapPin /> : <Dna />}
+              {id === "location" ? <MapPin /> : <Waypoints />}
             </span>
           )}
           <span>

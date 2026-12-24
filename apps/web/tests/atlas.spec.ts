@@ -1,5 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { answers } from "../app/journey.ts";
+
+// A sized outer SVG can still be blank if the symbol is missing or has no geometry.
+async function expectArtwork(scope: Locator, id: string, minimumSize: number) {
+  const instance = scope.locator(`svg[data-artwork="${id}"] use`);
+  await expect(instance).toBeVisible();
+  const { symbol, size } = await instance.evaluate((node) => {
+    const href = node.getAttribute("href") ?? "";
+    const target = document.getElementById(href.slice(1));
+    const rect = node.getBoundingClientRect();
+    return {
+      symbol: href.startsWith("#") && target instanceof SVGSymbolElement,
+      size: Math.min(rect.width, rect.height),
+    };
+  });
+  expect(symbol, id).toBe(true);
+  expect(size, id).toBeGreaterThan(minimumSize);
+}
 
 test("inspect the B cell, return to the journey and answer the question", async ({
   page,
@@ -90,7 +107,9 @@ test("find a receptor by synonym, share a detour and resume the original step", 
 test("a mechanism survives an anatomy detour and sharing excludes unrelated URL data", async ({
   page,
 }) => {
-  await page.goto("/?step=3&scene=2&topic=bcr&answer=1&extra=test#private");
+  await page.goto(
+    "/?step=3&scene=2&topic=bcr&art=vector&answer=1&extra=test#private",
+  );
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const link = page.getByRole("textbox", { name: "Share link" });
   const expected = new URL("/?step=3&scene=2&topic=bcr", page.url()).href;
@@ -101,40 +120,74 @@ test("a mechanism survives an anatomy detour and sharing excludes unrelated URL 
   await page.reload();
   await page.getByRole("button", { name: "Mechanism", exact: true }).click();
   await expect(page).toHaveURL(expected);
-  await expect(page.locator(".diagram image")).toHaveAttribute(
-    "href",
-    "/antigen.webp",
-  );
+  await expectArtwork(page.locator(".diagram"), "antigen", 30);
 });
 
-test("vector artwork is loaded, preserved on reload and used in capture", async ({
+test("the network, library and capture scene share working SVG symbols", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Vector" }).click();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Vector" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.locator('.network image[href$=".svg"]')).toHaveCount(3);
-  await expect
-    .poll(() =>
-      page
-        .locator(".topics img")
-        .evaluateAll((imgs) =>
-          imgs.every((el) => (el as HTMLImageElement).naturalWidth > 0),
-        ),
-    )
-    .toBe(true);
+  const rasterRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\.(webp|png|jpe?g|gif|avif)$/i.test(new URL(request.url()).pathname)) {
+      rasterRequests.push(request.url());
+    }
+  });
+  const response = await page.goto("/");
+  const html = await response!.text();
+  const network = page.locator(".network");
+  const players = [
+    ["bcell", "B cell"],
+    ["tcell", "Helper T cell"],
+    ["antigen", "Protein antigen"],
+  ] as const;
+  for (const [id, label] of players) {
+    expect(html).toContain(`data-artwork="${id}"`);
+    const button = network.getByRole("button", { name: label, exact: true });
+    await expect(button).toHaveAttribute("tabindex", "0");
+    await expectArtwork(button, id, 30);
+    await expectArtwork(page.locator("aside .topics"), id, 15);
+  }
+
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  const library = page.getByRole("dialog", { name: "Atlas library" });
+  await expect(library).toBeVisible();
+  for (const [id] of players) await expectArtwork(library, id, 15);
+  const { duplicates, unresolved } = await page.evaluate(() => {
+    const ids = Array.from(
+      document.querySelectorAll("[id]"),
+      (node) => node.id,
+    );
+    const refs = Array.from(
+      document.querySelectorAll("use"),
+      (node) => node.href.baseVal,
+    );
+    return {
+      duplicates: ids.filter((id, i) => ids.indexOf(id) !== i),
+      unresolved: refs.filter(
+        (href) =>
+          !href.startsWith("#") || !document.getElementById(href.slice(1)),
+      ),
+    };
+  });
+  expect(duplicates).toEqual([]);
+  expect(unresolved).toEqual([]);
+  await library.getByRole("button", { name: /^Helper T cell/ }).click();
+  await expect(page).toHaveURL(/[?&]topic=tcell\b/);
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await network.getByRole("button", { name: "Protein antigen" }).press("Enter");
+  await expect(page).toHaveURL(/[?&]topic=antigen\b/);
+  await page.getByRole("button", { name: "Resume journey" }).click();
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(
     page.getByRole("heading", { name: "Capture the protein" }),
   ).toBeVisible();
-  await expect(page.locator(".diagram image")).toHaveAttribute(
-    "href",
-    "/antigen.svg",
-  );
+  const capture = page.locator(".diagram");
+  await expectArtwork(capture, "antigen", 30);
+  await capture.getByRole("button", { name: "Protein antigen" }).click();
+  await expect(page).toHaveURL(/[?&]topic=antigen\b/);
+  expect(rasterRequests).toEqual([]);
 });
 
 test("feedback allows retry and an unanswered quiz is restored on restart", async ({
@@ -160,8 +213,13 @@ test("production documents use a fresh script nonce and hydrate under CSP", asyn
   page,
 }) => {
   const violations: string[] = [];
+  page.on("pageerror", (error) => violations.push(error.message));
   page.on("console", (event) => {
-    if (/violates.*content security policy/i.test(event.text()))
+    if (
+      /violates.*content security policy|hydration failed|react error #418/i.test(
+        event.text(),
+      )
+    )
       violations.push(event.text());
   });
   async function load() {

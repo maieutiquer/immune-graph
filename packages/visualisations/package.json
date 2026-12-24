@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
+    "./Artwork": "./src/Artwork.tsx",
     "./Network": "./src/Network.tsx",
     "./Detail": "./src/Detail.tsx"
   },

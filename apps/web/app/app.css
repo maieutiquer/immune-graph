@@ -476,8 +476,8 @@ h3 {
   color: #8fa4bf;
   width: 17px;
 }
-.topics img {
-  object-fit: contain;
+.topics [data-artwork] {
+  flex-shrink: 0;
 }
 .topics b,
 .topics small {
@@ -860,40 +860,6 @@ article p {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
-  }
-}
-.art {
-  position: absolute;
-  bottom: var(--inset);
-  right: calc(var(--inset) + 52px);
-  height: 42px;
-  padding: 0 12px;
-  gap: 7px;
-  font-size: 13px;
-  color: #b1bfd0;
-}
-.art[aria-pressed="true"] {
-  color: var(--mint);
-  background: #19393f;
-  border-color: #275856;
-}
-@media (max-width: 900px) {
-  .art {
-    bottom: 10px;
-    height: 36px;
-    right: 60px;
-  }
-  .art .lucide {
-    width: 15px;
-  }
-}
-@media (max-width: 355px) {
-  .art {
-    font-size: 12px;
-    padding: 0 6px;
-  }
-  .art .lucide {
-    display: none;
   }
 }
 @media (max-width: 900px) {
