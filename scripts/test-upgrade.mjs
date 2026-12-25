@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   copyFileSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -91,8 +92,10 @@ try {
     cwd: base,
     stdio: "inherit",
   });
-  // Resolve the same assertions against each version's modules and lockfile.
-  copyFileSync(fixture, join(base, fixture));
+  // Each release knows its own seed data and imports. Supply a fixture
+  // only for older releases that predate this rehearsal.
+  if (!existsSync(join(base, fixture)))
+    copyFileSync(fixture, join(base, fixture));
   await rehearse();
 } finally {
   rmSync(base, { recursive: true, force: true });
