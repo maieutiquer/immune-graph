@@ -5,6 +5,7 @@ export default defineConfig(({ command }) => ({
   // Discover the route's icons before the first browser request on a cold start.
   optimizeDeps: { include: ["lucide-react"] },
   plugins: [reactRouter()],
+  build: { license: { fileName: "third-party-notices.json" } },
   // Match the exact development origin used by cookies and Google OAuth.
   server: {
     port:

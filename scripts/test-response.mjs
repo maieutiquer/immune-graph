@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { get } from "node:http";
 
+import { objects, text } from "./json.mjs";
+
 // Exercise the complete listener, including middleware that unit tests of
 // route handlers can't see. Send synthetic secrets only to the local image.
 /**
@@ -68,6 +70,34 @@ export async function testResponses(origin, host, name) {
   for (const view of ["network", "mechanism"]) {
     const document = await request("/?view=" + view, 200);
     assert.doesNotMatch(await document.text(), /<style\b|\sstyle=/);
+  }
+  // Check what we distribute, including fonts loaded through CSS.
+  const notices = objects(
+    await (await request("/third-party-notices.json", 200)).json(),
+  );
+  for (const name of [
+    "react",
+    "react-router",
+    "lucide-react",
+    "@fontsource-variable/inter",
+    "@fontsource-variable/manrope",
+  ])
+    assert.ok(
+      notices.some((pkg) => pkg.name === name),
+      "Missing notice for " + name,
+    );
+  for (const pkg of notices) {
+    const id = text(pkg.identifier);
+    assert.ok(
+      ["MIT", "ISC", "OFL-1.1"].includes(id),
+      "Review browser license for " +
+        text(pkg.name) +
+        "@" +
+        text(pkg.version) +
+        ": " +
+        id,
+    );
+    assert.ok(text(pkg.text).trim(), "Missing license text");
   }
   const range = await request("/mark.svg", 416, { Range: "bytes=9999999-" });
   assert.match(range.headers.get("content-range") ?? "", /^bytes \*\/\d+$/);
