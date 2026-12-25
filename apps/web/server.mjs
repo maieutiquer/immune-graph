@@ -40,6 +40,18 @@ app.use(
   }),
 );
 app.use(express.static("build/client", { redirect: false }));
+// Once it finds a file, serve-static forwards failed preconditions and
+// unsatisfiable ranges as errors. Preserve the status and Content-Range.
+app.use((error, _req, res, next) => {
+  if (
+    !res.headersSent &&
+    (error.statusCode === 412 || error.statusCode === 416)
+  ) {
+    res.set("Cache-Control", "no-store").status(error.statusCode).end();
+    return;
+  }
+  next(error);
+});
 
 // Cloud Run already creates request logs. Don't duplicate URLs (including
 // OAuth codes and state) in the container's stdout or error handler.
@@ -76,7 +88,10 @@ const port = Number(PORT ?? 3000);
 server.listen(port, HOST ?? "127.0.0.1", () => {
   console.log("Listening at http://" + (HOST ?? "127.0.0.1") + ":" + port);
 });
+let closing = false;
 function shutdown() {
+  if (closing) return;
+  closing = true;
   setTimeout(() => process.exit(1), 9000).unref();
   server.close(() => {
     closeServices().catch((error) => {
@@ -85,5 +100,5 @@ function shutdown() {
     });
   });
 }
-process.once("SIGINT", shutdown);
-process.once("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

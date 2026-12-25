@@ -39,6 +39,24 @@ try {
         env: { ...process.env, ...config },
       },
     );
+  // The two different shutdown signals can arrive while a request drains.
+  // Exercise the real image entry point with a counted pool shutdown.
+  start(
+    { APP_ENV: "local" },
+    image,
+    "--input-type=module",
+    "--eval",
+    `import assert from "node:assert/strict";
+     import { entry } from "./build/server/index.js";
+     let closes = 0;
+     entry.module.httpRuntime.closeServices = async () => { closes++; };
+     await import("./server.mjs");
+     setImmediate(() => {
+       process.emit("SIGTERM");
+       process.emit("SIGINT");
+     });
+     process.once("beforeExit", () => assert.equal(closes, 1));`,
+  );
   // Supply the operator code only to this one-off migration container.
   start(
     migration,

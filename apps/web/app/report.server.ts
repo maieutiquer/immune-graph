@@ -67,6 +67,19 @@ function knownClass(error: unknown) {
   if (error instanceof Error) return "Error";
 }
 
+// pg removes a disconnected idle client. Its socket can still carry the
+// context of an earlier request, so do not associate this warning with it.
+export function reportIdleDisconnect(error: unknown) {
+  console.warn(
+    JSON.stringify({
+      severity: "WARNING",
+      event: "idle_database_disconnect",
+      errorClass: knownClass(error),
+      errorCode: knownCode(error),
+    }),
+  );
+}
+
 // Never serialize thrown values, even error.name, stacks or nested messages.
 // Drivers and auth providers can include SQL, URLs, credentials and user input.
 export function reportIncident(

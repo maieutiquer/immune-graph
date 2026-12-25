@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 
 import { createServices, getServices } from "../app/auth.server.ts";
+import { withRequest } from "../app/report.server.ts";
 import { setResponseHeaders } from "../app/response-headers.server.ts";
 import { action, loader } from "../app/routes/auth.ts";
 
@@ -37,6 +38,37 @@ function configure(environment: string, settings: object) {
     },
   });
 }
+
+await test("idle connection errors are private warnings without request metadata", async (t) => {
+  configure("staging", { secret });
+  const { pool } = createServices();
+  t.after(() => pool.end());
+  const warnings: string[] = [];
+  t.mock.method(console, "warn", (line: string) => warnings.push(line));
+  const incidents = t.mock.method(console, "error", () => {});
+  // An idle client's socket can outlive the request that opened it.
+  withRequest("0123456789abcdef0123456789abcdef", () => {
+    queueMicrotask(() =>
+      pool.emit(
+        "error",
+        Object.assign(new Error(secret), { code: "ECONNRESET" }),
+      ),
+    );
+  });
+  await Promise.resolve();
+  assert.equal(incidents.mock.callCount(), 0);
+  assert.deepEqual(
+    warnings.map((line) => JSON.parse(line)),
+    [
+      {
+        severity: "WARNING",
+        event: "idle_database_disconnect",
+        errorClass: "Error",
+        errorCode: "ECONNRESET",
+      },
+    ],
+  );
+});
 
 for (const target of ["staging", "production"]) {
   await test(

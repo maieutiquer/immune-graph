@@ -11,7 +11,7 @@ import { Pool } from "pg";
 import { authFields, passkeyPlugin } from "./auth-config.server.ts";
 import { createAuthGuard } from "./auth-guard.server.ts";
 import { hostedOrigin } from "./origin.server.ts";
-import { reportIncident } from "./report.server.ts";
+import { reportIdleDisconnect, reportIncident } from "./report.server.ts";
 import { reply } from "./response-headers.server.ts";
 import * as schema from "./schema.server.ts";
 
@@ -170,9 +170,7 @@ export function createServices(testMail?: Mail) {
     query_timeout: 10000,
     enableChannelBinding: !local,
   });
-  pool.on("error", (error) =>
-    reportIncident("auth_service_error", "database", error),
-  );
+  pool.on("error", reportIdleDisconnect);
   const db = drizzle({ client: pool, relations, paramsInErrors: false });
   const passwordLogin = local || Boolean(mail);
   const { guard, reserveDelivery } = createAuthGuard(
