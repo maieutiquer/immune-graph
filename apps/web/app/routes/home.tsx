@@ -315,16 +315,18 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         </a>
         <nav>{menu}</nav>
         <div className="tools">
-          <button
-            className="search"
-            aria-label="Search atlas... ⌘ K"
-            aria-keyshortcuts="Meta+k Control+k"
-            onClick={() => show("search")}
-          >
-            <Search />
-            <span>Search atlas...</span>
-            <kbd>⌘ K</kbd>
-          </button>
+          <div className="search-control">
+            <button
+              className="search"
+              aria-label="Search atlas..."
+              aria-keyshortcuts="Meta+k Control+k"
+              onClick={() => show("search")}
+            >
+              <Search />
+              <span>Search atlas...</span>
+            </button>
+            <kbd aria-hidden="true">⌘ K</kbd>
+          </div>
           <button
             className="share"
             aria-label="Share"

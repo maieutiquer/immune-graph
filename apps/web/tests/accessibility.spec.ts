@@ -1,6 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+import { openAtlas } from "./open-atlas";
+
 test.use({ reducedMotion: "reduce", trace: "off" });
 
 async function audit(page: Page, screen: string) {
@@ -22,21 +24,24 @@ async function audit(page: Page, screen: string) {
 test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openAtlas(page, "/");
   await expect(
     page.getByRole("heading", { name: "Meet the players" }),
   ).toBeVisible();
   await audit(page, "atlas");
   await page.getByRole("button", { name: /view evidence/i }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const evidence = page.getByRole("dialog", { name: "Evidence" });
+  await expect(evidence).toBeVisible();
   await audit(page, "evidence");
   await page.keyboard.press("Escape");
+  await expect(evidence).toBeHidden();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Sign in" });
   await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
   await audit(page, "sign-in");
   await dialog.getByRole("button", { name: "Create account" }).click();
-  await expect(dialog.getByLabel("Name", { exact: true })).toBeVisible();
+  const signup = page.getByRole("dialog", { name: "Create account" });
+  await expect(signup.getByLabel("Name", { exact: true })).toBeVisible();
   await audit(page, "signup");
   await page.goto("/missing");
   await expect(
