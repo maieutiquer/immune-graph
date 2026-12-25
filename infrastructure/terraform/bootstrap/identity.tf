@@ -1,13 +1,13 @@
 resource "google_service_account" "runtime" {
   depends_on   = [google_project_service.api]
-  account_id   = "immune-graph-runtime"
+  account_id   = "immune-routes-runtime"
   display_name = "Immune Routes runtime"
 }
 
 resource "google_service_account" "deploy" {
   count        = var.github_enabled ? 1 : 0
   depends_on   = [google_project_service.api]
-  account_id   = "immune-graph-deploy"
+  account_id   = "immune-routes-deploy"
   display_name = "Immune Routes deployment"
 }
 
@@ -25,7 +25,7 @@ resource "google_service_account_iam_member" "act_as_runtime" {
 resource "google_iam_workload_identity_pool" "github" {
   count                     = var.github_enabled ? 1 : 0
   depends_on                = [google_project_service.api]
-  workload_identity_pool_id = "immune-graph-github"
+  workload_identity_pool_id = "immune-routes-github"
   display_name              = "Immune Routes GitHub"
 }
 
@@ -62,7 +62,7 @@ resource "google_service_account_iam_member" "github" {
 resource "google_project_iam_custom_role" "release" {
   count      = var.github_enabled ? 1 : 0
   depends_on = [google_project_service.api]
-  role_id    = "immuneGraphRelease"
+  role_id    = "immuneRoutesRelease"
   title      = "Immune Routes release"
   permissions = [
     "resourcemanager.projects.get",
@@ -83,7 +83,7 @@ resource "google_project_iam_member" "release" {
 resource "google_project_iam_custom_role" "initial" {
   count       = var.github_enabled ? 1 : 0
   depends_on  = [google_project_service.api]
-  role_id     = "immuneGraphInitialRelease"
+  role_id     = "immuneRoutesInitialRelease"
   title       = "Immune Routes first deployment"
   permissions = ["run.services.create", "run.services.setIamPolicy", "run.services.get", "run.services.update"]
 }
@@ -99,7 +99,7 @@ resource "google_project_iam_member" "initial" {
 resource "google_project_iam_custom_role" "update" {
   count       = var.github_enabled ? 1 : 0
   depends_on  = [google_project_service.api]
-  role_id     = "immuneGraphUpdate"
+  role_id     = "immuneRoutesUpdate"
   title       = "Immune Routes update"
   permissions = ["run.services.get", "run.services.update"]
 }
@@ -123,7 +123,8 @@ output "deploy_service_account" {
 # Remove only the automatic project Editor grant. Keep the identity itself
 # and any unrelated memberships intact, including other Editor principals.
 resource "google_project_iam_member_remove" "default_compute_editor" {
-  project = var.project_id
-  role    = "roles/editor"
-  member  = "serviceAccount:${data.google_project.target.number}-compute@developer.gserviceaccount.com"
+  depends_on = [google_project_service.api]
+  project    = var.project_id
+  role       = "roles/editor"
+  member     = "serviceAccount:${data.google_project.target.number}-compute@developer.gserviceaccount.com"
 }

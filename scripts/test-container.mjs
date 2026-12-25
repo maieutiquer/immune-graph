@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 
 import { localDatabase } from "./local-db.mjs";
 
-const image = process.env.IMAGE || "immune-graph:local-amd64";
+const image = process.env.IMAGE || "immune-routes:local-amd64";
 const platform = "linux/amd64";
 const run = (...args) => execFileSync("docker", args, { stdio: "inherit" });
 
@@ -67,7 +67,7 @@ try {
     ["local", ""],
   ]) {
     // Docker may still be removing the previous --rm container after stop.
-    const name = "immune-graph-test-" + randomUUID();
+    const name = "immune-routes-test-" + randomUUID();
     start(
       host
         ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host }

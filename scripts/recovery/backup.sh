@@ -74,7 +74,7 @@ drill() {
   [[ "$version" =~ ^19[0-9]{4}$ ]] || { echo "Expected PostgreSQL 19 restore target." >&2; exit 1; }
   # Install the empty migrated schema, including the real journal, FKs and grants.
   docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
-    'CREATE ROLE immune_graph_app LOGIN' >/dev/null
+    'CREATE ROLE immune_routes_app LOGIN' >/dev/null
   docker exec -i "$db" pg_restore -U postgres -d postgres --single-transaction \
     --no-owner < "$root/template.dump"
   [[ $(docker exec "$db" psql -XAt -U postgres -c \
@@ -95,10 +95,10 @@ awk -v name="$1" '
     print data["account"]
     if (data["passkey"]) print data["passkey"]
   }' contents > tables || { echo "Missing account table data." >&2; exit 1; }
-pg_restore -U immune_graph_app -d postgres --single-transaction --data-only \
+pg_restore -U immune_routes_app -d postgres --single-transaction --data-only \
   --no-owner --no-acl --use-list=tables accounts.dump 2>/dev/null ||
   { echo "Account restore failed. Check data and constraints." >&2; exit 1; }
-psql -X -U immune_graph_app -d postgres -v ON_ERROR_STOP=1 -c '
+psql -X -U immune_routes_app -d postgres -v ON_ERROR_STOP=1 -c '
   SELECT id, "savedPlace" FROM public."user" LIMIT 0;
   SELECT "userId" FROM public.account LIMIT 0;
   SELECT "userId", "credentialID", counter FROM public.passkey LIMIT 0;

@@ -122,7 +122,7 @@ export function createAuthGuard(
     const now = Date.now();
     const start = now - (now % window);
     const key = createHmac("sha256", secret)
-      .update("immune-graph:rate:v1:" + scope + ":" + group + ":" + value)
+      .update("immune-routes:rate:v1:" + scope + ":" + group + ":" + value)
       .digest("hex");
     const cache = scope === "global" ? globalBlocks : blocked;
     const cacheKey = scope === "global" ? group : key;

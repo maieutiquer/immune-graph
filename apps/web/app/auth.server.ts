@@ -151,7 +151,7 @@ export function createServices(testMail?: Mail) {
     !url.password ||
     !url.hostname.split(".")[0].endsWith("-pooler") ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
-    url.username !== "immune_graph_" + process.env.APP_ENV ||
+    url.username !== "immune_routes_" + process.env.APP_ENV ||
     url.search !== "?sslmode=verify-full&channel_binding=require" ||
     !url.hostname.endsWith(".neon.tech")
   )
@@ -229,7 +229,7 @@ export function createServices(testMail?: Mail) {
       const active = await auth.api.getSession({ headers: request.headers });
       if (!active) return null;
       const sessionTag = createHmac("sha256", secret)
-        .update("immune-graph:account:v1:" + active.session.id)
+        .update("immune-routes:account:v1:" + active.session.id)
         .digest("base64url");
       if (checkTag && request.headers.get("X-Account-Session") !== sessionTag)
         return reply(null, 412);

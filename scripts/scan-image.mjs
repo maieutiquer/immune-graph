@@ -30,7 +30,7 @@ const scanner = docker(
 ).trim();
 assert.match(scanner, /^aquasec\/trivy:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/);
 
-const work = mkdtempSync(join(tmpdir(), "immune-graph-scan-"));
+const work = mkdtempSync(join(tmpdir(), "immune-routes-scan-"));
 try {
   const archive = rollback ? join(work, "image.tar") : resolve(input);
   if (rollback) docker("image", "save", "-o", archive, input);

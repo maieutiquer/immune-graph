@@ -10,7 +10,7 @@ function devSecrets() {
   try {
     writeFileSync(
       file,
-      `IG_POSTGRES_PASSWORD=${token()}\nIG_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n`,
+      `IR_POSTGRES_PASSWORD=${token()}\nIR_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n`,
       { flag: "wx", mode: 0o600 },
     );
   } catch (error) {
@@ -19,8 +19,8 @@ function devSecrets() {
   const credentials = parseEnv(readFileSync(file, "utf8"));
   if (
     ![
-      credentials.IG_POSTGRES_PASSWORD,
-      credentials.IG_APP_PASSWORD,
+      credentials.IR_POSTGRES_PASSWORD,
+      credentials.IR_APP_PASSWORD,
       credentials.BETTER_AUTH_SECRET,
     ].every((v) => /^[a-f0-9]{64}$/.test(v))
   )
@@ -30,11 +30,11 @@ function devSecrets() {
 
 // Tests use a unique Compose project and volume. Never tear down the developer's data.
 export function localDatabase(test = false) {
-  const project = test ? "ig-test-" + randomUUID() : "immune-graph";
+  const project = test ? "ir-test-" + randomUUID() : "immune-routes";
   const secrets = test
     ? {
-        IG_POSTGRES_PASSWORD: token(),
-        IG_APP_PASSWORD: token(),
+        IR_POSTGRES_PASSWORD: token(),
+        IR_APP_PASSWORD: token(),
         BETTER_AUTH_SECRET: token(),
       }
     : devSecrets();
@@ -45,8 +45,8 @@ export function localDatabase(test = false) {
       {
         env: {
           ...process.env,
-          IG_POSTGRES_PASSWORD: secrets.IG_POSTGRES_PASSWORD,
-          IG_POSTGRES_PORT: test ? "0" : process.env.IG_POSTGRES_PORT || "5433",
+          IR_POSTGRES_PASSWORD: secrets.IR_POSTGRES_PASSWORD,
+          IR_POSTGRES_PORT: test ? "0" : process.env.IR_POSTGRES_PORT || "5433",
         },
         encoding: "utf8",
         stdio: ["ignore", "pipe", "inherit"],
@@ -70,12 +70,12 @@ export function localDatabase(test = false) {
       return {
         migration: {
           APP_ENV: "local",
-          DATABASE_URL: `postgresql://immune_graph_local:${secrets.IG_POSTGRES_PASSWORD}@${address}/immune_graph`,
-          IG_APP_PASSWORD: secrets.IG_APP_PASSWORD,
+          DATABASE_URL: `postgresql://immune_routes_local:${secrets.IR_POSTGRES_PASSWORD}@${address}/immune_routes`,
+          IR_APP_PASSWORD: secrets.IR_APP_PASSWORD,
         },
         app: {
           APP_ENV: "local",
-          DATABASE_URL: `postgresql://immune_graph_app:${secrets.IG_APP_PASSWORD}@${address}/immune_graph`,
+          DATABASE_URL: `postgresql://immune_routes_app:${secrets.IR_APP_PASSWORD}@${address}/immune_routes`,
           BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
           BETTER_AUTH_URL: test
             ? "http://localhost:4173"

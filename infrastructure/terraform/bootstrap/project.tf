@@ -32,7 +32,7 @@ data "google_project" "target" {
 }
 
 locals {
-  name             = "immune-graph"
+  name             = "immune-routes"
   host_label       = "${local.name}-${data.google_project.target.number}"
   public_host      = var.environment == "production" ? "www.immuneroutes.org" : "staging.immuneroutes.org"
   image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"

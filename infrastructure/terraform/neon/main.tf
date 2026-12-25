@@ -24,7 +24,7 @@ variable "org_id" {
 
 resource "neon_project" "atlas" {
   org_id        = var.org_id
-  name          = "immune-graph-${terraform.workspace}-pg19"
+  name          = "immune-routes-${terraform.workspace}-pg19"
   region_id     = "aws-us-east-2"
   pg_version    = 19
   database_name = "neondb"

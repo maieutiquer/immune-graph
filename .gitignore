@@ -1,6 +1,6 @@
 # Private project planning and chat export. Public review policy lives in the knowledge base.
 /ai-conversation.md
-/Immune-Graph-Delivery-Guide.md
+/Immune-*-Delivery-Guide.md
 
 # Dependencies, caches and generated output
 node_modules/
@@ -47,10 +47,8 @@ CLAUDE.local.md
 application_default_credentials.json
 credentials.json
 client_secret*.json
-immune-graph-staging.json
-immune-graph-production.json
-immune-routes-staging.json
-immune-routes-production.json
+immune-*-staging.json
+immune-*-production.json
 service-account*.json
 service_account*.json
 gcp-credentials*.json

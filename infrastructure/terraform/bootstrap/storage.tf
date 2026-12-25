@@ -1,6 +1,6 @@
 resource "google_storage_bucket" "state" {
   depends_on                  = [google_project_service.api]
-  name                        = "immune-graph-tfstate-${data.google_project.target.number}"
+  name                        = "immune-routes-tfstate-${data.google_project.target.number}"
   location                    = var.region
   public_access_prevention    = "enforced"
   uniform_bucket_level_access = true

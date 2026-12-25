@@ -14,7 +14,7 @@ variable "projects" {
       keys(var.projects) == tolist(["production", "staging"]) &&
       length(distinct([for p in var.projects : p.project_number])) == 2 &&
       alltrue([for env, p in var.projects :
-        can(regex("^immune-graph-${env}-[a-z0-9]+$", p.project_id)) &&
+        length(p.project_id) <= 30 && can(regex("^immune-routes-${env}-[a-z0-9]+$", p.project_id)) &&
         can(regex("^[1-9][0-9]+$", p.project_number)) &&
         can(regex("^[a-z]+-[a-z]+[0-9]+$", p.region)) &&
         alltrue([for version in [p.auth_secret_version, p.database_secret_version, p.google_oauth_secret_version] :
@@ -22,7 +22,7 @@ variable "projects" {
         ])
       ])
     )
-    error_message = "Use separate staging and production projects with positive, numeric Secret Manager versions."
+    error_message = "Use distinct immune-routes project IDs of at most 30 characters and positive numeric Secret Manager versions."
   }
 }
 
@@ -36,9 +36,9 @@ locals {
       GCP_PROJECT_ID                  = p.project_id
       GCP_REGION                      = p.region
       GCP_PUBLIC_HOST                 = env == "staging" ? "staging.immuneroutes.org" : "www.immuneroutes.org"
-      GCP_STATE_BUCKET                = "immune-graph-tfstate-${p.project_number}"
-      GCP_DEPLOY_SERVICE_ACCOUNT      = "immune-graph-deploy@${p.project_id}.iam.gserviceaccount.com"
-      GCP_WORKLOAD_IDENTITY_PROVIDER  = "projects/${p.project_number}/locations/global/workloadIdentityPools/immune-graph-github/providers/${env}"
+      GCP_STATE_BUCKET                = "immune-routes-tfstate-${p.project_number}"
+      GCP_DEPLOY_SERVICE_ACCOUNT      = "immune-routes-deploy@${p.project_id}.iam.gserviceaccount.com"
+      GCP_WORKLOAD_IDENTITY_PROVIDER  = "projects/${p.project_number}/locations/global/workloadIdentityPools/immune-routes-github/providers/${env}"
       GCP_AUTH_SECRET_VERSION         = tostring(p.auth_secret_version)
       GCP_DATABASE_SECRET_VERSION     = tostring(p.database_secret_version)
       GCP_GOOGLE_OAUTH_SECRET_VERSION = tostring(p.google_oauth_secret_version)

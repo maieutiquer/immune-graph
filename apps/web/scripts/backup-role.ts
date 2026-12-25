@@ -31,14 +31,14 @@ async function provision() {
     enableChannelBinding: true,
     connectionTimeoutMillis: 15000,
   });
-  const reader = "immune_graph_backup_" + target;
+  const reader = "immune_routes_backup_" + target;
   try {
     await client.connect();
     await client.query("BEGIN");
     if (
       !(
         await client.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [
-          "immune_graph_" + target,
+          "immune_routes_" + target,
         ])
       ).rowCount
     )

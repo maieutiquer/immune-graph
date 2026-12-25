@@ -9,7 +9,7 @@ A completed export that fails verification stays local in `unverified.dump.age`.
 Use the matching environment and identity. The drill runs in a network-isolated container with temporary memory-backed storage and discards the restored database.
 
 ```bash
-root="$HOME/Library/Application Support/Immune Graph/Recovery"
+root="$HOME/Library/Application Support/Immune Routes/Recovery"
 target=staging
 archive="$root/$target/$(date -u +%F).dump.age"
 bash "$root/backup.sh" "$target" verify "$archive"

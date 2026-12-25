@@ -348,7 +348,7 @@ for (const target of ["staging", "production"]) {
         ]);
         const dir = join(
           homedir(),
-          "Library/Application Support/Immune Graph/Recovery",
+          "Library/Application Support/Immune Routes/Recovery",
           target,
         );
         const latest = readdirSync(dir)

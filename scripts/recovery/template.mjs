@@ -23,7 +23,7 @@ try {
       process.argv[2],
       "sh",
       "-ec",
-      "read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -w -h db -U immune_graph_local -d immune_graph --no-owner --format=custom",
+      "read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -w -h db -U immune_routes_local -d immune_routes --no-owner --format=custom",
     ],
     { input: owner.password + "\n", stdio: ["pipe", "inherit", "inherit"] },
   );

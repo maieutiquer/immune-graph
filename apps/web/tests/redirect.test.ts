@@ -48,7 +48,7 @@ await test("only the production apex document redirects", () => {
   for (const url of [
     canonical,
     "https://staging.immuneroutes.org",
-    "https://verify-123-1---immune-graph-123.us-central1.run.app",
+    "https://verify-123-1---immune-routes-123.us-central1.run.app",
     "https://immuneroutes.org.unrelated.invalid",
     apex + "//unrelated.invalid/",
     apex + "/api/auth/callback/google?code=example",

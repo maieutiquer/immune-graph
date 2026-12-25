@@ -1,9 +1,9 @@
 # Create metadata only. An operator adds secret versions outside Terraform.
 resource "google_secret_manager_secret" "app" {
   for_each = {
-    database     = "immune-graph-database-url"
-    auth         = "immune-graph-auth-secret"
-    google_oauth = "immune-graph-google-oauth"
+    database     = "immune-routes-database-url"
+    auth         = "immune-routes-auth-secret"
+    google_oauth = "immune-routes-google-oauth"
   }
   depends_on = [google_project_service.api["secretmanager.googleapis.com"]]
   secret_id  = each.value

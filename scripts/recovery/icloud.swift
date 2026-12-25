@@ -34,9 +34,9 @@ func mirror(_ target: String, refresh: String, digest: String) throws {
     guard ["staging", "production"].contains(target), fm.isUbiquitousItem(at: drive) else {
         fail("iCloud Drive unavailable or invalid environment")
     }
-    let source = home.appendingPathComponent("Library/Application Support/Immune Graph/Recovery/\(target)")
+    let source = home.appendingPathComponent("Library/Application Support/Immune Routes/Recovery/\(target)")
     var destination = drive
-    for component in ["Immune Graph", "Backups", target] {
+    for component in ["Immune Routes", "Backups", target] {
         destination.appendPathComponent(component)
         if !fm.fileExists(atPath: destination.path) {
             try fm.createDirectory(at: destination, withIntermediateDirectories: false,
