@@ -5,7 +5,7 @@ import { durableTables } from "../app/table-policy.server.ts";
 // Called inside the operator's transaction. A missing durable table or an
 // unexpected privilege must abort the grant, including when refreshing a reader.
 export async function grantBackupAccess(client: Client, reader: string) {
-  if (!/^immune_routes_backup_(staging|production)$/.test(reader))
+  if (!/^immune_routes_backup_(cloud_)?(staging|production)$/.test(reader))
     throw new Error("Unexpected backup role");
   const relations = durableTables.map((table) => `public."${table}"`);
   await client.query(`GRANT SELECT ON ${relations.join(", ")} TO ${reader}`);

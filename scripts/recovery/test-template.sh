@@ -6,8 +6,10 @@ image=$(IR_POSTGRES_PASSWORD=unused docker compose -f compose.yaml config --imag
 [[ "$image" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
 work=$(mktemp -d)
 db=
+job_image=
 cleanup() {
   if [[ -n "$db" ]]; then docker rm -f "$db" >/dev/null; fi
+  if [[ -n "$job_image" ]]; then docker image rm "$job_image" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -214,3 +216,8 @@ DO $$ BEGIN
 END $$;
 SQL
 } | docker exec -i "$db" psql -X -1 -U immune_routes_app -d postgres -v ON_ERROR_STOP=1
+
+# Build the independent export job from its allowlisted context, then verify
+# partial export, duplicate object and bad response handling without a network.
+job_image="immune-routes-recovery-test:$(node -p 'crypto.randomUUID()')"
+bash scripts/recovery/cloud/build.sh "$job_image"

@@ -6,7 +6,9 @@ export PGHOST PGDATABASE PGUSER PGPASSWORD PGSSLMODE=verify-full PGSSLROOTCERT=s
 export PGCHANNELBINDING=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c statement_timeout=90000"
 case "$PGHOST" in *.neon.tech) ;; *) exit 1 ;; esac
 case "$1" in staging|production) ;; *) exit 1 ;; esac
-[ "$PGDATABASE" = neondb ] && [ "$PGUSER" = "immune_routes_backup_$1" ] || exit 1
+reader="immune_routes_backup_$1"
+if [ "${2:-}" = cloud ]; then reader="immune_routes_backup_cloud_$1"; fi
+[ "$PGDATABASE" = neondb ] && [ "$PGUSER" = "$reader" ] || exit 1
 
 query() { psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null; }
 version=$(query "SHOW server_version_num") || { echo "Backup source check failed." >&2; exit 1; }
