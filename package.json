@@ -12,6 +12,7 @@
     "test": "turbo run test",
     "test:email": "node scripts/dev.mjs --test --db-only",
     "test:recovery": "bash scripts/recovery/test-template.sh",
+    "test:upgrade": "node scripts/test-upgrade.mjs",
     "test:e2e": "node scripts/dev.mjs --test",
     "preview": "pnpm --filter web run preview",
     "docs": "node scripts/architecture.mjs",
