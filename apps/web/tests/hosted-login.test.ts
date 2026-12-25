@@ -358,3 +358,25 @@ await test("Google-only mode blocks all credential and code requests before data
   }
   await getServices().pool.end();
 });
+
+await test("OAuth settings reject coerced credentials and substring redirect lists", () => {
+  configure("production", { secret });
+  const callback = production + "/api/auth/callback/google";
+  const valid = {
+    client_id: "client",
+    client_secret: "test",
+    redirect_uris: [callback],
+  };
+  for (const invalid of [
+    { client_id: 123 },
+    { client_secret: {} },
+    { redirect_uris: callback + "/wrong" },
+    { redirect_uris: [callback, null] },
+    { redirect_uris: false },
+  ]) {
+    process.env.GOOGLE_OAUTH_JSON = JSON.stringify({
+      web: { ...valid, ...invalid },
+    });
+    assert.throws(() => createServices(), /redirect URI/);
+  }
+});

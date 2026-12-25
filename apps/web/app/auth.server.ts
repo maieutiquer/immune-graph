@@ -44,19 +44,30 @@ const relations = defineRelations(schema, (r) => ({
   },
 }));
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function googleCredentials(raw: string | undefined, callback: string) {
   if (!raw) return;
-  const { web } = JSON.parse(raw);
+  const config: unknown = JSON.parse(raw);
+  const web = isRecord(config) ? config.web : undefined;
   if (
-    !web?.client_id ||
-    !web.client_secret ||
-    (web.redirect_uris && !web.redirect_uris.includes(callback))
+    !isRecord(web) ||
+    typeof web.client_id !== "string" ||
+    !web.client_id.trim() ||
+    typeof web.client_secret !== "string" ||
+    !web.client_secret.trim() ||
+    ("redirect_uris" in web &&
+      (!Array.isArray(web.redirect_uris) ||
+        !web.redirect_uris.every((uri: unknown) => typeof uri === "string") ||
+        !web.redirect_uris.includes(callback)))
   ) {
     throw new Error("Check the OAuth Web client and redirect URI");
   }
   return {
-    clientId: String(web.client_id),
-    clientSecret: String(web.client_secret),
+    clientId: web.client_id,
+    clientSecret: web.client_secret,
     requireEmailVerification: true,
   };
 }
@@ -64,8 +75,12 @@ function googleCredentials(raw: string | undefined, callback: string) {
 type Mail = { resendKey: string; from: string };
 
 function hostedCredentials(raw: string | undefined) {
-  const config: Partial<Mail & { secret: string }> = JSON.parse(raw || "{}");
-  if (typeof config?.secret !== "string" || config.secret.length < 32)
+  const config: unknown = JSON.parse(raw || "{}");
+  if (
+    !isRecord(config) ||
+    typeof config.secret !== "string" ||
+    config.secret.length < 32
+  )
     throw new Error("Missing session signing secret");
   if (!("resendKey" in config) && !("from" in config))
     return { secret: config.secret, mail: undefined };
