@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openAtlas } from "./open-atlas";
+import { withAccountRefresh } from "./account-refresh";
 
 // Keep raw messages, query strings, credentials and form data out of CI.
 function source(url: string) {
@@ -41,7 +41,7 @@ test("keyboard navigation, deep links and sign-in work after hydration", async (
         `${phase} HTTP ${response.status()} on ${source(response.url())}`,
       );
   });
-  await openAtlas(page, "/?step=2");
+  await withAccountRefresh(page, () => page.goto("/?step=2"));
   phase = "journey";
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(
@@ -61,9 +61,12 @@ test("keyboard navigation, deep links and sign-in work after hydration", async (
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sign in" });
   await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  // Finish the dialog's own refresh so it can't satisfy the reload check.
+  await withAccountRefresh(page, () =>
+    dialog.getByRole("button", { name: "Close" }).click(),
+  );
   phase = "reload";
-  await page.reload();
+  await withAccountRefresh(page, () => page.reload());
   await expect(
     page.getByRole("heading", { name: "Display a fragment" }),
   ).toBeVisible();

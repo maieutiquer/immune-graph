@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { openAtlas } from "./open-atlas";
+import { withAccountRefresh } from "./account-refresh";
 
 test.use({ reducedMotion: "reduce", trace: "off" });
 
@@ -24,7 +24,7 @@ async function audit(page: Page, screen: string) {
 test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   page,
 }) => {
-  await openAtlas(page, "/");
+  await withAccountRefresh(page, () => page.goto("/"));
   await expect(
     page.getByRole("heading", { name: "Meet the players" }),
   ).toBeVisible();
