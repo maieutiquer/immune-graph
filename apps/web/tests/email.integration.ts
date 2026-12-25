@@ -444,8 +444,18 @@ await test("one network cannot exhaust daily mail and verification leaves room f
 await test("opportunistic cleanup removes expired sessions and counters only", async (t) => {
   assert.equal(process.env.TEST_DATABASE, "1");
   const { db, pool, baseURL } = createServices();
-  t.after(() => pool.end());
   const id = randomUUID();
+  t.after(async () => {
+    try {
+      await pool.query('DELETE FROM "rateLimit" WHERE id IN ($1,$2)', [
+        id,
+        id + "-live",
+      ]);
+      await pool.query('DELETE FROM "user" WHERE id=$1', [id]);
+    } finally {
+      await pool.end();
+    }
+  });
   await pool.query(
     `INSERT INTO "user" (id,name,email,"emailVerified") VALUES ($1,'Test',$2,true)`,
     [id, id + "@example.org"],
