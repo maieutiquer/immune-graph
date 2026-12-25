@@ -64,6 +64,11 @@ resource "google_monitoring_alert_policy" "service" {
   notification_channels = google_monitoring_notification_channel.errors[*].name
   combiner              = "OR"
 
+  # A quiet service can stop emitting 5xx samples after a burst.
+  alert_strategy {
+    auto_close = "1800s"
+  }
+
   conditions {
     display_name = "At least five server errors in five minutes"
     condition_threshold {

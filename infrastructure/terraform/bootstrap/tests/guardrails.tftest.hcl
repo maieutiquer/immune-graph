@@ -353,6 +353,7 @@ run "monitor_mapped_staging" {
         one(p.notification_channels) == "projects/atlas-example/notificationChannels/123"
       ]) &&
       length(google_monitoring_alert_policy.service[0].conditions) == 2 &&
+      one(google_monitoring_alert_policy.service[0].alert_strategy).auto_close == "1800s" &&
       alltrue([for c in google_monitoring_alert_policy.service[0].conditions :
         strcontains(c.condition_threshold[0].filter, local.revision_filter)
       ])
