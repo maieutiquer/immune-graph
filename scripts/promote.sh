@@ -60,6 +60,46 @@ apply_plan() {
   [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
 }
 
+# A failed candidate still has its own public URL. Retire only this run's tag,
+# using a fresh plan that cannot route traffic to latest or edit the template.
+retire_preview() {
+  make_plan "-var=preview={serving=\"$serving\"}"
+  jq -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
+  jq -e --arg tag "$tag" --arg serving "$serving" --arg candidate "$candidate" "$change"' |
+    def pinned:
+      .percent == 100 and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION" and
+      (.revision | split("/")[-1]) == $serving and (.tag // "") == "";
+    .actions == ["update"] and
+    .before.reconciling == false and
+    (.before.latest_ready_revision | split("/")[-1]) == $candidate and
+    (.before.latest_created_revision | split("/")[-1]) == $candidate and
+    (.before.traffic_statuses | length == 2 and any(.[]; pinned) and
+      any(.[]; .tag == $tag and (.percent // 0) == 0 and (.revision | split("/")[-1]) == $candidate)) and
+    (.after.traffic | length == 1 and (.[0] | pinned))' "$TF_DATA_DIR/plan.json" >/dev/null
+  apply_plan
+  terraform show -json | jq -e --arg serving "$serving" '
+    .values.root_module.resources[] | select(.address == "google_cloud_run_v2_service.app") | .values |
+    .reconciling == false and (.traffic_statuses | length == 1 and .[0].percent == 100 and
+      (.[0].tag // "") == "" and (.[0].revision | split("/")[-1]) == $serving)' >/dev/null
+  echo "Retired $tag. Traffic remains on $serving." >> "$GITHUB_STEP_SUMMARY"
+}
+
+preview_failed() {
+  local result=$? cleanup=1
+  set +e
+  if [[ -n "${candidate:-}" ]]; then
+    # Keep errexit active inside make_plan and apply_plan. A cleanup error
+    # must still report the exposed tag, including when main moved.
+    (set -e; retire_preview)
+    cleanup=$?
+  fi
+  rm -rf "$TF_DATA_DIR"
+  if [[ "$cleanup" == 0 ]]; then exit "$result"; fi
+  echo "::error::Preview cleanup unconfirmed for $tag. Freeze deployments and inspect traffic."
+  echo "Inspect $tag and traffic to $serving before resuming. Follow docs/release.md." >> "$GITHUB_STEP_SUMMARY"
+  exit "$result"
+}
+
 # Read the revision from the applied state, independently of the HTTP endpoint.
 # Reject a failed reconciliation even if an older revision is still serving.
 revision() {
@@ -116,6 +156,8 @@ if [[ "$actions" == update ]]; then
     ($next | length) == 2 and
     any($next[]; .percent == 100 and .revision == $serving and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION") and
     any($next[]; .percent == 0 and .tag == $tag and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST")' "$TF_DATA_DIR/plan.json" >/dev/null
+  echo "Preview $tag must be removed before resuming deployments if this run is interrupted." >> "$GITHUB_STEP_SUMMARY"
+  trap preview_failed EXIT
   apply_plan
   candidate=$(revision "$tag")
   smoke "$candidate" "https://$tag---${CLOUD_RUN_URL#https://}" "$PUBLIC_HOST"
@@ -132,6 +174,7 @@ if [[ "$actions" == update ]]; then
     ' "$TF_DATA_DIR/plan.json" >/dev/null
   echo "Switching traffic to $candidate. If verification fails, inspect live traffic and follow the release recovery guide." >> "$GITHUB_STEP_SUMMARY"
   apply_plan
+  trap 'rm -rf "$TF_DATA_DIR"' EXIT
   [[ "$(revision)" == "$candidate" ]] || exit 1
 else
   candidate=$(revision)

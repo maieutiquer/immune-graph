@@ -26,3 +26,9 @@ Freeze merges to main and other Deploy dispatches before requesting a rollback. 
 - **If the registry or scanner is unavailable**, the operator can direct traffic to the recorded healthy revision in Cloud Run after checking compatibility. Freeze deployments first and ensure no apply is active. Verify both URLs, readiness and atlas navigation. Review the resulting state drift against the intended recovery change. Reconcile only the reviewed change with a Terraform refresh-only plan and apply before resuming Deploy. Never disable the drift check.
 
 Rehearse with two distinct staging digests and disposable data. Verify the revision and retained rows after each switch, including the return to the first digest. Record elapsed time and any recovery gaps privately.
+
+## Retire a failed preview
+
+The release attempts to remove its own preview tag while keeping the previous revision pinned at 100%. Confirm the cleanup summary and check that no public preview URL remains.
+
+On interruption, a stale commit or an ambiguous plan, check the tag against the run ID and attempt. Inspect the revisions, image, live traffic and Terraform state under the deployment freeze. If only that tag needs removal, plan with the failed candidate's existing template and `preview = { serving = "<original-serving-revision>" }` without a tag. Review and apply only a plan that removes the expected tag and keeps the original revision pinned at 100%. Omitting `preview` altogether sends traffic to latest. Stop if anything else changed.
