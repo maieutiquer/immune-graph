@@ -487,8 +487,23 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
     `INSERT INTO "rateLimit" (id,key,count,"lastRequest") VALUES ($1,$1,1,1),($2,$2,1,$3)`,
     [id, id + "-live", Date.now()],
   );
+  await pool.query(
+    `INSERT INTO session (id,"userId",token,"updatedAt","expiresAt")
+    SELECT $1 || n, $1, $1 || n, now(), now()-interval '10 seconds'
+    FROM generate_series(1,500) n`,
+    [id],
+  );
   const { guard } = createAuthGuard(db, randomUUID(), "local", false);
   await guard(new Request(baseURL), "sign-out");
+  const remaining = await pool.query(
+    'SELECT id FROM session WHERE "userId"=$1 AND "expiresAt" < now()',
+    [id],
+  );
+  assert.equal(
+    remaining.rowCount,
+    1,
+    "one request removes at most 500 expired sessions",
+  );
   for (const table of ['"rateLimit"', "session"]) {
     const rows = await pool.query(
       `SELECT id FROM ${table} WHERE id IN ($1,$2)`,

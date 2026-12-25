@@ -223,16 +223,16 @@ export function createAuthGuard(
       // Bound the work on a request. Skip locked rows rather than waiting
       // on another instance updating a counter or refreshing a session.
       await db.execute(sql`
-        WITH stale AS (
+        WITH stale AS MATERIALIZED (
           SELECT id FROM ${rateLimit} WHERE "lastRequest" < ${now - day}
           ORDER BY "lastRequest" LIMIT 1000 FOR UPDATE SKIP LOCKED
         ), pruned AS (
           DELETE FROM ${rateLimit} WHERE id IN (SELECT id FROM stale)
-        )
-        DELETE FROM ${session} WHERE id IN (
+        ), expired AS MATERIALIZED (
           SELECT id FROM ${session} WHERE "expiresAt" < now()
           ORDER BY "expiresAt" LIMIT 500 FOR UPDATE SKIP LOCKED
-        )`);
+        )
+        DELETE FROM ${session} WHERE id IN (SELECT id FROM expired)`);
     }
     const ip =
       environment === "local" ? "local" : clientNetwork(request.headers);
