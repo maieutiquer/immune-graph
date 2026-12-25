@@ -5,8 +5,17 @@ import { get } from "node:http";
 
 // Exercise the complete listener, including middleware that unit tests of
 // route handlers can't see. Send synthetic secrets only to the local image.
+/**
+ * @param {string} origin
+ * @param {string} host
+ * @param {string} name
+ */
 export async function testResponses(origin, host, name) {
   const marker = randomUUID();
+  /**
+   * @param {string} path
+   * @param {number} status
+   */
   const request = async (path, status) => {
     const response = await fetch(origin + path, {
       signal: AbortSignal.timeout(15000),
@@ -54,11 +63,13 @@ export async function testResponses(origin, host, name) {
   await bundle.body?.cancel();
   const missing = await request("/missing", 404);
   await missing.body?.cancel();
-  for (const [path, status] of [
+  /** @type {Array<[string, number]>} */
+  const cases = [
     ["/mark.svg", 200],
     ["/health", 200],
     ["/api/auth/unknown", 404],
-  ]) {
+  ];
+  for (const [path, status] of cases) {
     const response = await request(path, status);
     await response.body?.cancel();
   }
