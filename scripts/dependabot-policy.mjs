@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { object, text } from "./json.mjs";
 
 export const repo = "maieutiquer/immune-routes";
@@ -99,4 +102,33 @@ export function ready(pr, head, main, current) {
     object(pr.head).sha === head &&
     current === main
   );
+}
+
+const cooldownMs = 72 * 60 * 60 * 1000;
+
+/** Only trust a local observation of an immutable image, never PR or tag dates.
+ * @param {string} state @param {string} diff @param {number} now */
+export function ghcrCooldown(state, diff, now) {
+  const digests = new Set();
+  for (const line of diff.split("\n")) {
+    if (!line.startsWith("+")) continue;
+    for (const match of line.matchAll(/\bghcr\.io\/[^\s"']*/gi)) {
+      const pin =
+        /^ghcr\.io\/[\w./-]+(?::[\w.-]+)?@sha256:([a-f0-9]{64})$/i.exec(
+          match[0],
+        );
+      if (!pin) throw new Error("Unpinned or invalid GHCR image");
+      digests.add(pin[1].toLowerCase());
+    }
+  }
+  let until = 0;
+  for (const digest of digests) {
+    const file = join(state, "ghcr-" + digest + ".seen");
+    if (!existsSync(file)) writeFileSync(file, String(now), { flag: "wx" });
+    const seen = Number(readFileSync(file, "utf8"));
+    if (!Number.isSafeInteger(seen) || seen <= 0 || seen > now)
+      throw new Error("Invalid GHCR first-seen time");
+    until = Math.max(until, seen + cooldownMs);
+  }
+  return { digests: [...digests], until };
 }
