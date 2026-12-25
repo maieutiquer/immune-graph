@@ -45,6 +45,7 @@ try {
       "scripts/migrate.ts",
       "drizzle",
       "app/schema.server.ts",
+      "app/table-policy.server.ts",
       "app/database-ready.server.ts",
     ].flatMap((path) => [
       "-v",

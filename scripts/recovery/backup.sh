@@ -9,6 +9,10 @@ case "$target" in staging|production) ;; *) exit 2 ;; esac
 dir="$root/$target"
 mode=${2:-daily}
 
+# The installed script has no checkout. test:recovery compares this ordered
+# selection with the schema policy used to provision the backup reader.
+durable=(user account passkey)
+
 # Report a persistent failure at most once per day per environment. A fresh
 # receipt alone is insufficient if it still refers to an old archive.
 warn_if_stale() {
@@ -83,17 +87,18 @@ drill() {
   # Legacy full dumps can put account before user. Select only table data in
   # dependency order, keeping the plaintext and the list inside disposable tmpfs.
   decrypt "$1" | docker exec -i "$db" sh -ec 'umask 077; cat > /tmp/accounts.dump'
-  docker exec -i "$db" sh -es -- "${1##*/}" <<'RESTORE'
+  docker exec -i "$db" sh -es -- "${1##*/}" "${durable[*]}" <<'RESTORE'
 cd /tmp
 pg_restore --list accounts.dump > contents
-awk -v name="$1" '
+awk -v name="$1" -v ordered="$2" '
   $4 == "TABLE" && $5 == "DATA" && $6 == "public" { data[$7] = $0 }
   END {
-    if (!data["user"] || !data["account"] ||
-        (!data["passkey"] && name != "pre-migration.dump.age")) exit 1
-    print data["user"]
-    print data["account"]
-    if (data["passkey"]) print data["passkey"]
+    count = split(ordered, tables, " ")
+    for (i = 1; i <= count; i++) {
+      table = tables[i]
+      if (data[table]) print data[table]
+      else if (table != "passkey" || name != "pre-migration.dump.age") exit 1
+    }
   }' contents > tables || { echo "Missing account table data." >&2; exit 1; }
 pg_restore -U immune_routes_app -d postgres --single-transaction --data-only \
   --no-owner --no-acl --use-list=tables accounts.dump 2>/dev/null ||
@@ -120,6 +125,11 @@ case "$mode" in
 esac
 docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exit 1; }
 export_accounts() {
+  local table size_sql="SELECT 0" filters=()
+  for table in "${durable[@]}"; do
+    size_sql+=" + pg_table_size('public.\"$table\"')"
+    filters+=("--table=public.\"$table\"")
+  done
   scratch=$(mktemp "$dir/.partial.XXXXXXXX")
   recipient=$("$root/age-keygen" -y "$key")
   # Stream credentials on stdin, never through docker inspect, arguments or disk.
@@ -141,10 +151,12 @@ export_accounts() {
         # Keep daily exports comfortably within the free network allowance.
         size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)
         [ "$size" -le 67108864 ] || { echo "Account tables over 64 MiB. Review transfer budget." >&2; exit 1; }
+        [ "$size" -lt 50331648 ] || echo "Account tables at 48 MiB or more. Review the 64 MiB export limit." >&2
+        shift
         pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names --quote-all-identifiers \
-          --table=public.user --table=public.account --table=public.passkey 2>/dev/null ||
+          "$@" 2>/dev/null ||
           { echo "Account export failed." >&2; exit 1; }
-      ' export "SELECT pg_table_size('public.user') + pg_table_size('public.account') + pg_table_size('public.passkey')" |
+      ' export "$size_sql" "${filters[@]}" |
     "$root/age" -r "$recipient" > "$scratch"
   mv "$scratch" "$pending"
   scratch=

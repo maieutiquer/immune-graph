@@ -8,23 +8,12 @@ import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 
 import { databaseReady } from "../app/database-ready.server.ts";
-import type * as schema from "../app/schema.server.ts";
-
-// Every new application table needs an explicit privilege decision.
-const crud = "SELECT, INSERT, UPDATE, DELETE";
-const grants = {
-  user: crud,
-  session: crud,
-  account: crud,
-  verification: crud,
-  rateLimit: crud,
-  passkey: "SELECT, INSERT, UPDATE (counter), DELETE",
-} satisfies Record<keyof typeof schema, string>;
+import { tablePolicies } from "../app/table-policy.server.ts";
 
 async function applicationTables(client: Client) {
   const { rows } = await client.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename = ANY($1)",
-    [Object.keys(grants)],
+    [tablePolicies.map(({ table }) => table)],
   );
   return new Set(rows.map(({ tablename }) => tablename));
 }
@@ -172,10 +161,13 @@ async function migrate() {
       // Only grant on tables introduced by these migrations. Existing tables
       // must pass the same checks without silently repairing drift.
       const current = await applicationTables(client);
-      for (const [table, permissions] of Object.entries(grants)) {
+      for (const { table, grants, updateColumns } of tablePolicies) {
+        const permissions: string[] = [...grants];
+        for (const column of updateColumns)
+          permissions.push(`UPDATE ("${column}")`);
         if (!existing.has(table) && current.has(table))
           await client.query(
-            `GRANT ${permissions} ON TABLE public."${table}" TO ${role}`,
+            `GRANT ${permissions.join(", ")} ON TABLE public."${table}" TO ${role}`,
           );
       }
       if (!(await databaseReady(client, role)))

@@ -54,3 +54,44 @@ BEGIN
   THEN RAISE EXCEPTION 'Unexpected application grants'; END IF;
 END $$;
 SQL
+
+# The installed backup has no Node dependency. Keep its only table list in
+# lockstep with the TypeScript policy and exercise the real offline drill.
+order=$(node --input-type=module -e '
+  import { durableTables } from "./apps/web/app/table-policy.server.ts";
+  console.log(durableTables.join(" "));
+')
+grep -Fxq "durable=($order)" scripts/recovery/backup.sh || {
+  echo "Update the backup selection and restore order to match the table policy" >&2
+  exit 1
+}
+cp scripts/recovery/backup.sh "$work/"
+printf '%s\n' "$image" > "$work/postgres.image"
+# Only synthetic rows enter this test. Simulate age decryption by streaming
+# the unencrypted fixture on stdin to the isolated restore container.
+cat > "$work/age" <<'STUB'
+#!/bin/sh
+cat "$4"
+STUB
+chmod +x "$work/age"
+docker exec -i "$db" psql -X -U immune_routes_app -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO "user" (id,name,email,"emailVerified") VALUES ('u','Test','test@example.org',true);
+INSERT INTO account (id,"accountId","providerId","userId","updatedAt") VALUES ('a','u','test','u',now());
+INSERT INTO passkey (id,"userId","publicKey","credentialID",counter,"deviceType","backedUp")
+  VALUES ('k','u','test','test',1,'singleDevice',false);
+SQL
+read -r -a durable <<< "$order"
+filters=()
+for table in "${durable[@]}"; do filters+=("--table=public.\"$table\""); done
+docker exec "$db" pg_dump -U postgres -d postgres --format=custom --data-only \
+  --strict-names --quote-all-identifiers "${filters[@]}" > "$work/current.dump"
+bash "$work/backup.sh" staging verify "$work/current.dump"
+docker exec "$db" pg_dump -U postgres -d postgres --format=custom --data-only \
+  --table=public.user --table=public.account > "$work/pre-migration.dump.age"
+bash "$work/backup.sh" staging verify "$work/pre-migration.dump.age"
+mv "$work/pre-migration.dump.age" "$work/missing.dump"
+if bash "$work/backup.sh" staging verify "$work/missing.dump" 2> "$work/error"; then
+  echo "Accepted an incomplete backup" >&2
+  exit 1
+fi
+grep -Fq "Missing account table data" "$work/error"
