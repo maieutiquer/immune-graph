@@ -4,14 +4,12 @@ Use a trusted device and reviewed checkout. Privately record UTC times, environm
 
 ## Triage
 
-Repeat from a second network for routing problems. Readiness can wake the database. For production, change the host to `www.immuneroutes.org`.
+Repeat from a second network for routing problems. Hosted readiness can wake the database. Run [Availability](https://github.com/maieutiquer/immune-routes/actions/workflows/availability.yml) from main to check it. A direct anonymous request to `/readyz` now returns 403. For production, change the host to `www.immuneroutes.org`.
 
 ```bash
 host=staging.immuneroutes.org
-for endpoint in health readyz; do
-  curl --silent --show-error --max-time 25 --output /dev/null \
-    --write-out "$endpoint %{response_code}\\n" "https://$host/$endpoint"
-done
+curl --silent --show-error --max-time 25 --output /dev/null \
+  --write-out "health %{response_code}\\n" "https://$host/health"
 node scripts/check-security.mjs --public
 ```
 
@@ -19,7 +17,7 @@ node scripts/check-security.mjs --public
 | --- | --- | --- |
 | TLS fails or health is unavailable | Compare with the Cloud Run URL. If only the public host fails, inspect domain mapping, TLS and DNSSEC. On the operator Mac, `bash scripts/porkbun-plan.sh` checks DNS with read-only credentials. Exit 2 means differences. If both hosts fail, inspect revision startup, traffic and service errors. | Verify HTTPS, expected revision where supported, both probes returning 200 and a working atlas step change on the public host. |
 | Errors begin after promotion | Compare actual traffic with the last successful [Deploy](https://github.com/maieutiquer/immune-routes/actions/workflows/deploy.yml). Confirm schema and pinned secrets still support the previous app. For an application regression, dispatch Deploy with the current main SHA, affected environment and its previously verified rollback digest. | Confirm traffic and the original failing operation. A rollback keeps the current database and configuration. |
-| Health passes, readiness fails | Inspect Neon project status, usage, connection limits and the deployed database secret version. Check auth and OAuth configuration too. Compare journal and grants with the release. Never provision over the source database or give the app owner access. | Retry readiness after its short success cache expires. Confirm sign-in and saved-place retrieval with a designated test account. |
+| Health passes, readiness fails | For 403, check GitHub OIDC availability, signing keys, repository and workflow claims. For 503, inspect Neon project status, usage, connection limits and the deployed database secret version. Check auth and OAuth configuration too. Compare journal and grants with the release. Never provision over the source database or give the app owner access. | Retry readiness after its short success cache expires. Confirm sign-in and saved-place retrieval with a designated test account. |
 | Codes fail to arrive | Distinguish `auth_budget_exhausted` from `email_delivery_error`. Check the app budget, Resend quota, suppression and delivery status, sending domain and sender configuration. Check DNS results before changing keys. | Send one controlled message to the operator. Verify the sender, inbox authentication results and successful code use. |
 | Missing backup | Run `pnpm run check:security --mac` on the backup Mac. Inspect each job's last exit, private `schedule.log`, Docker, disk space, the 64 MiB export limit and iCloud conflicts. A stopped Mac cannot send its own overdue warning. | Confirm a fresh daily archive and matching upload receipt for each environment. Verify the downloaded copy offline. Preserve conflicting copies for investigation. |
 

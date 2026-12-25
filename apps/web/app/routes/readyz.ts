@@ -1,5 +1,6 @@
 import { getServices, reply } from "../auth.server.ts";
 import { databaseReady } from "../database-ready.server.ts";
+import { allowedProbe } from "../readiness.server.ts";
 import { reportIncident } from "../report.server.ts";
 
 let checking: Promise<boolean> | undefined;
@@ -16,9 +17,10 @@ async function check() {
   return true;
 }
 
-// The first request on each process always checks the database. Share the
+// The first authorized request on each process always checks the database. Share the
 // in-flight check and briefly reuse successes, but retry failures immediately.
-export async function loader() {
+export async function loader(args?: { request: Request }) {
+  if (!(await allowedProbe(args?.request))) return reply(null, 403);
   if (Date.now() >= readyUntil) {
     checking ??= check()
       .catch((error) => {

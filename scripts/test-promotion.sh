@@ -31,10 +31,19 @@ cat > gh <<'GH'
 #!/usr/bin/env bash
 if [[ "$CASE" == stale || "$CASE" == moved && "$(cat current)" == preview ]]; then echo superseded; else echo reviewed; fi
 GH
+export ACTIONS_ID_TOKEN_REQUEST_TOKEN=mock ACTIONS_ID_TOKEN_REQUEST_URL='https://issuer.invalid/?job=release'
+cat > curl <<'CURL'
+#!/usr/bin/env bash
+set -eu
+[[ "$*" == *"https://issuer.invalid/?job=release&audience=https://staging.immuneroutes.org/readyz"* ]]
+grep -q 'Authorization: bearer mock'
+echo '{"value":"synthetic.probe.token"}'
+CURL
 cat > node <<'NODE'
 #!/usr/bin/env bash
 set -eu
-[[ -z "${GH_TOKEN-}${GOOGLE_OAUTH_ACCESS_TOKEN-}" ]] || exit 1
+[[ -z "${GH_TOKEN-}${GOOGLE_OAUTH_ACCESS_TOKEN-}${ACTIONS_ID_TOKEN_REQUEST_TOKEN-}${ACTIONS_ID_TOKEN_REQUEST_URL-}" ]] || exit 1
+[[ "$READINESS_TOKEN" == synthetic.probe.token ]] || exit 1
 expected=immune-routes-new
 if [[ "$CASE" == legacy ]]; then expected=legacy; fi
 [[ "$1" == "$GITHUB_WORKSPACE/scripts/smoke.mjs" && "$4" == "$expected" ]] || exit 1
@@ -98,7 +107,7 @@ case "$1" in
   *) exit 1 ;;
 esac
 TF
-chmod +x gh terraform node
+chmod +x gh terraform node curl
 export PATH="$work:$PATH"
 check() {
   export CASE="$1" BOOTSTRAP="${4:-false}" ROLLBACK=false
