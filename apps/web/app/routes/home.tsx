@@ -317,7 +317,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         <div className="tools">
           <button
             className="search"
-            aria-label="Search atlas"
+            aria-label="Search atlas... ⌘ K"
+            aria-keyshortcuts="Meta+k Control+k"
             onClick={() => show("search")}
           >
             <Search />

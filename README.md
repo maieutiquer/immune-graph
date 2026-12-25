@@ -85,7 +85,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
 | `pnpm run test:e2e` | A preview on a free loopback port with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
 | `pnpm run test:recovery` | Generate an empty recovery template and restore it offline. Verify migration history, application grants and empty account tables using disposable Postgres. |
-| `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
+| `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run Chrome and axe against the container. For CI parity, install `pnpm --filter web exec playwright install firefox webkit` and run `CI=true pnpm run test:container --browser`. CI also tests navigation in Firefox and mobile WebKit and fails on retry-only passes. |
 | `pnpm run db:check` | Validate [migration history](./apps/web/drizzle) and check for uncommitted schema changes. Generate changes with `pnpm run db:generate --name=<label>` and review the SQL. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
 | `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Use authenticated GitHub CLI access for the full check. Add `--mac` on the backup Mac. The daily workflow runs the `--public` subset. |
