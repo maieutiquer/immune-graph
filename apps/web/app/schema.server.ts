@@ -2,33 +2,35 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
-  foreignKey,
+  check,
   index,
   integer,
   pgTable,
   text,
   timestamp,
-  uniqueIndex,
+  unique,
 } from "drizzle-orm/pg-core";
 
-// Preserve the original Better Auth column names, defaults and timestamp types.
 // IDs and updatedAt on account/session are assigned by the auth adapter.
 const instant = () => timestamp({ withTimezone: true });
-const created = () =>
-  instant()
-    .default(sql`CURRENT_TIMESTAMP`)
-    .notNull();
+const created = () => instant().defaultNow().notNull();
 
-export const user = pgTable("user", {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  email: text().notNull().unique("user_email_key"),
-  emailVerified: boolean().notNull(),
-  image: text(),
-  createdAt: created(),
-  updatedAt: created(),
-  savedPlace: text(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    email: text().notNull().unique("user_email_key"),
+    emailVerified: boolean().notNull(),
+    image: text(),
+    createdAt: created(),
+    updatedAt: created(),
+    savedPlace: text(),
+  },
+  (t) => [
+    check("user_saved_place_length", sql`char_length(${t.savedPlace}) <= 512`),
+  ],
+);
 
 export const session = pgTable(
   "session",
@@ -40,16 +42,11 @@ export const session = pgTable(
     updatedAt: instant().notNull(),
     ipAddress: text(),
     userAgent: text(),
-    userId: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
   },
-  (t) => [
-    index("session_userId_idx").on(t.userId),
-    foreignKey({
-      name: "session_userId_fkey",
-      columns: [t.userId],
-      foreignColumns: [user.id],
-    }).onDelete("cascade"),
-  ],
+  (t) => [index("session_userId_idx").on(t.userId)],
 );
 
 export const account = pgTable(
@@ -58,7 +55,9 @@ export const account = pgTable(
     id: text().primaryKey(),
     accountId: text().notNull(),
     providerId: text().notNull(),
-    userId: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     accessToken: text(),
     refreshToken: text(),
     idToken: text(),
@@ -71,11 +70,7 @@ export const account = pgTable(
   },
   (t) => [
     index("account_userId_idx").on(t.userId),
-    foreignKey({
-      name: "account_userId_fkey",
-      columns: [t.userId],
-      foreignColumns: [user.id],
-    }).onDelete("cascade"),
+    unique("account_provider_identity").on(t.providerId, t.accountId),
   ],
 );
 
@@ -89,15 +84,26 @@ export const verification = pgTable(
     createdAt: created(),
     updatedAt: created(),
   },
-  (t) => [index("verification_identifier_idx").on(t.identifier)],
+  (t) => [
+    index("verification_identifier_idx").on(t.identifier),
+    // Better Auth periodically deletes all expired challenges.
+    index("verification_expiry_idx").on(t.expiresAt),
+  ],
 );
 
-export const rateLimit = pgTable("rateLimit", {
-  id: text().primaryKey(),
-  key: text().notNull().unique("rateLimit_key_key"),
-  count: integer().notNull(),
-  lastRequest: bigint({ mode: "number" }).notNull(),
-});
+export const rateLimit = pgTable(
+  "rateLimit",
+  {
+    id: text().primaryKey(),
+    key: text().notNull().unique("rateLimit_key_key"),
+    count: integer().notNull(),
+    lastRequest: bigint({ mode: "number" }).notNull(),
+  },
+  (t) => [
+    check("rate_limit_count_nonnegative", sql`${t.count} >= 0`),
+    check("rate_limit_time_nonnegative", sql`${t.lastRequest} >= 0`),
+  ],
+);
 
 export const passkey = pgTable(
   "passkey",
@@ -105,9 +111,12 @@ export const passkey = pgTable(
     id: text().primaryKey(),
     name: text(),
     publicKey: text().notNull(),
-    userId: text().notNull(),
-    credentialID: text().notNull(),
-    counter: integer().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text().notNull().unique("passkey_unique_credential"),
+    // The WebAuthn signature counter is unsigned, unlike PostgreSQL integer.
+    counter: bigint({ mode: "number" }).notNull(),
     deviceType: text().notNull(),
     backedUp: boolean().notNull(),
     transports: text(),
@@ -116,12 +125,6 @@ export const passkey = pgTable(
   },
   (t) => [
     index("passkey_userId_idx").on(t.userId),
-    index("passkey_credentialID_idx").on(t.credentialID),
-    uniqueIndex("passkey_unique_credential").on(t.credentialID),
-    foreignKey({
-      name: "passkey_userId_fkey",
-      columns: [t.userId],
-      foreignColumns: [user.id],
-    }).onDelete("cascade"),
+    check("passkey_counter_range", sql`${t.counter} BETWEEN 0 AND 4294967295`),
   ],
 );

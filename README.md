@@ -11,9 +11,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` starts PostgreSQL 18 on loopback, waits for it, applies Drizzle migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login with a staging client registered for `http://localhost:5173/api/auth/callback/google`, run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
+`pnpm dev` starts PostgreSQL 19 on loopback, waits for it, applies Drizzle migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login with a staging client registered for `http://localhost:5173/api/auth/callback/google`, run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
 
-The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume. Never use hosted database credentials for development.
+The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume `immune-graph_postgres19`. Never use hosted database credentials for development.
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
 
