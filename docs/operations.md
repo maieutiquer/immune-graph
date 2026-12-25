@@ -27,7 +27,7 @@ node scripts/check-security.mjs --public
 
 For suspected exposure, revoke compromised credentials and affected sessions from a clean device, even if service is interrupted. Preserve audit evidence and investigate access logs. Never restore an exposed credential.
 
-Rehearse planned changes in staging with separate credentials. Record existing pins privately. Add a [Secret Manager version](https://docs.cloud.google.com/secret-manager/docs/rotation-recommendations) outside Terraform. Update only its numeric pin in the matching [GitHub Terraform project entry](../infrastructure/terraform/github/environments.tf), review and apply the plan, then run Deploy. Confirm the serving revision uses the new pin. When possible, keep a safe fallback through verification. Disable obsolete versions, check remaining consumers and revoke the old credential at its issuer.
+Rehearse planned changes in staging with separate credentials. Record existing pins privately. Add a [Secret Manager version](https://docs.cloud.google.com/secret-manager/docs/rotation-recommendations) outside Terraform. Update only its numeric pin in the matching [GitHub Terraform project entry](../infrastructure/terraform/github/environments.tf), review and apply the plan, then run Deploy. Confirm the serving revision uses the new pin. When possible, keep a safe fallback through verification. Check all consumers, including retained rollback revisions, before disabling obsolete versions and revoking the old credential at its issuer.
 
 | Pin | Change and verify |
 | --- | --- |
