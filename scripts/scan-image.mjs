@@ -2,12 +2,13 @@
 // No registry credentials, Docker socket or repository files enter the scanner.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { object, objects } from "./json.mjs";
-import { imageFindings } from "./scan-report.mjs";
+import { addRuntime } from "./runtime-inventory.mjs";
+import { checkBuild, imageFindings } from "./scan-report.mjs";
 
 const args = process.argv.slice(2);
 const rollback = args[0] === "--docker";
@@ -130,10 +131,14 @@ try {
       packages.some((pkg) => pkg.name === name),
       "Missing SBOM package " + name,
     );
+  // Only new builds use this checkout's Dockerfile. Never label an older
+  // rollback with the current runtime or execute it in a deploy job.
+  if (!rollback)
+    addRuntime(sbom, readFileSync("Dockerfile", "utf8"), process.version);
   writeFileSync(output, JSON.stringify(sbom) + "\n");
   console.log(
     "SPDX packages:",
-    packages.length,
+    objects(sbom.packages).length,
     "Image config:",
     metadata.ImageID,
   );
@@ -149,6 +154,7 @@ try {
     0,
     "CRITICAL or fixable HIGH vulnerabilities in the runtime image",
   );
+  if (!rollback) checkBuild(findings, Date.now());
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

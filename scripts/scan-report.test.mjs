@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { imageFindings, infrastructureFindings } from "./scan-report.mjs";
+import {
+  checkBuild,
+  imageFindings,
+  infrastructureFindings,
+} from "./scan-report.mjs";
 
 await test("infrastructure scans require every root and consistent finding counts", () => {
   const clean = [
@@ -56,12 +60,33 @@ await test("infrastructure scans require every root and consistent finding count
 });
 
 await test("image scans reject malformed reports and retain severity and fix information", () => {
+  const os = {
+    Class: "os-pkgs",
+    Type: "debian",
+    Target: "Linux",
+    Packages: ["libc6", "libatomic1"].map((Name) => ({ Name, Version: "1" })),
+  };
+  const app = {
+    Class: "lang-pkgs",
+    Type: "node-pkg",
+    Target: "Node.js",
+    Packages: ["better-auth", "react-router", "pg"].map((Name) => ({
+      Name,
+      Version: "1",
+    })),
+  };
+  assert.deepEqual(imageFindings({ Results: [os, app] }), []);
   for (const Results of [
+    [{}],
+    [os],
+    [app],
+    [os, { ...app, Packages: [] }],
+    [app, { ...os, Type: "unrelated" }],
     null,
     [],
     [null],
-    [{ Vulnerabilities: {} }],
-    [{ Vulnerabilities: [{ Severity: "high" }] }],
+    [os, app, { Vulnerabilities: {} }],
+    [os, app, { Vulnerabilities: [{ Severity: "high" }] }],
   ])
     assert.throws(() => imageFindings({ Results }));
   const issue = {
@@ -72,7 +97,7 @@ await test("image scans reject malformed reports and retain severity and fix inf
     FixedVersion: "2.0",
   };
   assert.deepEqual(
-    imageFindings({ Results: [{ Vulnerabilities: [issue] }, {}] }),
+    imageFindings({ Results: [os, app, { Vulnerabilities: [issue] }, {}] }),
     [
       {
         severity: "HIGH",
@@ -85,7 +110,31 @@ await test("image scans reject malformed reports and retain severity and fix inf
   );
   assert.throws(() =>
     imageFindings({
-      Results: [{ Vulnerabilities: [{ ...issue, FixedVersion: false }] }],
+      Results: [
+        os,
+        app,
+        { Vulnerabilities: [{ ...issue, FixedVersion: false }] },
+      ],
     }),
   );
+});
+
+await test("new builds require current review of each unfixed high finding", () => {
+  const issue = {
+    advisory: "CVE-2026-146838",
+    package: "libc6",
+    version: "2.41-12+deb13u6",
+    severity: "HIGH",
+    fix: "",
+  };
+  const now = Date.parse("2026-12-25");
+  checkBuild([issue], now);
+  assert.throws(() => checkBuild([issue], Date.parse("2027-01-25")));
+  for (const change of [
+    { advisory: "different" },
+    { package: "different" },
+    { version: "different" },
+    { fix: "available" },
+  ])
+    assert.throws(() => checkBuild([issue, { ...issue, ...change }], now));
 });

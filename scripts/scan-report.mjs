@@ -53,7 +53,21 @@ export function infrastructureFindings(report) {
 /** @param {unknown} report */
 export function imageFindings(report) {
   const results = objects(object(report).Results);
-  assert.ok(results.length > 0, "Missing image scan results");
+  // Trivy omits Vulnerabilities for clean targets. Require package
+  // evidence from each analyzer independently of the converted SBOM.
+  for (const [kind, type, names] of /** @type {const} */ ([
+    ["os-pkgs", "debian", ["libc6", "libatomic1"]],
+    ["lang-pkgs", "node-pkg", ["better-auth", "react-router", "pg"]],
+  ])) {
+    const packages = results
+      .filter((r) => r.Class === kind && r.Type === type && text(r.Target))
+      .flatMap((r) => objects(r.Packages));
+    for (const name of names)
+      assert.ok(
+        packages.some((pkg) => pkg.Name === name && text(pkg.Version)),
+        "Missing image scan coverage for " + name,
+      );
+  }
   return results.flatMap((result) =>
     objects(
       result.Vulnerabilities === undefined ? [] : result.Vulnerabilities,
@@ -75,4 +89,21 @@ export function imageFindings(report) {
       };
     }),
   );
+}
+
+/** @param {ReturnType<typeof imageFindings>} findings @param {number} now */
+export function checkBuild(findings, now) {
+  for (const issue of findings) {
+    if (issue.severity !== "HIGH") continue;
+    // Debian tracks this locale-specific issue as minor for trixie.
+    // Revisit even if the vendor still has no supported fix.
+    assert.ok(
+      issue.advisory === "CVE-2026-146838" &&
+        issue.package === "libc6" &&
+        issue.version === "2.41-12+deb13u6" &&
+        !issue.fix &&
+        now < Date.parse("2027-01-25T00:00:00Z"),
+      "Unreviewed or expired HIGH finding: " + issue.advisory,
+    );
+  }
 }
