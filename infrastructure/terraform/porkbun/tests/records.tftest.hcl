@@ -29,6 +29,9 @@ variables {
     rsend_production = "116"
     rsend_staging    = "117"
     spf              = "118"
+    caa_google       = "120"
+    caa_lets         = "121"
+    caa_wild         = "122"
     www              = "119"
   }
 }
@@ -37,7 +40,11 @@ run "public_dns_only" {
   command = plan
   assert {
     condition = (
-      length(porkbun_dns_record.public) == 19 &&
+      length(porkbun_dns_record.public) == 22 &&
+      alltrue([for id in ["120", "121", "122"] : porkbun_dns_record.public[id].type == "CAA" && porkbun_dns_record.public[id].subdomain == ""]) &&
+      porkbun_dns_record.public["120"].content == "0 issue \"pki.goog\"" &&
+      porkbun_dns_record.public["121"].content == "0 issue \"letsencrypt.org\"" &&
+      porkbun_dns_record.public["122"].content == "0 issuewild \";\"" &&
       alltrue([for r in porkbun_dns_record.public : r.domain == "immuneroutes.org" && r.ttl == 600]) &&
       porkbun_dns_record.public["101"].content == "216.239.32.21" &&
       porkbun_dns_record.public["108"].content == "2001:4860:4802:38::15" &&

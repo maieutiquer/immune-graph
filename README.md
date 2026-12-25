@@ -69,7 +69,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts)
 - [Journey](./apps/web/app/journey.ts) · 5 steps
 - [Catalog](./packages/knowledge-base/src/content.ts) · 13 concepts, 8 claims
 

@@ -8,6 +8,9 @@ locals {
       subdomain = "", type = "AAAA", content = "2001:4860:4802:${n}::15"
     } },
     {
+      caa_google       = { subdomain = "", type = "CAA", content = "0 issue \"pki.goog\"" }
+      caa_lets         = { subdomain = "", type = "CAA", content = "0 issue \"letsencrypt.org\"" }
+      caa_wild         = { subdomain = "", type = "CAA", content = "0 issuewild \";\"" }
       www              = { subdomain = "www", type = "CNAME", content = "ghs.googlehosted.com" }
       staging          = { subdomain = "staging", type = "CNAME", content = "ghs.googlehosted.com" }
       rsend_production = { subdomain = "rsend.auth", type = "CNAME", content = "rsend-euw1.forge.rmta.net" }
