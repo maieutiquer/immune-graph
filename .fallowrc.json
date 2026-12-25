@@ -3,7 +3,8 @@
   "supportEntry": [
     "apps/web/scripts/*.ts",
     "apps/web/tests/*.integration.ts",
+    "scripts/dependabot.mjs",
     "scripts/recovery/template.mjs"
   ],
-  "ignoreBinaries": ["age", "terraform"]
+  "ignoreBinaries": ["age", "codex", "terraform"]
 }

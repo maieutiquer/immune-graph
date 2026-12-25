@@ -108,6 +108,16 @@ Dependabot updates the exact Node tag and digest in the [Dockerfile](./Dockerfil
 
 After changing a workflow dependency, run [`gh actions-lock`](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) and review the resulting commit pins in [actions.lock](./.github/workflows/actions.lock). CI verifies the lock against upstream. Investigate moved tags before accepting any new commit.
 
+### Mac dependency reviewer
+
+One incompatible dependency can hold an entire batch. Keep related updates together and independent ecosystems separate so a Docker pin mismatch doesn't block a UI library. The [watcher](./scripts/dependabot.mjs) polls every 30 minutes while the operator is logged in and the Mac is awake. A new eligible PR head gets one [Codex review](./scripts/dependabot-review.mjs) using GPT-6.3 Astra at medium effort and the saved ChatGPT login. Subscription limits apply. The model receives a complete diff, selected main files and usages, check results and upstream research access. It has no shell, apps or GitHub token. The watcher fetches Git objects without checking out or installing PR code.
+
+Run `node scripts/dependabot.mjs --review` to collect decisions without merging in that invocation. From a trusted main checkout with the pinned Node major, authenticated `gh`, Codex CLI and Python 3, run `bash scripts/setup-dependabot.sh enable` to install or refresh the private copy and **enable automatic rebase merges immediately**, including eligible cached decisions. Repeat after changing the watcher or moving the tools. Stop it with `bash scripts/setup-dependabot.sh disable`.
+
+The [policy](./scripts/dependabot-policy.mjs) requires a same-repository Dependabot PR to main with one signed bot commit or a verified exact replay after an owner rebase. Only expected dependency paths qualify. The coordinator checks pnpm alignment, overlaps, main rules, PR and main checks, mergeability and both revisions before merging through the operator's GitHub CLI. A neutral CodeQL result blocks merging. GitHub enforces the expected PR head atomically. Main can still advance in the interval after the last read. A merge starts staging. Production approval stays with the operator.
+
+Inspect `~/Library/Application Support/Immune Routes/Dependabot/` for private per-head JSON decisions and the scheduled job's `watch.log`. A hold requests a Mac notification. Investigate missing evidence, failures or overlapping changes and rebase or prepare a corrected upgrade as appropriate. A new head gets fresh review. A saved decision cannot authorize a different main revision. After an interrupted run, confirm the job has stopped before removing an abandoned empty `running` directory. No review comments, repair commits or approvals are posted.
+
 ### PostgreSQL major upgrades
 
 Keep major upgrades separate from routine [Compose](./compose.yaml) digest updates. Migrations, readiness, the [Neon configuration](./infrastructure/terraform/neon), and [recovery](./scripts/recovery/README.md) all check the server version.
