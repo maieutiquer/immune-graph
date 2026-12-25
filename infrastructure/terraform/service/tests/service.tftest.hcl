@@ -7,6 +7,7 @@ mock_provider "google" {
 }
 
 variables {
+  source_sha                  = "1234567890123456789012345678901234567890"
   region                      = "europe-west4"
   database_secret_version     = "7"
   auth_secret_version         = "13"
@@ -22,11 +23,12 @@ run "bounded_public_service" {
       for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
       env.name => env.value if env.value != null
       } == {
+      RELEASE_SHA      = var.source_sha
       APP_ENV          = "production"
       BETTER_AUTH_URL  = output.service_url
       PASSKEYS_ENABLED = "true"
     }
-    error_message = "Only environment, canonical authentication URL and passkey flag may be plaintext."
+    error_message = "Only the public source SHA, environment, canonical authentication URL and passkey flag may be plaintext."
   }
   assert {
     condition = {

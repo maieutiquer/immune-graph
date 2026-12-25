@@ -20,6 +20,7 @@
         "DATABASE_URL",
         "APP_ENV",
         "K_REVISION",
+        "RELEASE_SHA",
         "BETTER_AUTH_URL",
         "BETTER_AUTH_SECRET",
         "GOOGLE_OAUTH_JSON",

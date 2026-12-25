@@ -46,6 +46,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "assertion.ref == 'refs/heads/main'",
     "assertion.event_name == 'workflow_dispatch'",
     "assertion.workflow_ref == '${var.github_repository}/.github/workflows/deploy.yml@refs/heads/main'",
+    "assertion.job_workflow_ref == '${var.github_repository}/.github/workflows/release.yml@refs/heads/main'",
     "assertion.environment == '${var.environment}'",
   ])
 }

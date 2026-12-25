@@ -14,6 +14,9 @@ on:
       artifact_id:
         type: string
         default: ''
+      legacy_baseline:
+        type: string
+        default: ''
       rollback:
         type: boolean
         default: false
@@ -22,7 +25,45 @@ permissions:
   contents: read
 
 jobs:
+  rehearse:
+    name: Rehearse the serving ${{ inputs.environment }} source
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: read
+    timeout-minutes: 15
+    outputs:
+      revision: ${{ steps.upgrade.outputs.revision }}
+      inferred: ${{ steps.upgrade.outputs.inferred }}
+    steps:
+      - name: Identify bootstrap or rollback
+        if: inputs.bootstrap || inputs.rollback
+        run: echo 'No upgrade rehearsal on bootstrap or emergency rollback.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v7.0.1
+        if: &normal "!inputs.bootstrap && !inputs.rollback"
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/node-version.sh > .ci-node-version
+        if: *normal
+      - uses: pnpm/setup@v3.2.0
+        if: *normal
+        with:
+          node-version-file: .ci-node-version
+          require-lockfile: true
+      - name: Check both application versions on disposable Postgres
+        id: upgrade
+        if: *normal
+        env:
+          TARGET: ${{ inputs.environment }}
+          EXPECTED_DIGEST: ${{ inputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          LEGACY_BASELINE: ${{ inputs.legacy_baseline }}
+        run: bash scripts/rehearse-release.sh
+
   release:
+    needs: rehearse
     outputs:
       revision: ${{ steps.apply.outputs.revision }}
     name: Release to Cloud Run (${{ inputs.environment }})
@@ -33,6 +74,7 @@ jobs:
     permissions: &publisher
       contents: read
       actions: read
+      attestations: read
       id-token: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -123,12 +165,14 @@ jobs:
           digest-mismatch: error
 
       - &check-manifest
-        name: Check the manifest before cloud authentication
+        name: Verify the manifest, provenance and SBOM before cloud authentication
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: "!inputs.rollback"
         run: |
           archive="$RUNNER_TEMP/candidate/image.tar"
-          actual=$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)
-          [[ "sha256:$actual" == "$EXPECTED_DIGEST" ]]
+          skopeo inspect --raw "oci-archive:$archive" > "$RUNNER_TEMP/immune-routes"
+          bash scripts/verify-release.sh "$RUNNER_TEMP/immune-routes"
 
       - &check-main
         name: Reject stale approvals and reruns before cloud authentication
@@ -157,6 +201,7 @@ jobs:
       - name: Publish the tested manifest or pull an existing rollback digest
         id: image
         env:
+          GH_TOKEN: ${{ github.token }}
           ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
           DOCKER_CONFIG=$(mktemp -d)
@@ -164,12 +209,13 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "$REGISTRY"
           unset ACCESS_TOKEN
+          source_sha="$GITHUB_SHA"
           ref="$REPOSITORY@$EXPECTED_DIGEST"
           if [[ "$ROLLBACK" == true ]]; then
             # Each environment has its own registry. A candidate push alone is insufficient.
             tag="$VERIFIED_REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
-            skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
-            [[ "sha256:$(sha256sum "$DOCKER_CONFIG/verified" | cut -d' ' -f1)" == "$EXPECTED_DIGEST" ]]
+            skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$RUNNER_TEMP/immune-routes"
+            source_sha=$(bash scripts/verify-release.sh "$RUNNER_TEMP/immune-routes")
             # Cleanup may have removed the candidate copy. Restore from the verified
             # package by digest (never trust a tag to stay unchanged after inspection).
             skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
@@ -180,11 +226,12 @@ jobs:
               --digestfile "$DOCKER_CONFIG/digest" "oci-archive:$RUNNER_TEMP/candidate/image.tar" "docker://$IMAGE"
             [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]
           fi
+          echo "IMAGE_SOURCE=$source_sha" >> "$GITHUB_ENV"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           {
             printf '### %s release\n\nWorkflow commit %s · image %s\n\n' "$TF_VAR_environment" "$GITHUB_SHA" "$EXPECTED_DIGEST"
             if [[ "$ROLLBACK" == true ]]; then
-              echo 'Rollback uses the retained image with current configuration and schema.'
+              echo "Rollback uses source $source_sha with current configuration and schema."
             else
               migrations=(apps/web/drizzle/*/migration.sql)
               tip=$(basename "$(dirname "${migrations[-1]}")")
@@ -204,6 +251,9 @@ jobs:
         working-directory: infrastructure/terraform/service
         env:
           TF_IN_AUTOMATION: '1'
+          REHEARSED_REVISION: ${{ needs.rehearse.outputs.revision }}
+          INFERRED_SOURCE: ${{ needs.rehearse.outputs.inferred }}
+          TF_VAR_source_sha: ${{ env.IMAGE_SOURCE }}
           TF_VAR_image: ${{ steps.image.outputs.ref }}
           GH_TOKEN: ${{ github.token }}
           GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
@@ -226,9 +276,9 @@ jobs:
           [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]
 
   browser:
-    name: Verify the public staging revision in Chrome
+    name: Verify the public ${{ inputs.environment }} revision in Chrome
     needs: release
-    if: inputs.environment == 'staging' && !inputs.rollback && !inputs.bootstrap
+    if: *normal
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -245,7 +295,10 @@ jobs:
       - name: Confirm hydration and navigation without cloud or account credentials
         env:
           REVISION: ${{ needs.release.outputs.revision }}
-        run: node apps/web/scripts/check-staging.ts "$REVISION"
+          TARGET: ${{ inputs.environment }}
+        run: |
+          node apps/web/scripts/check-release.ts "$REVISION" "$TARGET" "$GITHUB_SHA"
+          echo "Chrome verified $TARGET revision $REVISION before and after navigation." >> "$GITHUB_STEP_SUMMARY"
 
   verify-staging:
     name: Mark the browser-tested staging digest eligible for rollback

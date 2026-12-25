@@ -122,6 +122,7 @@ run "restricted_deployment" {
       "assertion.ref == 'refs/heads/main'",
       "assertion.event_name == 'workflow_dispatch'",
       "assertion.workflow_ref == 'example/immune-routes/.github/workflows/deploy.yml@refs/heads/main'",
+      "assertion.job_workflow_ref == 'example/immune-routes/.github/workflows/release.yml@refs/heads/main'",
       "assertion.environment == 'production'",
     ])
     error_message = "Federation must be restricted to the approved production workflow."

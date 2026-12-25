@@ -89,6 +89,16 @@ output "service_url" {
   value = local.service_url
 }
 
+variable "source_sha" {
+  description = "Original source commit verified against both manifest attestations."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.source_sha))
+    error_message = "Use a full Git commit SHA."
+  }
+}
+
 variable "image" {
   type        = string
   description = "Artifact Registry image by full SHA-256 digest."
@@ -133,6 +143,11 @@ resource "google_cloud_run_v2_service" "app" {
     max_instance_request_concurrency = 40
     containers {
       image = var.image
+
+      env {
+        name  = "RELEASE_SHA"
+        value = var.source_sha
+      }
 
       env {
         name  = "APP_ENV"
