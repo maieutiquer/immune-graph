@@ -12,7 +12,7 @@ git checkout-index --all --prefix="$work/files/"
 scan() {
   local target=$1
   shift
-  docker run --rm --network none --read-only --cap-drop=ALL \
+  docker run --user "$(id -u):$(id -g)" --rm --network none --read-only --cap-drop=ALL \
     --security-opt=no-new-privileges --volume "$work:/scan:ro" \
     "$image" dir --config /scan/files/.github/gitleaks.toml --no-banner \
     --ignore-gitleaks-allow --redact --exit-code 23 "$@" "/scan/$target"
@@ -27,7 +27,7 @@ printf 'BETTER_AUTH_SECRET=%064d\n' 0 > "$work/probes/auth.txt"
 status=0
 scan probes --verbose > "$work/check" 2>&1 || status=$?
 if [[ "$status" != 23 ]]; then
-  echo 'Secret scanner failed its synthetic checks.' >&2
+  echo "Secret scanner failed its synthetic checks (status $status)." >&2
   exit 1
 fi
 for rule in ir-recovery ir-database ir-dns ir-auth; do
