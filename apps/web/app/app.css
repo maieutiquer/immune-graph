@@ -123,7 +123,7 @@ nav button.active:after {
   margin-left: auto;
   gap: 16px;
 }
-.tools > button {
+:is(.tools, .search-control) > button {
   height: 39px;
   font-size: 14px;
 }
@@ -143,8 +143,16 @@ button.search {
   background: #0a1220;
   font-size: 13px;
 }
-kbd {
-  margin-left: auto;
+.search-control {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.search-control kbd {
+  position: absolute;
+  right: 11px;
+  pointer-events: none;
+  color: #99a9bc;
   border: 1px solid #2d394a;
   background: #131d2b;
   padding: 1px 5px;
@@ -937,7 +945,7 @@ article p {
     padding: 0;
   }
   .search span,
-  kbd,
+  .search-control kbd,
   .hint {
     display: none;
   }
@@ -975,7 +983,7 @@ article p {
   .tools {
     gap: 3px;
   }
-  .tools > button {
+  :is(.tools, .search-control) > button {
     background: none;
     border: none;
     width: 36px;
