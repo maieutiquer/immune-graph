@@ -35,7 +35,7 @@ locals {
     for name, value in {
       GCP_PROJECT_ID                  = p.project_id
       GCP_REGION                      = p.region
-      GCP_PUBLIC_HOST                 = env == "staging" ? "staging.immuneroutes.org" : "immuneroutes.org"
+      GCP_PUBLIC_HOST                 = env == "staging" ? "staging.immuneroutes.org" : "www.immuneroutes.org"
       GCP_STATE_BUCKET                = "immune-graph-tfstate-${p.project_number}"
       GCP_DEPLOY_SERVICE_ACCOUNT      = "immune-graph-deploy@${p.project_id}.iam.gserviceaccount.com"
       GCP_WORKLOAD_IDENTITY_PROVIDER  = "projects/${p.project_number}/locations/global/workloadIdentityPools/immune-graph-github/providers/${env}"

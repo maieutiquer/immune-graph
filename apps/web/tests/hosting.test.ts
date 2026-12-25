@@ -5,7 +5,7 @@ import { hostedOrigin } from "../app/origin.server.ts";
 
 await test("only deployed environments have a proxy exception", () => {
   assert.equal(hostedOrigin("staging"), "https://staging.immuneroutes.org");
-  assert.equal(hostedOrigin("production"), "https://immuneroutes.org");
+  assert.equal(hostedOrigin("production"), "https://www.immuneroutes.org");
   for (const target of [
     undefined,
     "",
@@ -13,7 +13,7 @@ await test("only deployed environments have a proxy exception", () => {
     "preview",
     "Production",
     "*.run.app",
-    "https://immuneroutes.org",
+    "https://www.immuneroutes.org",
   ])
     assert.equal(hostedOrigin(target), undefined);
 });

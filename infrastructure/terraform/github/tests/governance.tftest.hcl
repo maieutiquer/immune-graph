@@ -5,7 +5,7 @@ override_resource {
   target = github_repository.app
   values = {
     repo_id   = 1510116203
-    full_name = "maieutiquer/immune-graph"
+    full_name = "maieutiquer/immune-routes"
   }
 }
 override_resource {
@@ -103,7 +103,7 @@ run "preserve_release_controls" {
     condition = (
       length(github_actions_environment_variable.release) == 18 &&
       github_actions_environment_variable.release["staging:GCP_PUBLIC_HOST"].value == "staging.immuneroutes.org" &&
-      github_actions_environment_variable.release["production:GCP_PUBLIC_HOST"].value == "immuneroutes.org" &&
+      github_actions_environment_variable.release["production:GCP_PUBLIC_HOST"].value == "www.immuneroutes.org" &&
       github_actions_environment_variable.release["staging:GCP_AUTH_SECRET_VERSION"].value == "11" &&
       github_actions_environment_variable.release["production:GCP_DATABASE_SECRET_VERSION"].value == "22" &&
       github_actions_environment_variable.release["production:GCP_GOOGLE_OAUTH_SECRET_VERSION"].value == "23"

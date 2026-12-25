@@ -1,9 +1,6 @@
 # Override the imported resources explicitly. Mock providers cannot call ImportState.
 mock_provider "porkbun" {}
 override_resource {
-  target = porkbun_url_forward.www
-}
-override_resource {
   target = porkbun_dns_record.public
 }
 
@@ -32,6 +29,7 @@ variables {
     rsend_production = "116"
     rsend_staging    = "117"
     spf              = "118"
+    www              = "119"
   }
 }
 
@@ -39,7 +37,7 @@ run "public_dns_only" {
   command = plan
   assert {
     condition = (
-      length(porkbun_dns_record.public) == 18 &&
+      length(porkbun_dns_record.public) == 19 &&
       alltrue([for r in porkbun_dns_record.public : r.domain == "immuneroutes.org" && r.ttl == 600]) &&
       porkbun_dns_record.public["101"].content == "216.239.32.21" &&
       porkbun_dns_record.public["108"].content == "2001:4860:4802:38::15" &&
@@ -54,7 +52,7 @@ run "public_dns_only" {
       porkbun_dns_record.public["118"].subdomain == "" &&
       porkbun_dns_record.public["118"].type == "TXT" &&
       porkbun_dns_record.public["118"].content == "v=spf1 -all" &&
-      alltrue([for r in porkbun_dns_record.public : !contains(["*", "www"], r.subdomain)]) &&
+      alltrue([for r in porkbun_dns_record.public : r.subdomain != "*"]) &&
       porkbun_dns_record.public["116"].subdomain == "rsend.auth" &&
       porkbun_dns_record.public["117"].subdomain == "rsend.staging-auth" &&
       alltrue([for id in ["116", "117"] : porkbun_dns_record.public[id].content == "rsend-euw1.forge.rmta.net"])
@@ -63,13 +61,11 @@ run "public_dns_only" {
   }
   assert {
     condition = (
-      porkbun_url_forward.www.domain == "immuneroutes.org" &&
-      porkbun_url_forward.www.subdomain == "www" &&
-      porkbun_url_forward.www.location == "https://immuneroutes.org" &&
-      porkbun_url_forward.www.type == "permanent" &&
-      porkbun_url_forward.www.include_path && !porkbun_url_forward.www.wildcard
+      porkbun_dns_record.public["119"].subdomain == "www" &&
+      porkbun_dns_record.public["119"].type == "CNAME" &&
+      porkbun_dns_record.public["119"].content == "ghs.googlehosted.com"
     )
-    error_message = "Only www redirects to the apex, preserving shared routes."
+    error_message = "The production CNAME must target Google directly."
   }
 }
 

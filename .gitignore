@@ -49,6 +49,8 @@ credentials.json
 client_secret*.json
 immune-graph-staging.json
 immune-graph-production.json
+immune-routes-staging.json
+immune-routes-production.json
 service-account*.json
 service_account*.json
 gcp-credentials*.json

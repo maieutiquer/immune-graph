@@ -30,7 +30,7 @@ warn_if_stale() {
   if [[ -e "$dir/.notified" ]]; then notified=$(stat -f %m "$dir/.notified"); fi
   if (( now - last >= 129600 && now - notified >= 86400 )); then
     echo "No recent verified $target backup. Check Docker, iCloud and schedule.log." >&2
-    /usr/bin/osascript -e "display notification \"Check Docker, iCloud and the recovery log.\" with title \"Immune Graph $target backup overdue\"" &&
+    /usr/bin/osascript -e "display notification \"Check Docker, iCloud and the recovery log.\" with title \"Immune Routes $target backup overdue\"" &&
       touch "$dir/.notified"
   fi
 }

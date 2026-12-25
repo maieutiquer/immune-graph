@@ -1,14 +1,14 @@
 resource "google_service_account" "runtime" {
   depends_on   = [google_project_service.api]
   account_id   = "immune-graph-runtime"
-  display_name = "Immune Graph runtime"
+  display_name = "Immune Routes runtime"
 }
 
 resource "google_service_account" "deploy" {
   count        = var.github_enabled ? 1 : 0
   depends_on   = [google_project_service.api]
   account_id   = "immune-graph-deploy"
-  display_name = "Immune Graph deployment"
+  display_name = "Immune Routes deployment"
 }
 
 locals {
@@ -26,7 +26,7 @@ resource "google_iam_workload_identity_pool" "github" {
   count                     = var.github_enabled ? 1 : 0
   depends_on                = [google_project_service.api]
   workload_identity_pool_id = "immune-graph-github"
-  display_name              = "Immune Graph GitHub"
+  display_name              = "Immune Routes GitHub"
 }
 
 resource "google_iam_workload_identity_pool_provider" "github" {
@@ -63,7 +63,7 @@ resource "google_project_iam_custom_role" "release" {
   count      = var.github_enabled ? 1 : 0
   depends_on = [google_project_service.api]
   role_id    = "immuneGraphRelease"
-  title      = "Immune Graph release"
+  title      = "Immune Routes release"
   permissions = [
     "resourcemanager.projects.get",
     "run.operations.get",
@@ -84,7 +84,7 @@ resource "google_project_iam_custom_role" "initial" {
   count       = var.github_enabled ? 1 : 0
   depends_on  = [google_project_service.api]
   role_id     = "immuneGraphInitialRelease"
-  title       = "Immune Graph first deployment"
+  title       = "Immune Routes first deployment"
   permissions = ["run.services.create", "run.services.setIamPolicy", "run.services.get", "run.services.update"]
 }
 
@@ -100,7 +100,7 @@ resource "google_project_iam_custom_role" "update" {
   count       = var.github_enabled ? 1 : 0
   depends_on  = [google_project_service.api]
   role_id     = "immuneGraphUpdate"
-  title       = "Immune Graph update"
+  title       = "Immune Routes update"
   permissions = ["run.services.get", "run.services.update"]
 }
 

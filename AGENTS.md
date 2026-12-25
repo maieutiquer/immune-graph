@@ -1,4 +1,4 @@
-# Immune Graph
+# Immune Routes
 
 - Work from the pnpm workspace root. `pnpm run check` covers formatting, lint, types, unit tests and the production build. For release parity run `pnpm run test:container --browser` with Docker and stable Google Chrome. It uses disposable Postgres.
 - Shared URLs encode concept IDs, step numbers and the selected scene separately. Preserve old links and detour/resume behaviour when editing `apps/web/app/journey.ts`.

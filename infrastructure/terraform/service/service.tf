@@ -64,7 +64,7 @@ data "google_project" "target" {
 locals {
   name             = "immune-graph"
   host_label       = "${local.name}-${data.google_project.target.number}"
-  public_host      = var.environment == "production" ? "immuneroutes.org" : "staging.immuneroutes.org"
+  public_host      = var.environment == "production" ? "www.immuneroutes.org" : "staging.immuneroutes.org"
   service_url      = "https://${local.public_host}"
   image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"
 }
@@ -110,7 +110,7 @@ variable "preview" {
       can(regex("^immune-graph-[a-z0-9-]+$", var.preview.serving)) &&
       can(regex("^verify-[0-9]+-[0-9]+$", var.preview.tag))
     )
-    error_message = "Use an Immune Graph revision and a run-specific traffic tag."
+    error_message = "Use an immune-graph service revision and a run-specific traffic tag."
   }
 }
 

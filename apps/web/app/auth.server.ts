@@ -114,9 +114,9 @@ function mailPlugin(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: `Immune Graph <${mail.from}>`,
+          from: `Immune Routes <${mail.from}>`,
           to: [email],
-          subject: subjectPrefix + purpose + " · Immune Graph",
+          subject: subjectPrefix + purpose + " · Immune Routes",
           text: `${purpose} using this code: ${otp}\n\nThe code expires in 5 minutes. Never share it with anyone. If you did not request this, ignore this email.`,
         }),
       }).catch(() => undefined);
@@ -181,7 +181,7 @@ export function createServices(testMail?: Mail) {
   );
   const auth = betterAuth({
     ...authFields,
-    appName: "Immune Graph",
+    appName: "Immune Routes",
     onAPIError: { errorURL: baseURL + "/" },
     telemetry: { enabled: false },
     baseURL,

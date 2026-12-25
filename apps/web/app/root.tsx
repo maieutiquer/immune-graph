@@ -20,7 +20,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Immune Graph — Interactive immune atlas</title>
+        <title>Immune Routes — Interactive immune atlas</title>
         <link rel="icon" type="image/svg+xml" href="/mark.svg" />
         <meta
           name="description"
@@ -56,7 +56,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           ? "Check the link or start from the first view."
           : "Try reloading the page."}
       </p>
-      <a href="/">Open Immune Graph</a>
+      <a href="/">Open Immune Routes</a>
     </main>
   );
 }

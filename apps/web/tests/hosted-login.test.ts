@@ -7,7 +7,7 @@ import { setResponseHeaders } from "../app/response-headers.server.ts";
 import { action, loader } from "../app/routes/auth.ts";
 
 const secret = randomBytes(32).toString("hex");
-const production = "https://immuneroutes.org";
+const production = "https://www.immuneroutes.org";
 const staging = "https://staging.immuneroutes.org";
 
 function checkHeaders(headers: Headers, kind: "html" | "account" = "account") {
@@ -139,7 +139,7 @@ for (const target of ["staging", "production"]) {
     },
   );
 
-  await test(target + " account email subjects", async (t) => {
+  await test(target + " account email sender and subjects", async (t) => {
     configure(target, {
       secret,
       resendKey: "re_" + randomBytes(16).toString("hex"),
@@ -156,7 +156,9 @@ for (const target of ["staging", "production"]) {
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         assert.equal(request.url, "https://api.resend.com/emails");
-        subjects.push((await request.json()).subject);
+        const message = await request.json();
+        assert.equal(message.from, "Immune Routes <login@example.org>");
+        subjects.push(message.subject);
         return Response.json({ id: "test" });
       },
     );
@@ -173,12 +175,12 @@ for (const target of ["staging", "production"]) {
       subjects,
       target === "staging"
         ? [
-            "[Staging] Verify your email · Immune Graph",
-            "[Staging] Reset your password · Immune Graph",
+            "[Staging] Verify your email · Immune Routes",
+            "[Staging] Reset your password · Immune Routes",
           ]
         : [
-            "Verify your email · Immune Graph",
-            "Reset your password · Immune Graph",
+            "Verify your email · Immune Routes",
+            "Reset your password · Immune Routes",
           ],
     );
   });
@@ -190,6 +192,7 @@ for (const target of ["staging", "production"]) {
       const otherOrigin = target === "staging" ? production : staging;
       for (const host of [
         otherOrigin,
+        "https://immuneroutes.org",
         "https://immune-graph-123.us-central1.run.app",
       ]) {
         process.env.BETTER_AUTH_URL = host;

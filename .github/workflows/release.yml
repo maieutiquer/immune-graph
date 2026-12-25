@@ -75,7 +75,7 @@ jobs:
           [[ "$TF_VAR_database_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_DATABASE_SECRET_VERSION must be a positive integer.'
           [[ "$TF_VAR_auth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_AUTH_SECRET_VERSION must be a positive integer.'
           [[ "$TF_VAR_google_oauth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_GOOGLE_OAUTH_SECRET_VERSION must be a positive integer.'
-          expected_host=immuneroutes.org
+          expected_host=www.immuneroutes.org
           if [[ "$TF_VAR_environment" == staging ]]; then expected_host=staging.immuneroutes.org; fi
           [[ "$PUBLIC_HOST" == "$expected_host" ]] || fail 'GCP_PUBLIC_HOST must match the selected environment.'
           [[ "$STATE_BUCKET" =~ ^immune-graph-tfstate-([0-9]+)$ ]] || fail 'Check GCP_STATE_BUCKET.'

@@ -1,8 +1,8 @@
-# Immune Graph
+# Immune Routes
 
 An interactive immunology atlas. Follow one protein from B-cell capture to recognition by a helper T cell, inspect the evidence behind each interaction and try the quiz. The drawings are schematic. Independent [scientific review](./packages/knowledge-base/README.md) is pending.
 
-[Explore the atlas](https://immuneroutes.org/) · [Try a shared view](https://www.immuneroutes.org/?step=4&view=anatomy) · [See the release pipeline](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) · [Review the security controls](./HOSTING.md)
+[Explore the atlas](https://www.immuneroutes.org/) · [Try a shared view](https://www.immuneroutes.org/?step=4&view=anatomy) · [See the release pipeline](https://github.com/maieutiquer/immune-routes/actions/workflows/deploy.yml) · [Review the security controls](./HOSTING.md)
 
 ## Engineering highlights
 
@@ -22,13 +22,13 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` starts PostgreSQL 19 on loopback, waits for it, applies Drizzle migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login with a staging client registered for `http://localhost:5173/api/auth/callback/google`, run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-graph-staging.json)" pnpm dev`.
+`pnpm dev` starts PostgreSQL 19 on loopback, waits for it, applies Drizzle migrations and starts Vite. Open **[localhost:5173](http://localhost:5173/)**. Use that exact origin for login. Email signup works immediately with a test address and a unique password. Local development skips email delivery. For optional Google login with a staging client registered for `http://localhost:5173/api/auth/callback/google`, run `GOOGLE_OAUTH_JSON="$(cat ~/Downloads/immune-routes-staging.json)" pnpm dev`.
 
 The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume `immune-graph_postgres19`. Never use hosted database credentials for development.
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. The server checks quiz answers without saving them. Zoom and pan stay local.
 
-Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support verified email signup. Google sign-in uses only basic identity scopes, which [Google exempts from the test-user list](https://support.google.com/cloud/answer/15549945) while the apps are in Testing. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
+Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://www.immuneroutes.org) support verified email signup. Google sign-in uses only basic identity scopes, which [Google exempts from the test-user list](https://support.google.com/cloud/answer/15549945) while the apps are in Testing. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ Arrows point to workspace dependencies. Dashed arrows show development dependenc
 
 ```mermaid
 flowchart LR
-    accTitle: Immune Graph workspace dependencies
+    accTitle: Immune Routes workspace dependencies
     w0["web"]
     w1["@repo/knowledge-base"]
     w2["@repo/typescript-config"]
