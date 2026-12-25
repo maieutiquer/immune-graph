@@ -17,6 +17,7 @@ import {
   type AccountData,
   isAccount,
   isPasskeyList,
+  isRecord,
   type PasskeyLabel,
 } from "./account-data";
 import { Dialog } from "./Controls";
@@ -600,8 +601,10 @@ export function Account({
           return;
         }
         if (task === "sign-in/social") {
-          const result = (await response.json()) as { url?: string };
-          const url = new URL(result.url || "");
+          const result: unknown = await response.json();
+          if (!isRecord(result) || typeof result.url !== "string")
+            throw new Error("Invalid sign-in response");
+          const url = new URL(result.url);
           if (
             url.protocol !== "https:" ||
             url.origin !== "https://accounts.google.com" ||
