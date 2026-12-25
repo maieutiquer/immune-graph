@@ -18,6 +18,7 @@ await test("reject malformed account data and missing tab identity", () => {
     null,
     [],
     { ...guest, user },
+    { ...guest, user, sessionTag: "" },
     { ...guest, sessionTag: "tag" },
     { ...guest, place: "private" },
     { ...guest, passkeys: "false" },
@@ -25,5 +26,6 @@ await test("reject malformed account data and missing tab identity", () => {
     assert.equal(isAccount(bad), false);
   const key = { id: "id", createdAt: "date", label: "Passkey" };
   assert.ok(isPasskeyList([key]));
+  assert.equal(isPasskeyList(key), false);
   assert.equal(isPasskeyList([key, { ...key, id: 1 }]), false);
 });
