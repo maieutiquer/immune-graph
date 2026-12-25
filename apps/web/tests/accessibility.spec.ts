@@ -7,7 +7,7 @@ test.use({ reducedMotion: "reduce", trace: "off" });
 
 async function audit(page: Page, screen: string) {
   const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   // Report only rule IDs and selectors. Never print account form contents.
   expect
@@ -33,8 +33,12 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   const evidence = page.getByRole("dialog", { name: "Evidence" });
   await expect(evidence).toBeVisible();
   await audit(page, "evidence");
+  await expect(evidence.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(evidence).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /view evidence/i }),
+  ).toBeFocused();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sign in" });
   await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
