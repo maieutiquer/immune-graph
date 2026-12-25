@@ -416,3 +416,64 @@ await test("OAuth settings reject coerced credentials and substring redirect lis
     assert.throws(() => createServices(), /redirect URI/);
   }
 });
+
+await test("busy password routes reject before consuming database quotas", async (t) => {
+  configure("staging", {
+    secret,
+    resendKey: "re_" + randomBytes(16).toString("hex"),
+    from: "login@example.org",
+  });
+  const services = createServices();
+  t.after(() => services.pool.end());
+  const post = (path: string) =>
+    action(
+      {
+        params: { "*": path },
+        request: new Request(staging + "/api/auth/" + path, {
+          method: "POST",
+          headers: { origin: staging, "content-type": "application/json" },
+          body: JSON.stringify({
+            name: "Sam",
+            email: "sam@example.org",
+            otp: "123456",
+            password: randomBytes(16).toString("hex"),
+          }),
+        }),
+      } as Parameters<typeof action>[0],
+      () => services,
+    );
+
+  let release!: () => void;
+  let full!: () => void;
+  const occupied = new Promise<void>((resolve) => {
+    full = resolve;
+  });
+  const capacity = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  t.mock.method(services, "guard", async () => {
+    if (++calls === 3) full();
+    await capacity;
+  });
+  const handler = t.mock.method(services.auth, "handler", async () =>
+    Response.json({}),
+  );
+  const paths = ["sign-up/email", "sign-in/email", "email-otp/reset-password"];
+  const requests = paths.map(post);
+  await occupied;
+  try {
+    for (const path of paths) {
+      const response = await post(path);
+      assert.equal(response.status, 429);
+      assert.equal(response.headers.get("Retry-After"), "2");
+    }
+    assert.equal(calls, 3);
+    assert.equal(handler.mock.callCount(), 0);
+  } finally {
+    release();
+  }
+  for (const response of await Promise.all(requests))
+    assert.equal(response.status, 200);
+  assert.equal(handler.mock.callCount(), 3);
+});

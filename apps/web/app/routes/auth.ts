@@ -131,36 +131,33 @@ export async function action(
       rejected.headers.set("X-Password-Rejected", "common");
       return rejected;
     }
-    const blocked = await guard(request, path, body);
-    if (blocked) return blocked;
-    if (path === "sign-out") {
-      const active = await accountSession(request);
-      if (active instanceof Response) return active;
-      if (!active) return reply(null, 401);
-    }
-    const response =
-      choosingPassword || path === "sign-in/email"
-        ? await passwordRequest(() => auth.handler(request))
-        : await auth.handler(request);
-    if (response.status === 429) {
-      const result = reply(null, 429);
-      const retry = response.headers.get("Retry-After");
-      if (retry && /^\d+$/.test(retry))
-        result.headers.set("Retry-After", retry);
+    const handle = async () => {
+      const blocked = await guard(request, path, body);
+      if (blocked) return blocked;
+      if (path === "sign-out") {
+        const active = await accountSession(request);
+        if (active instanceof Response) return active;
+        if (!active) return reply(null, 401);
+      }
+      const response = await auth.handler(request);
+      if (response.status >= 500) return unavailable("auth");
+      if (!response.ok) return reply(null, response.status);
+      if (path === "sign-in/social") {
+        const result = new Response(response.body, response);
+        setResponseHeaders(result.headers, "account");
+        return result;
+      }
+      // Keep session tokens in HttpOnly cookies, never in the browser's JSON.
+      const result = reply({ ok: true });
+      for (const cookie of response.headers.getSetCookie())
+        result.headers.append("Set-Cookie", cookie);
       return result;
-    }
-    if (response.status >= 500) return unavailable("auth");
-    if (!response.ok) return reply(null, response.status);
-    if (path === "sign-in/social") {
-      const result = new Response(response.body, response);
-      setResponseHeaders(result.headers, "account");
-      return result;
-    }
-    // Keep session tokens in HttpOnly cookies, never in the browser's JSON.
-    const result = reply({ ok: true });
-    for (const cookie of response.headers.getSetCookie())
-      result.headers.append("Set-Cookie", cookie);
-    return result;
+    };
+    // Shed excess password submissions before spending database and mail
+    // budgets. All accepted submissions still pass through the shared guard.
+    return await (choosingPassword || path === "sign-in/email"
+      ? passwordRequest(handle)
+      : handle());
   } catch (error) {
     return unavailable("auth", error);
   }
