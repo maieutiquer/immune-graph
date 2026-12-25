@@ -361,3 +361,40 @@ run "monitor_mapped_staging" {
     error_message = "Route both policies to the operator and scope service metrics to this deployment."
   }
 }
+
+run "account_and_access_events" {
+  command = plan
+  variables {
+    error_email = "ops@example.org"
+  }
+  override_resource {
+    target          = google_service_account.runtime
+    override_during = plan
+    values          = { name = "projects/atlas-example/serviceAccounts/runtime@example.org", email = "runtime@example.org" }
+  }
+  assert {
+    condition = (
+      toset(keys(google_project_iam_audit_config.access)) == toset(["secretmanager.googleapis.com", "sts.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com"]) &&
+      alltrue([for config in google_project_iam_audit_config.access :
+      toset([for c in config.audit_log_config : c.log_type]) == toset(["DATA_READ", "DATA_WRITE", "ADMIN_READ"])])
+    )
+    error_message = "Keep read logs for secret access, federation and credential issuance."
+  }
+  assert {
+    condition = (
+      length(google_monitoring_alert_policy.incident) == 3 &&
+      strcontains(google_monitoring_alert_policy.incident["accounts"].conditions[0].condition_matched_log[0].filter, "auth_mail_reserve") &&
+      strcontains(google_monitoring_alert_policy.incident["identity"].conditions[0].condition_matched_log[0].filter, "CreateServiceAccountKey") &&
+      strcontains(google_monitoring_alert_policy.incident["secrets"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail = \"runtime@example.org\"")
+    )
+    error_message = "Route account degradation, IAM changes and unexpected secret reads separately."
+  }
+}
+
+run "no_incident_alert_without_a_recipient" {
+  command = plan
+  assert {
+    condition     = length(google_monitoring_alert_policy.incident) == 0
+    error_message = "No recipient is configured."
+  }
+}
