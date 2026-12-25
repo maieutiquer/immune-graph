@@ -13,3 +13,11 @@ lockfile:
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+
+# Install the tools without linking their prompts into agent workspaces.
+permissions:
+  drizzle-kit:
+    skills: false
+  fallow:
+    skills: false
