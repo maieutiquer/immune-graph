@@ -40,7 +40,7 @@ export default defineConfig({
           },
           {
             name: "mobile-webkit",
-            testMatch: "**/navigation.spec.ts",
+            testMatch: ["**/navigation.spec.ts", "**/mobile.spec.ts"],
             use: {
               browserName: "webkit" as const,
               viewport: { width: 390, height: 844 },
