@@ -14,7 +14,6 @@ if (APP_ENV !== "local" && (!origin || origin !== BETTER_AUTH_URL))
 
 // Use the same immutable build in both environments. Only the configured
 // HTTPS origin can submit actions, regardless of Host or proxy headers.
-// fallow-ignore-next-line unresolved-import -- React Router emits this module after lint on a clean build.
 const build = await import("./build/server/index.js");
 const { closeServices, reportIncident, setBaselineHeaders, withRequest } =
   build.entry.module.httpRuntime;
