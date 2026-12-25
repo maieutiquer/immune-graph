@@ -127,3 +127,9 @@ Keep major upgrades separate from routine [Compose](./compose.yaml) digest updat
 1. Preserve the old image, migration history, backup tools and a verified encrypted snapshot. Give the new major its own local volume. Never mount the old data directory into the new server.
 2. Rehearse on disposable databases with synthetic accounts. Update the image pin, version checks, provider configuration, mock tests and recovery scripts together. Run `pnpm run check:infra`, `pnpm run test:email`, `pnpm run test:recovery` and `pnpm run test:container --browser`. Verify both the upgrade and a restore with the matching tools.
 3. Rehearse staging before production. Preserve the old database and its deletion protection. Both scheduled backups share installed tooling, so support both majors during the transition or provision separate tools. Before cutover, pause writes, verify the final export and restore to a fresh target. Compare durable data, grants, readiness and sign-in before resuming writes. A rollback after writes resume needs data reconciliation.
+
+## Third-party notices
+
+Production builds publish [browser package and font notices](https://www.immuneroutes.org/third-party-notices.json) from Vite's bundle inventory. The [container test](./scripts/test-response.mjs) checks the served text and flags license identifiers outside the current MIT, ISC and OFL-1.1 set. Review the actual text, attribution and distribution terms before accepting changes to that set or replacing a font. Check separately for copied assets and dependencies embedded inside a package. Dependency review also reports changes outside the browser bundle.
+
+These notices cover third-party work. This repository does not grant a general reuse license for the project's own code, illustrations or editorial content.
