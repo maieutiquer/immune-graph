@@ -24,7 +24,18 @@ def differences($a; $b):
     range($a | length) as $i | differences($a[$i]; $b[$i])
   else [] end;
 
-[.resource_drift[]? | select(.type == "google_cloud_run_v2_service") | .change
+# On the final plan the only expected service change is traffic. Compare
+# the tested configuration using the same provider semantics as drift checks.
+def changes:
+  if $ARGS.named.phase == "promote" then
+    [.resource_changes[] | select(.address == "google_cloud_run_v2_service.app")]
+    | if length != 1 then error("Missing promotion target") else .[0].change end
+    | del(.before.traffic, .after.traffic)
+  else
+    .resource_drift[]? | select(.type == "google_cloud_run_v2_service") | .change
+  end;
+
+[changes
  | if .actions == ["delete"] then "service deleted"
    else differences(.before | config; .after | config) | join(".") end]
 | unique
