@@ -58,9 +58,10 @@ pnpm dev
 
 Run [pnpm install in each checkout](https://pnpm.io/git-worktrees) even with the global virtual store. Keep `node_modules`, generated files and `.env.postgres` local to that checkout. [Turbo shares its cache](https://turborepo.dev/docs/reference/configuration#cachedir) across worktrees. Only run trusted code on the same machine.
 
-- **Codex** — Choose [Worktree](https://learn.chatgpt.com/docs/environments/git-worktrees) for a new chat. Use `pnpm install --frozen-lockfile` as the [local environment setup script](https://learn.chatgpt.com/docs/environments/local-environment). Create a branch before pushing from a detached checkout.
+- **Codex** — Choose [Worktree](https://learn.chatgpt.com/docs/environments/git-worktrees) and select the [Immune Routes environment](.codex/environments/environment.toml). Its [setup script](https://learn.chatgpt.com/docs/environments/local-environment) installs locked dependencies. **Run** starts `pnpm dev`. Create a branch before pushing from a detached checkout.
 - **Claude Code** — Run [`claude --worktree atlas-search`](https://code.claude.com/docs/en/worktrees) from the primary checkout to create a worktree under `.claude/worktrees/`.
 - **Antigravity** — Start [`agy`](https://antigravity.google/docs/rules/) in the new directory. You can also launch `codex` or `claude` there. For [parallel Antigravity workers](https://antigravity.google/docs/dynamic-workflows), request isolated branch workspaces.
+- **Docker Sandboxes** — Create [worktrees inside a clone-mode or mountless sandbox](https://docs.docker.com/sandboxes-cli/workflows/git/). Mounting only a host worktree leaves its Git metadata inaccessible to the service scripts. For manual login, set a distinct `IR_DEV_PORT` and [publish the same port](https://docs.docker.com/sandboxes-cli/workflows/development/) on the host so the browser origin matches.
 
 Use the root pnpm commands below. They select the [Compose project](https://docs.docker.com/compose/how-tos/project-name/) for you. Raw Compose commands can target the primary database.
 
@@ -73,7 +74,7 @@ Use the root pnpm commands below. They select the [Compose project](https://docs
 
 Use different values for any port overrides. Keep Google login on the primary origin unless the client allows your exact callback URL. Local cookie names vary by port to avoid overwriting sessions. Browsers still send localhost cookies across ports and share the passkey relying party. Use separate browser profiles for independent manual tests.
 
-Run `pnpm run check` and `pnpm run test:e2e` in each worktree. Run browser suites sequentially **within** a checkout because they write the same reports. Coordinate schema changes and rebase unmerged migrations onto the latest journal before merging.
+Run `pnpm run check` and `pnpm run test:e2e` in each worktree. Run browser suites sequentially **within** a checkout because they write the same reports. Coordinate schema changes and rebase unmerged migrations onto the latest journal before merging. For [lockfile conflicts](https://pnpm.io/git), reconcile the manifests, run `pnpm install`, review the shared `pnpm-lock.yaml` and verify a frozen install.
 
 Stop Vite before `pnpm db:stop`. The data persists and the next `pnpm dev` discovers the current database port. Before discarding a linked worktree, run **`pnpm db:remove` inside it** if you want to delete its development database and volume. This command refuses the primary checkout. Removing or archiving a worktree first can leave its Docker volume behind without the ignored credentials. After saving your changes, remove a manually created worktree from the primary checkout with `git worktree remove ../ir-search`.
 
