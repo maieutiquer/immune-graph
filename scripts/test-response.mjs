@@ -18,6 +18,9 @@ export async function testResponses(origin, host, name) {
    */
   const request = async (path, status) => {
     const response = await fetch(origin + path, {
+      // The next environment reuses the loopback port after stopping this
+      // container. Never carry a pooled socket across that boundary.
+      headers: { Connection: "close" },
       signal: AbortSignal.timeout(15000),
       redirect: "manual",
     });
@@ -82,7 +85,11 @@ export async function testResponses(origin, host, name) {
     const canonical = await new Promise((resolve, reject) => {
       get(
         origin + "/",
-        { headers: { Host: host }, signal: AbortSignal.timeout(15000) },
+        {
+          agent: false,
+          headers: { Host: host },
+          signal: AbortSignal.timeout(15000),
+        },
         resolve,
       ).on("error", reject);
     });
