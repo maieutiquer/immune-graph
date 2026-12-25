@@ -42,6 +42,52 @@ test("keyboard navigation, deep links and sign-in work after hydration", async (
       );
   });
   await withAccountRefresh(page, () => page.goto("/?step=2"));
+  if (test.info().project.name === "chrome") {
+    const sample = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const bytes = { js: 0, css: 0, woff2: 0 };
+      for (const entry of performance.getEntriesByType("resource")) {
+        if (!(entry instanceof PerformanceResourceTiming)) continue;
+        const url = new URL(entry.name);
+        if (
+          url.origin !== location.origin ||
+          !url.pathname.startsWith("/assets/")
+        )
+          continue;
+        for (const type of ["js", "css", "woff2"] as const)
+          if (url.pathname.endsWith("." + type))
+            bytes[type] += entry.encodedBodySize;
+      }
+      const navigation = performance.getEntriesByType("navigation")[0];
+      const account = performance.getEntriesByName(
+        location.origin + "/api/account",
+      )[0];
+      return {
+        ...bytes,
+        firstByteMs:
+          navigation instanceof PerformanceNavigationTiming
+            ? Math.round(navigation.responseStart)
+            : null,
+        accountEffectMs: account ? Math.round(account.startTime) : null,
+      };
+    });
+    console.log("First atlas navigation", JSON.stringify(sample));
+    // Fresh production Chrome at step 2. Compare encoded bodies only.
+    // Time varies with runner load, so report timings without a CI gate.
+    const baseline = { js: 138840, css: 8013, woff2: 72900 };
+    for (const type of ["js", "css", "woff2"] as const) {
+      if (!sample[type] || sample[type] > 1.15 * baseline[type])
+        console.warn(
+          "::warning::Review first navigation " +
+            type +
+            " bytes (" +
+            sample[type] +
+            " vs " +
+            baseline[type] +
+            ")",
+        );
+    }
+  }
   phase = "journey";
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(
