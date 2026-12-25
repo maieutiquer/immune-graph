@@ -16,6 +16,7 @@ import {
   aligned,
   candidate,
   dependencyFiles,
+  ghcrCooldown,
   green,
   ready,
   repo,
@@ -207,11 +208,13 @@ function processPull(number, cwd) {
     : undefined;
   if (saved && verdict(saved.review, head).decision === "hold")
     return "held (cached)";
+  // This hint can only delay work. Recompute from the authenticated diff before review.
+  const wake = file + ".wait";
+  if (existsSync(wake) && Date.now() < Number(readFileSync(wake, "utf8")))
+    return "cooling (cached)";
   const main = sha(object(object(api("git/ref/heads/main")).object).sha);
   if (saved && saved.main !== main) return "main changed after review";
-  const ci = checks(head);
-  if (!ci.length || ci.some((c) => c.status !== "completed"))
-    return "waiting for CI";
+
   git(cwd, "init", "-q", "--bare", "--template=");
   git(cwd, "fetch", "-q", url, main, head);
   const parent = sha(git(cwd, "log", "-1", "--format=%P", head));
@@ -237,6 +240,16 @@ function processPull(number, cwd) {
     )
   )
     return "unexpected or oversized diff";
+  const now = Date.now();
+  const cooldown = ghcrCooldown(state, diff, now);
+  if (cooldown.until > now) {
+    writeFileSync(wake, String(cooldown.until));
+    return "GHCR cooldown until " + new Date(cooldown.until).toISOString();
+  }
+  rmSync(wake, { force: true });
+  const ci = checks(head);
+  if (!ci.length || ci.some((c) => c.status !== "completed"))
+    return "waiting for CI";
   const result = saved
     ? verdict(saved.review, head)
     : review(
@@ -247,6 +260,7 @@ function processPull(number, cwd) {
           main,
           parent,
           diff,
+          ghcrCooldownPassedFor: cooldown.digests,
           notes: pr.body,
           checks: ci.map((c) => [c.name, c.conclusion]),
           ...context(cwd, main, head, files),
@@ -342,7 +356,8 @@ try {
     const cwd = mkdtempSync(join(tmpdir(), "dependency-review-"));
     try {
       const outcome = processPull(number, cwd);
-      if (outcome === "held (cached)") continue;
+      if (outcome === "held (cached)" || outcome === "cooling (cached)")
+        continue;
       console.log(new Date().toISOString(), number, outcome);
       if (merge && outcome === "held")
         spawnSync("/usr/bin/osascript", [

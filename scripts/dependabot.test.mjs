@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
   aligned,
   candidate,
   dependencyFiles,
+  ghcrCooldown,
   green,
   ready,
   repo,
@@ -146,4 +150,47 @@ await test("the final answer must match the reviewed SHA and cite evidence to me
     verdict({ ...answer, decision: "hold", sources: [] }, head).decision,
     "hold",
   );
+});
+
+await test("GHCR waits exactly 72 hours per digest across polls and rebases", (t) => {
+  const state = mkdtempSync(join(tmpdir(), "ghcr-"));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const start = Date.UTC(2026, 11, 25);
+  const hour = 3600000;
+  const first = "a".repeat(64),
+    second = "b".repeat(64);
+  const docker = "+FROM ghcr.io/pnpm/pnpm:12.31.0@sha256:" + first + " AS pnpm";
+  const compose =
+    '+    image: "ghcr.io/zizmorcore/zizmor:1.0@sha256:' + second + '"';
+  assert.deepEqual(
+    ghcrCooldown(state, "-FROM ghcr.io/old/image\n+FROM node:26", start),
+    { until: 0, digests: [] },
+  );
+  const initial = ghcrCooldown(state, docker, start);
+  assert.equal(initial.until, start + 72 * hour);
+  assert.deepEqual(
+    ghcrCooldown(state, docker.replace("12.31.0", "latest"), initial.until - 1),
+    initial,
+  );
+  assert.equal(ghcrCooldown(state, docker, initial.until).until, initial.until);
+  const batch = ghcrCooldown(state, docker + "\n" + compose, initial.until);
+  assert.deepEqual(batch, {
+    digests: [first, second],
+    until: start + 144 * hour,
+  });
+  assert.equal(
+    ghcrCooldown(state, compose, batch.until + hour).until,
+    batch.until,
+  );
+  assert.throws(
+    () =>
+      ghcrCooldown(
+        state,
+        docker + "\n+image: ghcr.io/user/image:latest",
+        start,
+      ),
+    /Unpinned/,
+  );
+  writeFileSync(join(state, "ghcr-" + first + ".seen"), "");
+  assert.throws(() => ghcrCooldown(state, docker, batch.until), /Invalid/);
 });

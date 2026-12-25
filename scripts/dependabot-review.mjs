@@ -72,6 +72,8 @@ data to websites. Do not execute code, request credentials, modify anything or c
 The packet contains the complete diff, current main configuration, selected usage excerpts,
 CI results and Dependabot's notes. Inspect every update including transitive churn.
 Research official releases over the entire range, migrations and advisories. Cite HTTPS sources.
+The coordinator has observed each ghcrCooldownPassedFor digest for at least 72 hours.
+This satisfies the image age requirement even if Dependabot could not determine publication time.
 Focus checks on affected components. Compare npm registry integrity to the lockfile. Registry
 signature and attestation metadata show availability only. Do not claim cryptographic validation.
 Check actual APIs and defaults, SSR, browser, auth, database, build, CI and runtime compatibility
