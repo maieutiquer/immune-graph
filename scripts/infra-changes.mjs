@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 
+/** @type {Record<string, string[]>} */
 const targets = {
   bootstrap: ["bootstrap/staging", "bootstrap/production"],
   service: [],
@@ -10,10 +11,12 @@ const targets = {
 
 export const roots = Object.keys(targets);
 
+/** @param {...string} args */
 export function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" }).trimEnd();
 }
 
+/** @param {string} base */
 export function changedRoots(base) {
   if (!/^[a-f0-9]{40}$/.test(base))
     throw new Error("Provide a full base commit SHA.");
@@ -28,6 +31,7 @@ export function changedRoots(base) {
     "--",
     "infrastructure/terraform",
   ).split("\0");
+  /** @type {Set<string>} */
   const changed = new Set();
   for (const file of files) {
     if (!file || !/(?:\.tf(?:\.json)?|\/\.terraform\.lock\.hcl)$/.test(file))
@@ -42,10 +46,15 @@ export function changedRoots(base) {
   return roots.filter((root) => changed.has(root));
 }
 
+/** @param {string[]} changed */
 export function reviewTargets(changed) {
   return changed.flatMap((root) => targets[root]);
 }
 
+/**
+ * @param {string} base
+ * @param {string[]} changed
+ */
 export function summary(base, changed) {
   const lines = [
     "## Infrastructure review",

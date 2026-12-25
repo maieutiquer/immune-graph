@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 
 import { changedRoots, git, reviewTargets } from "./infra-changes.mjs";
 
+/** @param {string} revision */
 function checkMain(revision) {
   const latest = git(
     "ls-remote",
@@ -22,12 +23,18 @@ function checkMain(revision) {
   }
 }
 
+/** @param {string} path */
 function requireFile(path) {
   const file = statSync(path);
   if (!file.isFile() || !file.size)
     throw new Error(`Missing operator file: ${path}`);
 }
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} env
+ */
 function run(cmd, args, env) {
   const result = spawnSync(cmd, args, { stdio: "inherit", env });
   if (result.error) throw result.error;
@@ -35,6 +42,7 @@ function run(cmd, args, env) {
   return result.status;
 }
 
+/** @param {string} target */
 async function confirm(target) {
   const prompt = createInterface({
     input: process.stdin,
@@ -53,6 +61,11 @@ async function confirm(target) {
   }
 }
 
+/**
+ * @param {string} base
+ * @param {string} target
+ * @param {(target: string) => boolean | Promise<boolean>} approve
+ */
 export async function review(base, target, approve) {
   if (process.env.CI || !reviewTargets(changedRoots(base)).includes(target))
     throw new Error("Choose a changed operator target outside CI.");
@@ -91,6 +104,7 @@ export async function review(base, target, approve) {
 
   const scratch = mkdtempSync(join(tmpdir(), "immune-routes-review-"));
   const plan = join(scratch, "review.tfplan");
+  /** @param {...string} args */
   function terraform(...args) {
     return run("terraform", ["-chdir=" + dir, ...args], {
       ...env,

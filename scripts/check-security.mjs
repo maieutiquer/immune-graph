@@ -13,17 +13,25 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import { deploymentIdentities, mainRulesMatch } from "./github-policy.mjs";
+import { object, objects } from "./json.mjs";
+
 const repo = "maieutiquer/immune-routes";
 const domain = "immuneroutes.org";
 const mac = process.argv.includes("--mac");
 const publicOnly = process.argv.includes("--public");
 if (mac && publicOnly) throw new Error("Choose --public or --mac.");
+/**
+ * @param {string} name
+ * @param {string[]} args
+ */
 const command = (name, args) =>
   execFileSync(name, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 20000,
   });
+/** @param {string} path */
 function github(path, filter = ".") {
   const json = command("gh", [
     "api",
@@ -37,6 +45,10 @@ function github(path, filter = ".") {
   ]);
   return JSON.parse(json || "null");
 }
+/**
+ * @param {string} label
+ * @param {() => boolean | undefined | Promise<boolean | undefined>} inspect
+ */
 async function check(label, inspect) {
   try {
     if (await inspect()) {
@@ -50,6 +62,7 @@ async function check(label, inspect) {
   process.exitCode = 1;
 }
 // No operator credentials in Actions. Only public, read-only endpoints below.
+/** @param {string} path */
 async function metadata(path) {
   if (!publicOnly) return github(path);
   const url = "https://api.github.com/repos/" + repo + path;
@@ -66,8 +79,10 @@ async function metadata(path) {
   if (!response.ok) throw new Error("Could not read GitHub policy");
   return response.json();
 }
+/** @param {string} url */
 const request = (url, method = "GET") =>
   fetch(url, { method, redirect: "error", signal: AbortSignal.timeout(15000) });
+/** @param {string} name */
 const txt = async (name) =>
   (await resolveTxt(name)).map((parts) => parts.join(""));
 
@@ -79,33 +94,16 @@ console.log(
 await check(
   "main requires pull requests, resolved threads, CI and CodeQL without mandatory branch updates",
   async () => {
-    const rules = await metadata("/rules/branches/main?per_page=100");
-    const rule = (type) => rules.find((r) => r.type === type);
-    const status = rule("required_status_checks")?.parameters;
-    const actionsApp = 15368; // GitHub Actions integration ID
-    const tools = rule("code_scanning")?.parameters.code_scanning_tools;
+    const rules = objects(await metadata("/rules/branches/main?per_page=100"));
     const ids = new Set(rules.map((r) => r.ruleset_id));
     return (
-      rule("deletion") &&
-      rule("non_fast_forward") &&
-      rule("pull_request")?.parameters.required_review_thread_resolution &&
-      rule("pull_request").parameters
-        .require_extra_approval_for_unattributed_changes &&
-      status?.strict_required_status_checks_policy === false &&
-      ["Application", "Terraform", "Image and desktop Chrome"].every((name) =>
-        status.required_status_checks.some(
-          (c) => c.context === name && c.integration_id === actionsApp,
-        ),
-      ) &&
-      tools?.some(
-        (t) =>
-          t.tool === "CodeQL" &&
-          t.alerts_threshold === "errors" &&
-          t.security_alerts_threshold === "medium_or_higher",
-      ) &&
+      mainRulesMatch(rules) &&
       (publicOnly ||
         [...ids].every(
-          (id) => github("/rulesets/" + id).bypass_actors?.length === 0,
+          (id) =>
+            typeof id === "number" &&
+            Number.isSafeInteger(id) &&
+            objects(github("/rulesets/" + id).bypass_actors).length === 0,
         ))
     );
   },
@@ -174,7 +172,9 @@ if (!publicOnly) {
 }
 
 // Pin the public answers without copying ownership tokens into source.
+/** @param {string} text */
 const fingerprint = (text) => createHash("sha256").update(text).digest("hex");
+/** @type {Record<string, string>} */
 const dkim = {
   staging: "93f1b74eda40dd6bb9bbf2a6f7589ef9f9aae3546c2b52ee22a4ef5f16c5ec23",
   production:
@@ -200,6 +200,10 @@ await check("Cloud Run routing and Google domain ownership", async () => {
 
 // NXDOMAIN and a signed empty answer are both expected. Timeouts, SERVFAIL
 // and other resolver errors must not be mistaken for absence.
+/**
+ * @param {(name: string) => Promise<string[]>} lookup
+ * @param {string} name
+ */
 async function optionalRecords(lookup, name) {
   try {
     return await lookup(name);
@@ -255,12 +259,7 @@ await check("Root SPF authorizes no senders", async () => {
   return records.length === 1 && records[0] === "v=spf1 -all";
 });
 
-const identities = [
-  "PROJECT_ID",
-  "STATE_BUCKET",
-  "WORKLOAD_IDENTITY_PROVIDER",
-  "DEPLOY_SERVICE_ACCOUNT",
-];
+/** @type {Map<string, string[]>} */
 const references = new Map();
 for (const target of ["staging", "production"]) {
   const production = target === "production";
@@ -272,8 +271,11 @@ for (const target of ["staging", "production"]) {
       const env = await metadata(path);
       const branches = await metadata(path + "/deployment-branch-policies");
       const [branch] = branches.branch_policies;
-      const gate = env.protection_rules.find(
-        (r) => r.type === "required_reviewers",
+      const protections = env.protection_rules;
+      if (!Array.isArray(protections))
+        throw new Error("Missing deployment protections");
+      const gate = protections.find(
+        (r) => object(r).type === "required_reviewers",
       );
       return (
         env.deployment_branch_policy?.custom_branch_policies &&
@@ -295,20 +297,10 @@ for (const target of ["staging", "production"]) {
       target +
         " deployment variable names, host, region, version references and no Actions secrets",
       () => {
-        const vars = github(path + "/variables");
-        const value = (name) =>
-          vars.variables.find((v) => v.name === "GCP_" + name)?.value;
-        references.set(target, identities.map(value));
-        return (
-          vars.total_count === 9 &&
-          value("PUBLIC_HOST") === host &&
-          value("REGION") === "us-central1" &&
-          identities.every(value) &&
-          ["DATABASE", "AUTH", "GOOGLE_OAUTH"].every((key) =>
-            /^[1-9]\d*$/.test(value(key + "_SECRET_VERSION")),
-          ) &&
-          github(path + "/secrets", ".total_count") === 0
-        );
+        const ids = deploymentIdentities(github(path + "/variables"), host);
+        if (!ids) return false;
+        references.set(target, ids);
+        return github(path + "/secrets", ".total_count") === 0;
       },
     );
   await check(
@@ -383,19 +375,15 @@ for (const target of ["staging", "production"]) {
     );
 }
 if (!publicOnly)
-  await check(
-    "Separate project, state bucket and deploy identities",
-    () =>
-      references.size === 2 &&
-      references
-        .get("staging")
-        .every(
-          (v, i) =>
-            v &&
-            references.get("production")[i] &&
-            v !== references.get("production")[i],
-        ),
-  );
+  await check("Separate project, state bucket and deploy identities", () => {
+    const staging = references.get("staging");
+    const production = references.get("production");
+    return (
+      staging !== undefined &&
+      production !== undefined &&
+      staging.every((v, i) => v !== production[i])
+    );
+  });
 await check(
   "Registrar transfer lock and signed DNSSEC delegation",
   async () => {

@@ -23,6 +23,10 @@ assert.ok(
 // Only local container tests simulate HTTPS termination via proxy headers.
 const proxyHost = loopback ? publicHost : undefined;
 const origin = publicHost ? "https://" + publicHost : url.origin;
+/**
+ * @param {string} path
+ * @param {RequestInit} [init]
+ */
 const get = (path, init = {}) =>
   fetch(new URL(path, url.origin), {
     signal: AbortSignal.timeout(15000),
@@ -113,6 +117,7 @@ if (loopback && proxyHost === "www.immuneroutes.org") {
   );
 }
 
+/** @param {string} from */
 function quiz(from, forwardedHost = proxyHost) {
   return get("/_.data?index&step=5", {
     method: "POST",

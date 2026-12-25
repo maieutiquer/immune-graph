@@ -23,6 +23,10 @@ const root = "infrastructure/terraform";
 const data = mkdtempSync(join(tmpdir(), "immune-routes-tf-"));
 try {
   let workspace = "default";
+  /**
+   * @param {string} dir
+   * @param {...string} args
+   */
   function terraform(dir, ...args) {
     execFileSync("terraform", ["-chdir=" + join(data, dir), ...args], {
       stdio: "inherit",

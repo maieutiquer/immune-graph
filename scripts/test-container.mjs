@@ -9,6 +9,7 @@ import { freePort, worktreeId } from "./worktree.mjs";
 const image =
   process.env.IMAGE || "immune-routes:" + (worktreeId() || "local") + "-amd64";
 const platform = "linux/amd64";
+/** @param {...string} args */
 const run = (...args) => execFileSync("docker", args, { stdio: "inherit" });
 
 if (process.env.SKIP_BUILD !== "true")
@@ -30,6 +31,10 @@ try {
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
   ];
+  /**
+   * @param {NodeJS.ProcessEnv} config
+   * @param {...string} other
+   */
   const start = (config, ...other) =>
     execFileSync(
       "docker",

@@ -7,6 +7,7 @@ import { worktreeId } from "./worktree.mjs";
 
 const token = () => randomBytes(32).toString("hex");
 
+/** @param {{linked: boolean, create: boolean}} options */
 function devSecrets({ linked, create }) {
   const file = ".env.postgres";
   if (create) {
@@ -59,6 +60,7 @@ export function localDatabase({ test = false, create = true } = {}) {
       );
     project = `ir-dev-${id}-${secrets.IR_VOLUME_ID}`;
   }
+  /** @param {...string} args */
   const compose = (...args) =>
     execFileSync(
       "docker",

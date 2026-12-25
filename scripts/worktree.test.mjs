@@ -15,6 +15,7 @@ import test from "node:test";
 import { localDatabase } from "./local-db.mjs";
 import { localPort, worktreeId } from "./worktree.mjs";
 
+/** @param {import("node:test").TestContext} t */
 function temporaryDirectory(t) {
   const root = mkdtempSync(join(tmpdir(), "ir-worktrees-"));
   const cwd = process.cwd();

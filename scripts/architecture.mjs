@@ -6,20 +6,29 @@ import { parseArgs } from "node:util";
 import { steps } from "../apps/web/app/journey.ts";
 import routes from "../apps/web/app/routes.ts";
 import { claims, entries } from "../packages/knowledge-base/src/content.ts";
+import { object, objects, text } from "./json.mjs";
 
 const { values } = parseArgs({ options: { check: { type: "boolean" } } });
 const root = join(import.meta.dirname, "..");
+/** @param {string} file */
 const read = (file) => readFileSync(join(root, file), "utf8");
-const { packages } = JSON.parse(
+const listing = JSON.parse(
   execFileSync("turbo", ["ls", "--output=json"], {
     cwd: root,
     encoding: "utf8",
   }),
 );
-const workspaces = packages.items
-  .map(({ path }) => path)
+const workspaces = objects(object(listing.packages).items)
+  .map(({ path }) => text(path))
   .sort()
-  .map((path) => JSON.parse(read(join(path, "package.json"))));
+  .map((path) => {
+    const manifest = object(JSON.parse(read(join(path, "package.json"))));
+    return {
+      name: text(manifest.name),
+      dependencies: object(manifest.dependencies ?? {}),
+      devDependencies: object(manifest.devDependencies ?? {}),
+    };
+  });
 const ids = new Map(workspaces.map(({ name }, i) => [name, `w${i}`]));
 const graph = [
   "flowchart LR",
@@ -27,11 +36,11 @@ const graph = [
 ];
 for (const [name, id] of ids) graph.push(`    ${id}["${name}"]`);
 for (const { name, dependencies, devDependencies } of workspaces) {
-  for (const [deps, arrow] of [
-    [dependencies, "-->"],
-    [devDependencies, "-.->"],
+  for (const { deps, arrow } of [
+    { deps: dependencies, arrow: "-->" },
+    { deps: devDependencies, arrow: "-.->" },
   ]) {
-    for (const target of Object.keys(deps ?? {}).sort()) {
+    for (const target of Object.keys(deps).sort()) {
       if (ids.has(target)) {
         graph.push(`    ${ids.get(name)} ${arrow} ${ids.get(target)}`);
       }
@@ -39,6 +48,10 @@ for (const { name, dependencies, devDependencies } of workspaces) {
   }
 }
 
+/**
+ * @param {typeof routes} config
+ * @returns {string[]}
+ */
 function routeLinks(config, parent = "") {
   return config.flatMap(({ path = "", file, children }) => {
     const url = path.startsWith("/")

@@ -13,6 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { infrastructureFindings } from "./scan-report.mjs";
+
+/**
+ * @param {string} command
+ * @param {...string} args
+ */
 const read = (command, ...args) =>
   execFileSync(command, args, {
     encoding: "utf8",
@@ -52,7 +58,7 @@ try {
     "Expected POSIX user and group IDs",
   );
   // An empty cache and disabled downloads select the pinned binary's embedded checks.
-  const { Results } = JSON.parse(
+  const report = JSON.parse(
     read(
       "docker",
       "run",
@@ -75,28 +81,7 @@ try {
       "/src",
     ),
   );
-  // An empty or partial scan shouldn't count as a clean report.
-  const targets = [
-    "Dockerfile",
-    ...["bootstrap", "service", "neon"].map(
-      (root) => "infrastructure/terraform/" + root,
-    ),
-  ];
-  for (const target of targets)
-    assert.ok(
-      Results.some(
-        (r) => r.Target === target && r.MisconfSummary?.Successes > 0,
-      ),
-      "Missing infrastructure checks for " + target,
-    );
-  const findings = Results.flatMap((result) =>
-    (result.Misconfigurations ?? []).map((issue) => ({
-      source: result.Target,
-      check: issue.ID,
-      severity: issue.Severity,
-      title: issue.Title,
-    })),
-  );
+  const findings = infrastructureFindings(report);
   console.table(findings);
   assert.ok(
     findings.every((issue) => issue.severity === "LOW"),
