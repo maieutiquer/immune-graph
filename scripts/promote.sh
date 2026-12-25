@@ -122,12 +122,9 @@ if [[ "$actions" == update ]]; then
 
   # Promote only the template and tagged revision just tested.
   make_plan
+  jq -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
   jq -e --arg tag "$tag" --arg candidate "$candidate" --arg serving "$serving" "$change"' |
-    # The pinned provider models env as a set and build_info as computed.
-    def template:
-      .template | del(.[]?.containers[]?.build_info)
-      | (.[]?.containers[]?.env | arrays) |= sort;
-    .actions == ["update"] and (.before | template) == (.after | template) and
+    .actions == ["update"] and
     (.before.latest_ready_revision | split("/")[-1]) == $candidate and
     any(.before.traffic_statuses[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
     any(.before.traffic_statuses[]; .tag == $tag and (.percent // 0) == 0 and (.revision | split("/")[-1]) == $candidate) and
