@@ -46,6 +46,11 @@ async function rehearse() {
   const db = localDatabase({ test: true });
   try {
     const { app, migration } = db.up({ port: await freePort() });
+    /**
+     * @param {string} cwd
+     * @param {NodeJS.ProcessEnv} env
+     * @param {...string} args
+     */
     const run = (cwd, env, ...args) =>
       execFileSync(process.execPath, args, {
         cwd,
