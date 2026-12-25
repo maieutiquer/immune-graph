@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { terraformSources } from "./infra-changes.mjs";
 import { infrastructureFindings } from "./scan-report.mjs";
 
 /**
@@ -34,16 +35,10 @@ const scanner = read(
 ).trim();
 assert.match(scanner, /^aquasec\/trivy:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}$/);
 
-const sources = read(
-  "git",
-  "ls-files",
-  "-z",
-  "--",
+const sources = [
   "Dockerfile",
-  ":(glob)infrastructure/terraform/**/*.tf",
-)
-  .split("\0")
-  .filter(Boolean);
+  ...terraformSources().filter((file) => file.endsWith(".tf")),
+];
 const work = mkdtempSync(join(tmpdir(), "immune-routes-infra-"));
 try {
   for (const file of sources) {

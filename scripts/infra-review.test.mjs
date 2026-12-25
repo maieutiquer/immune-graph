@@ -5,13 +5,19 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { changedRoots, git, summary } from "./infra-changes.mjs";
+import {
+  changedRoots,
+  git,
+  summary,
+  terraformSources,
+} from "./infra-changes.mjs";
 import { review } from "./infra-review.mjs";
 
 /** @param {import("node:test").TestContext} t */
@@ -48,7 +54,8 @@ function fixture(t) {
   const base = git("rev-parse", "HEAD");
   rmSync(path + "github/old.tf");
   writeFileSync(path + "bootstrap/.terraform.lock.hcl", "");
-  writeFileSync(path + "neon/main.tftest.hcl", "");
+  mkdirSync(path + "neon/tests");
+  writeFileSync(path + "neon/tests/main.tftest.hcl", "");
   writeFileSync(path + "service/service.tf", "");
   writeFileSync(path + "porkbun/records.tf", "");
   mkdirSync("scripts");
@@ -157,4 +164,43 @@ await test("bootstrap pairs each existing workspace with its own inputs", async 
     );
   }
   assert.doesNotMatch(calls(), / apply /);
+});
+
+await test("drift-only review accepts an unchanged target and never asks to apply", async (t) => {
+  fixture(t);
+  await assert.rejects(review("--drift", "github", assert.fail), /Drift found/);
+  await assert.rejects(review("--drift", "porkbun", assert.fail), /DNS drift/);
+  writeFileSync("status", "0");
+  await review("--drift", "github", assert.fail);
+  assert.doesNotMatch(calls(), / apply /);
+});
+
+await test("both checks reject unsupported Terraform sources without copying private inputs", (t) => {
+  fixture(t);
+  const dir = "infrastructure/terraform/";
+  assert.deepEqual(
+    terraformSources().map((file) => file.slice(dir.length)),
+    [
+      "bootstrap/.terraform.lock.hcl",
+      "neon/tests/main.tftest.hcl",
+      "porkbun/records.tf",
+      "service/service.tf",
+    ],
+  );
+  mkdirSync(dir + "other");
+  for (const path of [
+    "other/main.tf",
+    "service/main.tf.json",
+    "service/override.tf",
+    "github/main_override.tf",
+    "service/link.tf",
+    "service/secret.auto.tfvars",
+  ]) {
+    const file = dir + path;
+    if (path.endsWith("link.tf")) symlinkSync("service.tf", file);
+    else writeFileSync(file, "");
+    git("add", "-f", file);
+    assert.throws(terraformSources, /Unsupported Terraform/);
+    git("rm", "-fq", file);
+  }
 });

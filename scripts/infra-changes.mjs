@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { lstatSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 
 /** @type {Record<string, string[]>} */
 const targets = {
@@ -80,4 +82,34 @@ export function summary(base, changed) {
       lines.push(`- \`pnpm infra:review ${base} ${target}\``);
   }
   return lines.join("\n") + "\n";
+}
+
+// Both validation and the isolated scanner must see the same deployable
+// configuration. Fail on variants that neither workflow supports.
+export function terraformSources() {
+  const sources = git("ls-files", "-z", "--", "infrastructure/terraform")
+    .split("\0")
+    .filter((file) =>
+      /(?:\.tf(?:\.json)?|\.tftest\.(?:hcl|json)|\.terraform\.lock\.hcl|\.tfvars(?:\.json)?)$/.test(
+        file,
+      ),
+    );
+  for (const file of sources) {
+    const [, , root, ...parts] = file.split("/");
+    const path = parts.join("/");
+    if (
+      !roots.includes(root) ||
+      !/^(?:[a-zA-Z0-9_-]+\.tf|\.terraform\.lock\.hcl|tests\/[a-zA-Z0-9_-]+\.tftest\.hcl)$/.test(
+        path,
+      ) ||
+      /(?:^|_)override\.tf$/.test(path) ||
+      !lstatSync(file).isFile() ||
+      realpathSync(file) !== resolve(file)
+    )
+      throw new Error(
+        "Unsupported Terraform source. Use a known root, regular HCL files and no overrides: " +
+          file,
+      );
+  }
+  return sources;
 }

@@ -17,6 +17,10 @@ export function mainRulesMatch(rules) {
   const tools = objects(object(scanningRule.parameters).code_scanning_tools);
   return (
     !!rule("deletion") &&
+    !!rule("required_linear_history") &&
+    Array.isArray(pull.allowed_merge_methods) &&
+    pull.allowed_merge_methods.length === 1 &&
+    pull.allowed_merge_methods[0] === "rebase" &&
     !!rule("non_fast_forward") &&
     pull.required_review_thread_resolution === true &&
     pull.require_extra_approval_for_unattributed_changes === true &&

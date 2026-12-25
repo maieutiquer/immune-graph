@@ -9,7 +9,7 @@ import {
   resolveMx,
   resolveTxt,
 } from "node:dns/promises";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -150,6 +150,11 @@ if (!publicOnly) {
       ].every((key) => flags[key]?.status === "enabled");
     },
   );
+  for (const file of ["ci.yml", "availability.yml"])
+    await check(
+      file + " scheduled workflow enabled",
+      () => github("/actions/workflows/" + file).state === "active",
+    );
   await check("CodeQL default setup covers Actions and TypeScript", () => {
     const scan = github("/code-scanning/default-setup");
     return (
@@ -364,6 +369,13 @@ for (const target of ["staging", "production"]) {
         const receipt = join(dir, "icloud.verified");
         const age = Date.now() - file.mtimeMs;
         return (
+          ["backup.sh", "export.sh"].every((name) => {
+            const source = join("scripts/recovery", name);
+            return (
+              (name === "export.sh" && !existsSync(source)) ||
+              readFileSync(join(dir, "..", name)).equals(readFileSync(source))
+            );
+          }) &&
           /last exit code = 0\b/.test(job) &&
           readFileSync(receipt, "utf8").trim() === latest &&
           statSync(receipt).mtimeMs >= file.mtimeMs &&

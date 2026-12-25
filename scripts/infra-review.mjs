@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { changedRoots, git, reviewTargets } from "./infra-changes.mjs";
+import {
+  changedRoots,
+  git,
+  reviewTargets,
+  roots,
+  terraformSources,
+} from "./infra-changes.mjs";
 
 /** @param {string} revision */
 function checkMain(revision) {
@@ -67,10 +73,15 @@ async function confirm(target) {
  * @param {(target: string) => boolean | Promise<boolean>} approve
  */
 export async function review(base, target, approve) {
-  if (process.env.CI || !reviewTargets(changedRoots(base)).includes(target))
+  const drift = base === "--drift";
+  if (
+    process.env.CI ||
+    !reviewTargets(drift ? roots : changedRoots(base)).includes(target)
+  )
     throw new Error("Choose a changed operator target outside CI.");
   const revision = git("rev-parse", "HEAD");
   checkMain(revision);
+  terraformSources();
   const [root, workspace = "default"] = target.split("/");
   const dir = join("infrastructure/terraform", root);
   const state =
@@ -82,6 +93,7 @@ export async function review(base, target, approve) {
   const env = { PATH, HOME, TF_WORKSPACE: workspace, TF_IN_AUTOMATION: "1" };
   if (root === "porkbun") {
     const status = run("bash", ["scripts/porkbun-plan.sh"], env);
+    if (status === 2 && drift) throw new Error("DNS drift found.");
     if (status === 2)
       console.log("DNS differences found. This workflow has read-only access.");
     else if (status !== 0) throw new Error("DNS plan failed.");
@@ -124,6 +136,7 @@ export async function review(base, target, approve) {
     );
     if (status === 0) return;
     if (status !== 2) throw new Error("Plan failed.");
+    if (drift) throw new Error("Drift found. No changes applied.");
     if (!(await approve(target))) {
       console.log("Cancelled. No changes applied.");
       return;
@@ -143,7 +156,7 @@ if (import.meta.main) {
     process.argv.length !== 4
   )
     throw new Error(
-      "Run pnpm infra:review <base-sha> <target> in an interactive terminal.",
+      "Run pnpm infra:review <base-sha|--drift> <target> in an interactive terminal.",
     );
   await review(process.argv[2], process.argv[3], confirm);
 }
