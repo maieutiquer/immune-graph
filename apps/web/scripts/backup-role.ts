@@ -1,7 +1,7 @@
 // Operator only. Read a direct owner URL on stdin and emit only encrypted login data.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { text } from "node:stream/consumers";
 
 import { Client } from "pg";
 
@@ -18,7 +18,7 @@ async function provision() {
   )
     throw new Error("Invalid operator invocation");
 
-  const url = new URL(readFileSync(0, "utf8").trim());
+  const url = new URL((await text(process.stdin)).trim());
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     !url.hostname.endsWith(".neon.tech") ||

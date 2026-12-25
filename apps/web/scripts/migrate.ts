@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -76,7 +76,9 @@ async function migrate() {
     return;
   }
   const url = new URL(
-    local ? (process.env.DATABASE_URL ?? "") : readFileSync(0, "utf8").trim(),
+    local
+      ? (process.env.DATABASE_URL ?? "")
+      : (await text(process.stdin)).trim(),
   );
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw new Error("Expected PostgreSQL");
