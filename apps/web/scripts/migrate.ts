@@ -167,6 +167,24 @@ async function migrate() {
       await client.query(
         `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
       );
+      // Adoption and all three defaults become visible together at commit.
+      await client.query(
+        `ALTER ROLE ${role} SET immune_routes.timeout_policy = 'v1'`,
+      );
+      // Database-specific role settings supersede global role defaults.
+      // Refuse conflicting overrides rather than changing them implicitly.
+      const overrides = await client.query(
+        `SELECT FROM pg_db_role_setting s, unnest(s.setconfig) AS setting
+        WHERE s.setdatabase = (SELECT oid FROM pg_database WHERE datname=current_database())
+          AND s.setrole = (SELECT oid FROM pg_roles WHERE rolname=$1)
+          AND split_part(setting, '=', 1) IN ('statement_timeout','lock_timeout','idle_in_transaction_session_timeout')
+          AND setting NOT IN ('statement_timeout=8s','lock_timeout=4s','idle_in_transaction_session_timeout=15s')`,
+        [role],
+      );
+      if (overrides.rowCount)
+        throw new MigrationError(
+          "Review database-specific runtime timeout overrides.",
+        );
       if (!initialized)
         await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
       // Only grant on tables introduced by these migrations. Existing tables

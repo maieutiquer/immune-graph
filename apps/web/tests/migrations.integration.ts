@@ -90,6 +90,47 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
       }
     },
   );
+  await t.test(
+    "legacy databases must pass the same grant checks before timeout adoption",
+    async () => {
+      await operator.query("ALTER ROLE immune_routes_app RESET ALL");
+      const legacy = new Client({ connectionString: runtime.href });
+      await legacy.connect();
+      try {
+        assert.equal(await databaseReady(legacy), true);
+        await operator.query("GRANT TRUNCATE ON passkey TO immune_routes_app");
+        try {
+          assert.equal(await databaseReady(legacy), false);
+        } finally {
+          await operator.query(
+            "REVOKE TRUNCATE ON passkey FROM immune_routes_app",
+          );
+        }
+        migrate();
+        // This backend predates adoption. Its caller deadlines are still unset.
+        assert.equal(await databaseReady(legacy), false);
+        assert.equal(await databaseReady(app), true);
+        await operator.query("ALTER ROLE immune_routes_app RESET lock_timeout");
+        assert.equal(await databaseReady(app), false);
+      } finally {
+        await legacy.end();
+        migrate();
+      }
+    },
+  );
+  await t.test(
+    "the owner check rejects conflicting database-specific timeout overrides",
+    async () => {
+      const role = "ALTER ROLE immune_routes_app IN DATABASE " + database;
+      await operator.query(role + " SET statement_timeout = 0");
+      try {
+        migrate(/database-specific runtime timeout overrides/);
+      } finally {
+        await operator.query(role + " RESET statement_timeout");
+      }
+      migrate();
+    },
+  );
   const history = async () =>
     (
       await operator.query(
