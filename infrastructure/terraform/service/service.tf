@@ -115,6 +115,7 @@ variable "preview" {
 }
 
 resource "google_cloud_run_v2_service" "app" {
+  project              = var.project_id
   name                 = local.name
   location             = var.region
   ingress              = "INGRESS_TRAFFIC_ALL"

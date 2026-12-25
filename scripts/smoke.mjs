@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { get as httpGet } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const [target = "http://127.0.0.1:8080", publicHost] = process.argv.slice(2);
+const [target = "http://127.0.0.1:8080", publicHost, expectedRevision] =
+  process.argv.slice(2);
 const url = new URL(target);
 const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 assert.ok(
@@ -35,7 +36,16 @@ while (true) {
   try {
     const health = await get("/health");
     assert.equal(health.status, 200, "Health endpoint unavailable");
-    assert.equal((await health.json()).status, "ok");
+    const result = await health.json();
+    assert.equal(result.status, "ok");
+    if (expectedRevision) {
+      assert.match(health.headers.get("cache-control") ?? "", /\bno-store\b/);
+      assert.equal(
+        result.revision,
+        expectedRevision === "legacy" ? undefined : expectedRevision,
+        "Unexpected Cloud Run revision",
+      );
+    }
     break;
   } catch (error) {
     if (Date.now() >= deadline) throw error;
@@ -55,7 +65,17 @@ if (!proxyHost) {
 }
 const page = await get("/?step=4&view=anatomy");
 assert.equal(page.status, 200);
-if (proxyHost) {
+if (proxyHost || !loopback) {
+  assert.match(
+    page.headers.get("content-security-policy") ?? "",
+    /script-src [^;]*'nonce-[^']+'/,
+  );
+  assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.equal(
+    page.headers.get("referrer-policy"),
+    "strict-origin-when-cross-origin",
+  );
   assert.equal(
     page.headers.get("strict-transport-security"),
     "max-age=31536000",
