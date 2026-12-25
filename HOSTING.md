@@ -30,6 +30,23 @@ flowchart TD
 
 Public checks cannot confirm account MFA, private IAM grants, inbox delivery, billing or recovery on a replacement computer. Verify these separately. Keep account contacts, credentials, private Terraform inputs and state out of Git.
 
+## Infrastructure review
+
+[Infrastructure review](./.github/workflows/infrastructure.yml) runs after Terraform changes reach main. It compares the entire push, tests changed configurations with mock plans and lists commands in the run summary. To cover several pushes, dispatch it on main with the full commit SHA before the earliest pending change. The summary describes Git changes, not live drift or past approvals.
+
+1. Review the merged code and update the trusted operator checkout to current main. Use the existing private state and inputs. Never copy them to CI or initialize replacement state in a new checkout.
+2. Run each listed `pnpm infra:review <base-sha> <target>` command separately. It checks the current main revision and plans against local state. Review the entire plan, including changes outside the diff. Keep terminal output private.
+3. Press Enter to cancel or type the exact approval phrase for that target. The command rechecks main, applies only the saved plan and removes its temporary directory on completion. If main advanced, update the checkout and repeat the review. After a live change, verify the provider settings and run `pnpm run check:security`.
+
+| Target | Local access and scope |
+| --- | --- |
+| `github` | Operator `GITHUB_TOKEN` and private `terraform.tfvars`. Recheck unattributed-change approvals after ruleset edits. |
+| `bootstrap/staging`, `bootstrap/production` | Local Google application default credentials and matching workspace and environment tfvars. Review staging first. |
+| `neon/staging`, `neon/production` | `NEON_API_KEY` and `TF_VAR_org_id` for the intended organization. Review staging first. |
+| `porkbun` | Read-only DNS plan using the operator Keychain. Write access remains separate. |
+
+Cloud Run stays in the existing Deploy workflow. Review each pending configuration even if a later push changes a different one.
+
 ## Deployment and access
 
 - **GitHub.** [Rules and environments](./infrastructure/terraform/github) restrict releases to main. Main requires all three CI checks and CodeQL. Branches may lag behind main, so each release tests the combined revision before staging. CI tests the [GitHub configuration](./infrastructure/terraform/github/repository.tf) with mock plans. After merging policy changes, review and apply the GitHub Terraform plan separately from the service release. CodeQL uses GitHub's default setup for Actions and JavaScript/TypeScript. Secret scanning, push protection, Dependabot alerts and dependency review are enabled. Actions run with read-only defaults, an allowlist and a [dependency lock](./.github/workflows/actions.lock). First-time contributors need workflow approval. Default retention is 90 days. Recheck approval requirements for unattributed changes after ruleset edits because the provider omits that flag.

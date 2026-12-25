@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  appendFileSync,
   copyFileSync,
   cpSync,
   mkdirSync,
@@ -9,6 +10,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { changedRoots, roots, summary } from "./infra-changes.mjs";
+
+const [mode, base] = process.argv.slice(2);
+const selected = mode === "--since" ? changedRoots(base) : roots;
 
 execFileSync("bash", ["scripts/test-cloud-run-drift.sh"], { stdio: "inherit" });
 
@@ -29,7 +35,8 @@ try {
     });
   }
   // Provider tests must never auto-load live tfvars, credentials or state.
-  for (const dir of ["bootstrap", "service", "neon", "github", "porkbun"]) {
+  for (const dir of selected) {
+    workspace = "default";
     const source = join(root, dir);
     const copy = join(data, dir);
     mkdirSync(copy);
@@ -54,4 +61,11 @@ try {
   }
 } finally {
   rmSync(data, { recursive: true, force: true });
+}
+
+if (mode === "--since") {
+  const report = summary(base, selected);
+  console.log(report);
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
 }

@@ -1,0 +1,38 @@
+name: Infrastructure review
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Full commit SHA before the earliest change to review
+        required: true
+        type: string
+
+# Live state and provider credentials stay on the operator Mac.
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/node-version.sh > .ci-node-version
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .ci-node-version
+          package-manager-cache: false
+      - name: Install digest-pinned Terraform
+        run: bash scripts/ci-terraform.sh
+      - name: Test changed configurations and list operator commands
+        env:
+          BASE: ${{ inputs.base || github.event.before }}
+        run: node scripts/check-infra.mjs --since "$BASE"

@@ -58,7 +58,7 @@ jobs:
           docker run --rm --network none --read-only --cap-drop=ALL \
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
             "$linter" \
-            /workflows/availability.yml /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
+            /workflows/availability.yml /workflows/ci.yml /workflows/infrastructure.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
       - &node-pin
         name: Read the exact Node version from the pinned image
         run: bash scripts/node-version.sh > .ci-node-version

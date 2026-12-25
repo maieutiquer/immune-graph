@@ -88,6 +88,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run db:check` | Validate [migration history](./apps/web/drizzle) and check for uncommitted schema changes. Generate changes with `pnpm run db:generate --name=<label>` and review the SQL. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |
 | `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Use authenticated GitHub CLI access for the full check. Add `--mac` on the backup Mac. The daily workflow runs the `--public` subset. |
+| `pnpm infra:review <base-sha> <target>` | [Review a live Terraform plan](./HOSTING.md#infrastructure-review) on the operator Mac. Keeping state and approval local lets CI check changes without repository admin or cloud administrator credentials. |
 | `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
 [CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Every PR must pass Application, Terraform, Image and desktop Chrome, and CodeQL. Independent PRs can merge without refreshing every branch as main advances. Rebase overlapping work before merging because two passing PRs can still break each other.
