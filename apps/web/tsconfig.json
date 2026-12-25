@@ -2,6 +2,7 @@
   "extends": "@repo/typescript-config/react-library.json",
   "include": [
     "*.ts",
+    "server.mjs",
     "app/**/*",
     "tests/**/*",
     "scripts/**/*.ts",
@@ -11,6 +12,8 @@
   ],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
     "types": ["node", "vite/client"],
     "module": "ES2022",
     "moduleResolution": "bundler",

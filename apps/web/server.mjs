@@ -1,3 +1,4 @@
+import { writeSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { createRequestHandler } from "@react-router/express";
@@ -5,7 +6,36 @@ import compression from "compression";
 import express from "express";
 import onHeaders from "on-headers";
 
-import { hostedOrigin } from "./app/origin.server.ts";
+// Do not inspect a thrown value or resume execution after an uncaught error.
+// A synchronous write survives immediate exit even when stderr is a pipe.
+function fatal() {
+  try {
+    writeSync(
+      2,
+      '{"severity":"ERROR","event":"atlas_error","message":"Fatal server error","operation":"http"}\n',
+    );
+  } finally {
+    process.exit(1);
+  }
+}
+process.on("uncaughtException", fatal);
+process.on("unhandledRejection", fatal);
+
+// The generated module exists only after the build. Check the listener against
+// the source contract even in a clean checkout, then exercise the real image.
+/** @type {import("react-router").ServerBuild & {
+ *   entry: { module: { httpRuntime: typeof import("./app/entry.server").httpRuntime } }
+ * }} */
+const build = await import(
+  new URL("./build/server/index.js", import.meta.url).href
+);
+const {
+  closeServices,
+  hostedOrigin,
+  reportIncident,
+  setBaselineHeaders,
+  withRequest,
+} = build.entry.module.httpRuntime;
 
 const { APP_ENV, BETTER_AUTH_URL, HOST, PORT } = process.env;
 const origin = hostedOrigin(APP_ENV);
@@ -14,9 +44,6 @@ if (APP_ENV !== "local" && (!origin || origin !== BETTER_AUTH_URL))
 
 // Use the same immutable build in both environments. Only the configured
 // HTTPS origin can submit actions, regardless of Host or proxy headers.
-const build = await import("./build/server/index.js");
-const { closeServices, reportIncident, setBaselineHeaders, withRequest } =
-  build.entry.module.httpRuntime;
 const publicHost = origin && new URL(origin).host;
 const app = express();
 app.disable("x-powered-by");
@@ -25,12 +52,29 @@ app.use((req, res, next) => {
   // on the wire, including for static responses and early failures.
   onHeaders(res, () => {
     setBaselineHeaders(res);
+    if (!res.hasHeader("Content-Security-Policy"))
+      res.set(
+        "Content-Security-Policy",
+        "default-src 'none'; frame-ancestors 'none'; sandbox",
+      );
+    if (closing) res.set("Connection", "close");
     if (APP_ENV !== "production" || req.hostname !== publicHost)
       res.set("X-Robots-Tag", "noindex");
   });
   next();
 });
-app.use(compression());
+app.use(
+  compression({
+    filter(req, res) {
+      return (
+        !req.path.startsWith("/api/") &&
+        !res.hasHeader("Set-Cookie") &&
+        !/\bprivate\b/i.test(String(res.getHeader("Cache-Control"))) &&
+        compression.filter(req, res)
+      );
+    },
+  }),
+);
 app.use(
   "/assets",
   express.static("build/client/assets", {
@@ -42,7 +86,8 @@ app.use(
 app.use(express.static("build/client", { redirect: false }));
 // Once it finds a file, serve-static forwards failed preconditions and
 // unsatisfiable ranges as errors. Preserve the status and Content-Range.
-app.use((error, _req, res, next) => {
+/** @type {import("express").ErrorRequestHandler} */
+const staticError = (error, _req, res, next) => {
   if (
     !res.headersSent &&
     (error.statusCode === 412 || error.statusCode === 416)
@@ -51,7 +96,8 @@ app.use((error, _req, res, next) => {
     return;
   }
   next(error);
-});
+};
+app.use(staticError);
 
 // Cloud Run already creates request logs. Don't duplicate URLs (including
 // OAuth codes and state) in the container's stdout or error handler.
@@ -70,11 +116,13 @@ app.use(
     mode: "production",
   }),
 );
-app.use((error, _req, res, _next) => {
+/** @type {import("express").ErrorRequestHandler} */
+const httpError = (error, _req, res, _next) => {
   reportIncident("atlas_error", "http", error);
   if (res.headersSent) res.destroy();
   else res.set("Cache-Control", "no-store").status(500).end();
-});
+};
+app.use(httpError);
 
 const server = createServer(
   {
