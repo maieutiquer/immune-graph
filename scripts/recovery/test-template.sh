@@ -181,7 +181,12 @@ unset -f docker date
 
 # Restore the selected rows, check the exact replacement marker, then rehearse
 # post-snapshot deletions and revocations on an isolated whole-database restore.
-docker exec "$db" psql -X -U postgres -c 'TRUNCATE "user" CASCADE'
+docker exec -i "$db" psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+TRUNCATE "user" CASCADE;
+ALTER ROLE immune_routes_app SET statement_timeout = '8s';
+ALTER ROLE immune_routes_app SET lock_timeout = '4s';
+ALTER ROLE immune_routes_app SET idle_in_transaction_session_timeout = '15s';
+SQL
 "$work/age" -d -i "$dir/identity.txt" "$archive" |
   docker exec -i "$db" pg_restore -U immune_routes_app -d postgres --data-only --single-transaction
 {
@@ -202,7 +207,15 @@ INSERT INTO passkey (id,"userId","publicKey","credentialID",counter,"deviceType"
 INSERT INTO session (id,"expiresAt",token,"updatedAt","userId") VALUES ('s',now(),'old',now(),'r');
 INSERT INTO verification (id,identifier,value,"expiresAt") VALUES ('v','test','old',now());
 INSERT INTO "rateLimit" (id,key,count,"lastRequest") VALUES ('l','test',1,1);
-CREATE TEMP TABLE recovery_actions (user_id text PRIMARY KEY, action text NOT NULL);
+SQL
+  cat scripts/recovery/begin-reconciliation.sql
+  cat <<'SQL'
+DO $$ BEGIN
+  IF current_setting('idle_in_transaction_session_timeout')::interval <> interval '15 minutes'
+    OR current_setting('statement_timeout')::interval <> interval '5 minutes'
+    OR current_setting('lock_timeout')::interval <> interval '4 seconds'
+  THEN RAISE EXCEPTION 'Unexpected reconciliation limits'; END IF;
+END $$;
 INSERT INTO recovery_actions VALUES ('r','retire-credentials'),('d','delete-user');
 SQL
   cat scripts/recovery/reconcile.sql
