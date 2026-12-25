@@ -15,7 +15,8 @@ locals {
       send_staging     = { subdomain = "send.staging-auth", type = "CNAME", content = "send.forge.rmta.net" }
       dkim_production  = { subdomain = "resend._domainkey.auth", type = "TXT", content = var.txt.dkim_production }
       dkim_staging     = { subdomain = "resend._domainkey.staging-auth", type = "TXT", content = var.txt.dkim_staging }
-      dmarc            = { subdomain = "_dmarc", type = "TXT", content = "v=DMARC1; p=reject; sp=none;" }
+      spf              = { subdomain = "", type = "TXT", content = "v=spf1 -all" }
+      dmarc            = { subdomain = "_dmarc", type = "TXT", content = "v=DMARC1; p=reject; sp=reject;" }
       google           = { subdomain = "", type = "TXT", content = var.txt.google }
     }
   )

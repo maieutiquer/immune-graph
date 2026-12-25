@@ -193,12 +193,53 @@ await check("Cloud Run routing and Google domain ownership", async () => {
   );
 });
 
-// The registrar's default wildcard is outside the application Terraform state.
+// NXDOMAIN and a signed empty answer are both expected. Timeouts, SERVFAIL
+// and other resolver errors must not be mistaken for absence.
+async function optionalRecords(lookup, name) {
+  try {
+    return await lookup(name);
+  } catch (error) {
+    if (error.code === "ENOTFOUND" || error.code === "ENODATA") return [];
+    throw error;
+  }
+}
+
 await check(
-  "Porkbun wildcard parking target",
-  async () =>
-    (await resolveCname("*." + domain)).join() === "pixie.porkbun.com",
+  "Undefined subdomains have no wildcard web destination",
+  async () => {
+    const unused = `check-${Date.now()}.${domain}`;
+    const results = await Promise.all(
+      [resolve4, resolve6, resolveCname].map((lookup) =>
+        optionalRecords(lookup, unused),
+      ),
+    );
+    return results.every((records) => records.length === 0);
+  },
 );
+
+for (const protocol of ["https", "http"]) {
+  await check(
+    `${protocol} www preserves paths and queries in one permanent redirect`,
+    async () => {
+      const path = "/mark.svg?step=3&view=anatomy";
+      // Inspect the first hop without following an unexpected destination.
+      const response = await fetch(`${protocol}://www.${domain}${path}`, {
+        method: "HEAD",
+        redirect: "manual",
+        signal: AbortSignal.timeout(15000),
+      });
+      return (
+        response.status === 301 &&
+        response.headers.get("location") === `https://${domain}${path}`
+      );
+    },
+  );
+}
+
+await check("Root SPF authorizes no senders", async () => {
+  const records = (await txt(domain)).filter((s) => /^v=spf1\b/i.test(s));
+  return records.length === 1 && records[0] === "v=spf1 -all";
+});
 
 const identities = [
   "PROJECT_ID",
@@ -261,7 +302,7 @@ for (const target of ["staging", "production"]) {
       },
     );
   await check(
-    host + " HTTPS, anti-framing, MIME and referrer headers",
+    host + " HTTPS, HSTS, anti-framing, MIME and referrer headers",
     async () => {
       const { status, headers } = await request(
         "https://" + host + "/",
@@ -269,6 +310,7 @@ for (const target of ["staging", "production"]) {
       );
       return (
         status === 200 &&
+        headers.get("strict-transport-security") === "max-age=31536000" &&
         headers
           .get("content-security-policy")
           ?.includes("frame-ancestors 'none'") &&
@@ -361,19 +403,20 @@ await check(
   },
 );
 await check(
-  "DMARC requests root rejection and leaves subdomains unenforced",
+  "DMARC requests rejection for root and subdomains without sender overrides",
   async () => {
     const records = (await txt("_dmarc." + domain)).filter((s) =>
       s.startsWith("v=DMARC1;"),
     );
-    const policy = records[0]?.match(
-      /;\s*p=(none|quarantine|reject)\s*(?:;|$)/,
-    )?.[1];
-    console.log("INFO root DMARC", policy ?? "unknown");
+    const overrides = await Promise.all(
+      ["auth", "staging-auth"].map((host) =>
+        optionalRecords(txt, `_dmarc.${host}.${domain}`),
+      ),
+    );
     return (
       records.length === 1 &&
-      policy === "reject" &&
-      /;\s*sp=none\s*(?:;|$)/.test(records[0])
+      records[0] === "v=DMARC1; p=reject; sp=reject;" &&
+      overrides.every((answers) => !answers.some((s) => /^v=DMARC1;/i.test(s)))
     );
   },
 );

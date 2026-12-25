@@ -2,6 +2,17 @@
 
 An interactive immunology atlas. Follow one protein from B-cell capture to recognition by a helper T cell, inspect the evidence behind each interaction and try the quiz. The drawings are schematic. Independent [scientific review](./packages/knowledge-base/README.md) is pending.
 
+[Explore the atlas](https://immuneroutes.org/) · [Try a shared view](https://www.immuneroutes.org/?step=4&view=anatomy) · [See the release pipeline](https://github.com/maieutiquer/immune-graph/actions/workflows/deploy.yml) · [Review the security controls](./HOSTING.md)
+
+## Engineering highlights
+
+| Design decision | What you can verify |
+| --- | --- |
+| Share a view without sharing an account | [URL state](./apps/web/app/journey.ts) preserves the scene, selection and return step. [Chrome tests](./apps/web/tests/atlas.spec.ts) exercise deep links, keyboard controls, zoom and recovery after a failed quiz request. |
+| Keep private actions bound to the person who opened the dialog | [Session checks](./apps/web/app/auth.server.ts) reject stale saves and passkey changes. [Two-tab tests](./apps/web/tests/account.spec.ts) switch accounts mid-session and check that bookmarks stay separate. |
+| Deploy the exact image that passed tests | [CI](./.github/workflows/ci.yml) runs Chrome against the Linux container. [Promotion](./scripts/promote.sh) exercises a tagged Cloud Run revision with zero normal traffic before the service switches. |
+| Prove the data can be recovered | [Restore drills](./scripts/recovery/README.md) load encrypted account data into disposable PostgreSQL with the real schema, journal, constraints and restricted grants. Sessions and one-time codes stay out of the backup. |
+
 ## Run locally
 
 Use [Node.js 26](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. To match CI exactly with fnm, run `fnm use --install-if-missing "$(bash scripts/node-version.sh)"`. Start Docker with Compose v2 or newer. [Install pnpm](https://pnpm.io/installation) if needed. No hosted credentials are required.
