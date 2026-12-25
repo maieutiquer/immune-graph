@@ -30,6 +30,21 @@ Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [mol
 
 Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://www.immuneroutes.org) support verified email signup. Google sign-in uses only basic identity scopes, which [Google exempts from the test-user list](https://support.google.com/cloud/answer/15549945) while the apps are in Testing. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
+### Optional Codex tools
+
+Configure these MCP servers [per user](https://developers.openai.com/codex/config-basic/) so the same setup works across checkouts. Neither server is required for development or CI.
+
+```sh
+codex mcp add context7 --url https://mcp.context7.com/mcp
+codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@1.17.0 --headless --isolated --no-usage-statistics --no-performance-crux
+codex mcp list
+```
+
+- [Context7](https://context7.com/docs/clients/codex) receives documentation queries. Keep them free of secrets and private code. Complete the browser sign-in if prompted.
+- [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp) launches headless Chrome with a temporary profile. The flags disable usage statistics and CrUX lookups. Use it to inspect the local atlas without sharing your everyday browser session.
+
+In a new Codex session, ask Context7 to resolve React and look up `useState`. With `pnpm dev` running, ask Chrome DevTools to open the printed local URL and report the page title and any console errors.
+
 ## Architecture
 
 React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
