@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import test from "node:test";
 
 import { Client } from "pg";
@@ -19,18 +29,14 @@ assert.ok(owner.hostname === "127.0.0.1" && runtime.host === owner.host);
 assert.equal(owner.username, "immune_graph_local");
 assert.equal(runtime.username, "immune_graph_app");
 
-function migrate(error?: RegExp) {
-  const result = spawnSync(
-    process.execPath,
-    ["apps/web/scripts/migrate.ts", "local"],
-    {
-      env: {
-        ...process.env,
-        DATABASE_URL: owner.href,
-        IG_APP_PASSWORD: runtime.password,
-      },
+function migrate(error?: RegExp, script = "apps/web/scripts/migrate.ts") {
+  const result = spawnSync(process.execPath, [script, "local"], {
+    env: {
+      ...process.env,
+      DATABASE_URL: owner.href,
+      IG_APP_PASSWORD: runtime.password,
     },
-  );
+  });
   assert.equal(result.status, error ? 1 : 0, "Unexpected migration result");
   assert.equal(result.stdout.length, 0);
   if (error)
@@ -57,6 +63,8 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
   process.env.DATABASE_URL = runtime.href;
   const { pool: app } = getServices();
   t.after(() => app.end());
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
   assert.equal((await readiness()).status, 200);
   const history = async () =>
     (
@@ -137,6 +145,7 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
   ]) {
     await t.test(`readiness and migration reject ${change}`, async () => {
       await operator.query(change);
+      now += 2000; // Expire the last healthy probe before checking drift.
       try {
         const response = await readiness();
         assert.equal(response.status, 503);
@@ -148,10 +157,46 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
       assert.equal((await readiness()).status, 200);
     });
   }
+  // Append a migration in a private copy without changing the checked-in history.
+  const fixture = mkdtempSync(join(tmpdir(), "ig-upgrade-"));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const script = join(fixture, "scripts", "migrate.ts");
+  await t.test(
+    "upgrades grant only declared tables and reject existing permission drift",
+    async () => {
+      for (const dir of ["app", "node_modules"])
+        symlinkSync(resolve("apps/web", dir), join(fixture, dir), "dir");
+      cpSync("apps/web/package.json", join(fixture, "package.json"));
+      cpSync("apps/web/drizzle", join(fixture, "drizzle"), { recursive: true });
+      const upgrade = join(fixture, "drizzle", "20990101000000_upgrade");
+      mkdirSync(upgrade);
+      writeFileSync(
+        join(upgrade, "migration.sql"),
+        `CREATE TABLE "rateLimit" (LIKE previous_limits INCLUDING ALL);
+--> statement-breakpoint
+CREATE TABLE private_data (id text PRIMARY KEY);`,
+      );
+      cpSync("apps/web/scripts/migrate.ts", script);
+      await operator.query('ALTER TABLE "rateLimit" RENAME TO previous_limits');
+      await operator.query("REVOKE DELETE ON account FROM immune_graph_app");
+      migrate(/runtime permissions or schema/, script);
+      assert.deepEqual(await history(), before);
+      await operator.query("GRANT DELETE ON account TO immune_graph_app");
+      migrate(undefined, script);
+      assert.equal((await history()).length, before.length + 1);
+      now += 2000;
+      assert.equal((await readiness()).status, 200);
+      const access = await app.query(
+        "SELECT has_table_privilege('private_data', 'SELECT,INSERT,UPDATE,DELETE') AS allowed",
+      );
+      assert.equal(access.rows[0].allowed, false);
+    },
+  );
+
   await operator.query(
     "UPDATE drizzle.__drizzle_migrations SET hash='unexpected'",
   );
-  migrate(/history differs/);
+  migrate(/history differs/, script);
   await operator.query("ALTER SCHEMA drizzle RENAME TO missing_history");
-  migrate(/without a migration journal/);
+  migrate(/without a migration journal/, script);
 });

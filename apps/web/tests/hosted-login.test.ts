@@ -3,11 +3,25 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 
 import { createServices, getServices } from "../app/auth.server.ts";
-import { action } from "../app/routes/auth.ts";
+import { setResponseHeaders } from "../app/response-headers.server.ts";
+import { action, loader } from "../app/routes/auth.ts";
 
 const secret = randomBytes(32).toString("hex");
 const production = "https://immuneroutes.org";
 const staging = "https://staging.immuneroutes.org";
+
+function checkHeaders(headers: Headers, kind: "html" | "account" = "account") {
+  assert.equal(headers.get("strict-transport-security"), "max-age=31536000");
+  assert.equal(headers.get("x-content-type-options"), "nosniff");
+  assert.equal(
+    headers.get("referrer-policy"),
+    kind === "html" ? "strict-origin-when-cross-origin" : "no-referrer",
+  );
+  assert.equal(
+    headers.get("cache-control"),
+    kind === "html" ? "no-store" : "private, no-store",
+  );
+}
 
 function configure(environment: string, settings: object) {
   const baseURL = environment === "staging" ? staging : production;
@@ -25,6 +39,98 @@ function configure(environment: string, settings: object) {
 }
 
 for (const target of ["staging", "production"]) {
+  await test(
+    target +
+      " protects Google sign-in and sends callback failures to the login dialog",
+    async (t) => {
+      configure(target, { secret });
+      const html = new Headers();
+      setResponseHeaders(html, "html");
+      checkHeaders(html, "html");
+      const services = createServices();
+      const { baseURL, auth, pool } = services;
+      t.after(() => pool.end());
+      const cookies = [
+        "first=1; HttpOnly; Secure",
+        "second=2; HttpOnly; Secure",
+      ];
+      let response = Response.json({ url: "https://accounts.google.com/" });
+      for (const cookie of cookies)
+        response.headers.append("Set-Cookie", cookie);
+      const handler = t.mock.method(auth, "handler", async () => response);
+      let blocked = false;
+      t.mock.method(services, "guard", async () =>
+        blocked ? Response.json(null, { status: 429 }) : undefined,
+      );
+      const path = "sign-in/social";
+      const request = new Request(baseURL + "/api/auth/" + path, {
+        method: "POST",
+        headers: { origin: baseURL, "content-type": "application/json" },
+        body: JSON.stringify({ provider: "google", disableRedirect: true }),
+      });
+      const social = await action(
+        { request, params: { "*": path } } as Parameters<typeof action>[0],
+        () => services,
+      );
+      checkHeaders(social.headers);
+      assert.deepEqual(social.headers.getSetCookie(), cookies);
+      assert.deepEqual(await social.json(), {
+        url: "https://accounts.google.com/",
+      });
+
+      const callback = async (location: string) => {
+        const callbackRequest = new Request(
+          baseURL + "/api/auth/callback/google",
+          {
+            headers: {
+              Host: "unrelated.invalid",
+              "X-Forwarded-Host": "unrelated.invalid",
+            },
+          },
+        );
+        const result = await loader(
+          {
+            request: callbackRequest,
+            params: { "*": "callback/google" },
+          } as Parameters<typeof loader>[0],
+          () => services,
+        );
+        checkHeaders(result.headers);
+        assert.equal(result.status, 302);
+        assert.equal(result.headers.get("location"), baseURL + location);
+        assert.equal(result.body, null);
+        return result;
+      };
+      response = new Response(null, {
+        status: 302,
+        headers: { Location: "/?step=3" },
+      });
+      for (const cookie of cookies)
+        response.headers.append("Set-Cookie", cookie);
+      assert.deepEqual(
+        (await callback("/?step=3")).headers.getSetCookie(),
+        cookies,
+      );
+      for (response of [
+        Response.redirect(baseURL + "/?error=denied&error_description=private"),
+        Response.redirect("https://unrelated.invalid"),
+        Response.json(null, { status: 400 }),
+      ])
+        await callback("/?error=login");
+      const count = handler.mock.callCount();
+      blocked = true;
+      await callback("/?error=login");
+      assert.equal(handler.mock.callCount(), count);
+      blocked = false;
+      handler.mock.mockImplementation(() => {
+        throw new Error("unavailable");
+      });
+      const incidents = t.mock.method(console, "error", () => {});
+      await callback("/?error=login");
+      assert.equal(incidents.mock.callCount(), 1);
+    },
+  );
+
   await test(target + " account email subjects", async (t) => {
     configure(target, {
       secret,
@@ -149,6 +255,7 @@ await test("Google-only mode blocks all credential and code requests before data
       params: { "*": path },
     } as Parameters<typeof action>[0]);
     assert.equal(result.status, 404, path);
+    checkHeaders(result.headers);
   }
   await getServices().pool.end();
 });

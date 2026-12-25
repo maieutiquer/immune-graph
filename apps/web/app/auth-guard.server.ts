@@ -5,6 +5,7 @@ import { lt, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { reportIncident } from "./report.server.ts";
+import { reply } from "./response-headers.server.ts";
 import { rateLimit } from "./schema.server.ts";
 
 const minute = 60_000;
@@ -33,10 +34,7 @@ function destination(email: string) {
 }
 
 function reject(status: number) {
-  return Response.json(null, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return reply(null, status);
 }
 
 // Also bound chunked requests. Leave the original stream intact for Better Auth.

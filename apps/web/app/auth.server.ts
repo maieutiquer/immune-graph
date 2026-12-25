@@ -12,6 +12,7 @@ import { authFields, passkeyPlugin } from "./auth-config.server.ts";
 import { createAuthGuard } from "./auth-guard.server.ts";
 import { hostedOrigin } from "./origin.server.ts";
 import { reportIncident } from "./report.server.ts";
+import { reply } from "./response-headers.server.ts";
 import * as schema from "./schema.server.ts";
 
 const relations = defineRelations(schema, (r) => ({
@@ -254,12 +255,7 @@ export function getServices() {
   return (services ??= createServices());
 }
 
-export function reply(data: unknown, status = 200) {
-  return Response.json(data, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
-}
+export { reply };
 
 export function isSameOrigin(request: Request, baseURL: string) {
   return request.headers.get("Origin") === baseURL;

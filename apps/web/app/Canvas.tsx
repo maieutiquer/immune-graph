@@ -94,13 +94,13 @@ function Stage({
 }) {
   const [zoom, setZoom] = useState(100);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   function scale(n: number) {
     setZoom(n);
     setPan({ x: 0, y: 0 });
   }
   function move(e: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return;
+    if (drag.current?.pointerId !== e.pointerId) return;
     const box = e.currentTarget;
     const clamp = (n: number, bound: number) =>
       Math.max(-bound, Math.min(n, bound));
@@ -121,13 +121,30 @@ function Stage({
         className="viewport"
         style={zoom > 100 ? { cursor: "grab", touchAction: "none" } : undefined}
         onPointerDown={(e) => {
-          if (zoom <= 100 || (e.target as Element).closest("[role=button]"))
+          // Capturing a pointer also redirects its click. Only pan from the
+          // background, leaving both controls and their artwork interactive.
+          if (
+            zoom <= 100 ||
+            !e.isPrimary ||
+            e.button !== 0 ||
+            (e.target as Element).closest("[role=button], [data-inspect]")
+          )
             return;
-          drag.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+          drag.current = {
+            pointerId: e.pointerId,
+            x: e.clientX - pan.x,
+            y: e.clientY - pan.y,
+          };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={move}
-        onLostPointerCapture={() => (drag.current = null)}
+        onLostPointerCapture={(e) => {
+          if (
+            e.target === e.currentTarget &&
+            drag.current?.pointerId === e.pointerId
+          )
+            drag.current = null;
+        }}
       >
         <div
           className="diagram"

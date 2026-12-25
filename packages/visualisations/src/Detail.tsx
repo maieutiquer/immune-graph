@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type KeyboardEvent, useId } from "react";
 
 import { Artwork } from "./Artwork.js";
 import { amber, aqua, lilac } from "./artwork/Molecules.js";
@@ -88,7 +88,31 @@ function Definitions() {
   );
 }
 
-// Each label is also the keyboard target for the corresponding illustration.
+// Labels provide keyboard access to the matching pointer targets. The two
+// highlighted cells in Anatomy are themselves buttons, without extra callouts.
+function artworkTarget(id: string, inspect: DetailProps["inspect"]) {
+  return {
+    "data-inspect": id,
+    cursor: "pointer",
+    onClick: () => inspect(id),
+  };
+}
+
+function control(id: string, text: string, inspect: DetailProps["inspect"]) {
+  return {
+    ...artworkTarget(id, inspect),
+    role: "button",
+    "aria-label": text,
+    tabIndex: 0,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        inspect(id);
+      }
+    },
+  };
+}
+
 function Label({
   id,
   text,
@@ -109,19 +133,7 @@ function Label({
   inspect: DetailProps["inspect"];
 }) {
   return (
-    <g
-      className="ig-callout"
-      role="button"
-      aria-label={text}
-      tabIndex={0}
-      onClick={() => inspect(id)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          inspect(id);
-        }
-      }}
-    >
+    <g className="ig-callout" {...control(id, text, inspect)}>
       {line && (
         <path
           d={line}
@@ -187,7 +199,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           d="M543 165C588 229 463 237 513 352C551 439 358 434 329 321C309 255 364 252 411 232C467 207 492 101 543 165"
           fill="url(#ig-t-halo)"
         />
-        <g onClick={() => inspect("location")} cursor="pointer">
+        <g {...artworkTarget("location", inspect)}>
           {(
             [
               [309, 182, 55, 43, -35],
@@ -238,23 +250,19 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           stroke="#eef4ff"
           strokeOpacity=".25"
         />
-        <Artwork
-          name="bcell"
-          size={44}
-          x={372}
-          y={182}
-          cursor="pointer"
-          onClick={() => inspect("bcell")}
-        />
-        <Artwork
-          name="tcell"
-          size={44}
-          x={396}
-          y={214}
-          cursor="pointer"
-          onClick={() => inspect("tcell")}
-        />
       </g>
+      {(
+        [
+          ["bcell", "B cell", 372, 182],
+          ["tcell", "Helper T cell", 396, 214],
+        ] as const
+      ).map(([id, label, x, y]) => (
+        <g key={id} className="ig-cell" {...control(id, label, inspect)}>
+          <title>{label}</title>
+          <Artwork name={id} size={44} x={x} y={y} />
+          <circle cx={x + 22} cy={y + 22} r="22" fill="transparent" />
+        </g>
+      ))}
       <Label
         inspect={inspect}
         id="location"
@@ -341,10 +349,10 @@ function Display({
 }) {
   return (
     <g transform={`translate(${x} 280)`}>
-      <g onClick={() => inspect("mhc")} cursor="pointer">
+      <g {...artworkTarget("mhc", inspect)}>
         <Artwork name="mhc" />
       </g>
-      <g onClick={() => inspect("peptide")} cursor="pointer">
+      <g {...artworkTarget("peptide", inspect)}>
         <Artwork name="peptide" transform="translate(177 0)" />
       </g>
     </g>
@@ -360,8 +368,7 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
         <Display x={236} inspect={inspect} />
         <g
           transform="translate(605 280) scale(-1 1)"
-          onClick={() => inspect("tcr")}
-          cursor="pointer"
+          {...artworkTarget("tcr", inspect)}
         >
           <Artwork name="tcr" />
         </g>
@@ -423,11 +430,7 @@ function Capture({ inspect }: Pick<DetailProps, "inspect">) {
     <>
       <g aria-hidden="true">
         <Membrane edge={238} type="b" />
-        <g
-          transform="translate(238 280)"
-          onClick={() => inspect("bcr")}
-          cursor="pointer"
-        >
+        <g transform="translate(238 280)" {...artworkTarget("bcr", inspect)}>
           <Artwork name="bcr" />
         </g>
         <Artwork
@@ -435,8 +438,7 @@ function Capture({ inspect }: Pick<DetailProps, "inspect">) {
           x={478}
           y={48}
           size={234}
-          onClick={() => inspect("antigen")}
-          cursor="pointer"
+          {...artworkTarget("antigen", inspect)}
         />
       </g>
       <Label
@@ -477,7 +479,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
     <>
       <g aria-hidden="true">
         <Membrane edge={462} type="b" />
-        <g cursor="pointer" onClick={() => inspect("processing")}>
+        <g {...artworkTarget("processing", inspect)}>
           <circle
             cx="227"
             cy="270"
@@ -598,7 +600,8 @@ export default function Detail({ view, step, inspect }: DetailProps) {
         {description} Schematic, not to scale. Select a label to inspect it.
       </desc>
       <style>{`
-        .ig-callout { cursor: pointer; outline: none; }
+        .ig-callout, .ig-cell { outline: none; }
+        .ig-cell:is(:hover, :focus-visible) > circle { stroke: #eef4ff; stroke-width: 3; }
         .ig-callout:is(:hover, :focus-visible) rect { stroke: #eef4ff; stroke-width: 2.5; stroke-opacity: 1; fill: #203350; }
         .ig-callout:is(:hover, :focus-visible) path { stroke-width: 3; }
       `}</style>

@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { createAuthGuard } from "../app/auth-guard.server.ts";
 import { createServices } from "../app/auth.server.ts";
+import { action } from "../app/routes/auth.ts";
 
 await test("verification and recovery codes are single use, and resetting revokes old sessions", async (t) => {
   assert.equal(
@@ -49,10 +50,11 @@ await test("verification and recovery codes are single use, and resetting revoke
     return otp;
   }
 
-  const { auth, pool, baseURL, guard } = createServices({
+  const services = createServices({
     resendKey: "fake",
     from: "noreply@example.org",
   });
+  const { pool, baseURL } = services;
   t.after(() => pool.end());
   const permissions = await pool.query(`SELECT current_user AS role,
     has_schema_privilege('public','CREATE') AS "canCreate", rolsuper
@@ -80,29 +82,36 @@ await test("verification and recovery codes are single use, and resetting revoke
       },
       body: JSON.stringify({ email, ...data }),
     });
-    const response =
-      (await guard(request, path, { email, ...data })) ??
-      (await auth.handler(request));
+    const response = await action(
+      { request, params: { "*": path } } as Parameters<typeof action>[0],
+      () => services,
+    );
     assert.equal(response.status, status, `Unexpected status for ${path}`);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.has("strict-transport-security"), false);
+    assert.deepEqual(
+      await response.json(),
+      status === 200 ? { ok: true } : null,
+    );
     return response.headers
       .getSetCookie()
       .map((line: string) => line.split(";")[0])
       .join("; ");
   }
   async function signedIn(cookie: string) {
-    const response = await auth.handler(
-      new Request(`${baseURL}/api/auth/get-session`, {
+    const session = await services.accountSession(
+      new Request(`${baseURL}/api/account`, {
         headers: {
           Cookie: cookie,
           Origin: baseURL,
           "X-Forwarded-For": signupIP,
         },
       }),
+      false,
     );
-    assert.equal(response.status, 200);
-    const session = (await response.json()) as {
-      user: { email: string };
-    } | null;
+    assert.ok(!(session instanceof Response));
     return session?.user.email === email;
   }
 
@@ -112,8 +121,15 @@ await test("verification and recovery codes are single use, and resetting revoke
     200,
   );
   assert.ok(!signup.includes("session_token="));
-  assert.ok(code, "Sign-up should send a verification email");
+  takeCode();
   await post("sign-in/email", { password }, 403);
+  await post("email-otp/send-verification-otp", { type: "sign-in" }, 400);
+  assert.equal(code, undefined);
+  await post(
+    "email-otp/send-verification-otp",
+    { type: "email-verification" },
+    200,
+  );
   const verify = { otp: takeCode() };
   const stored = await pool.query(
     "SELECT value FROM verification WHERE identifier LIKE $1",
@@ -127,6 +143,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     ),
     "Raw OTP stored",
   );
+  await post("email-otp/verify-email", { otp: 123456 }, 400);
   const verified = await post("email-otp/verify-email", verify, 200);
   assert.ok(!verified.includes("session_token="));
   await post("email-otp/verify-email", verify, 400);
@@ -135,6 +152,12 @@ await test("verification and recovery codes are single use, and resetting revoke
 
   await post("email-otp/request-password-reset", {}, 200, recoveryIP);
   const reset = { otp: takeCode(), password: newPassword };
+  await post(
+    "email-otp/reset-password",
+    { ...reset, otp: "12345" },
+    400,
+    recoveryIP,
+  );
   await post("email-otp/reset-password", reset, 200, recoveryIP);
   await post("email-otp/reset-password", reset, 400, recoveryIP);
   assert.ok(!(await signedIn(session)), "Old session survived password reset");

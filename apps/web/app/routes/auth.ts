@@ -5,27 +5,52 @@ import {
   reply,
   unavailable,
 } from "../auth.server.ts";
+import { hostedOrigin } from "../origin.server.ts";
 import { handlePasskey } from "../passkey.server.ts";
+import { reportIncident } from "../report.server.ts";
+import { setResponseHeaders } from "../response-headers.server.ts";
 import type { Route } from "./+types/auth";
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader(
+  { request, params }: Route.LoaderArgs,
+  services = getServices,
+) {
   if (params["*"]?.startsWith("passkey/"))
     return handlePasskey(request, params["*"]);
   if (params["*"] !== "callback/google") return reply(null, 404);
+  // This is a browser navigation. Route every failure back to the sign-in
+  // dialog without forwarding provider error details or exposing JSON.
+  const headers = new Headers({
+    Location: (hostedOrigin(process.env.APP_ENV) ?? "") + "/?error=login",
+  });
+  setResponseHeaders(headers, "account");
   try {
-    const { auth, baseURL, guard } = getServices();
+    const { auth, baseURL, guard } = services();
     const blocked = await guard(request, params["*"]);
-    if (blocked) return blocked;
-    const response = await auth.handler(request);
-    if (!response.ok && !response.headers.get("Location"))
-      return Response.redirect(baseURL + "/?error=login");
-    return response;
+    if (!blocked) {
+      const response = await auth.handler(request);
+      for (const cookie of response.headers.getSetCookie())
+        headers.append("Set-Cookie", cookie);
+      const location = response.headers.get("Location");
+      if (response.status >= 300 && response.status < 400 && location) {
+        const destination = new URL(location, baseURL);
+        if (
+          destination.origin === baseURL &&
+          !destination.searchParams.has("error")
+        )
+          headers.set("Location", destination.href);
+      } else if (response.status >= 500) reportIncident("auth_service_error");
+    }
   } catch {
-    return unavailable();
+    reportIncident("auth_service_error");
   }
+  return new Response(null, { status: 302, headers });
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export async function action(
+  { request, params }: Route.ActionArgs,
+  services = getServices,
+) {
   const path = params["*"];
   if (path?.startsWith("passkey/")) return handlePasskey(request, path);
   if (
@@ -44,7 +69,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   )
     return reply(null, 404);
   try {
-    const { auth, accountSession, baseURL, guard, methods } = getServices();
+    const { auth, accountSession, baseURL, guard, methods } = services();
     if (
       (path === "sign-in/email" || path === "sign-up/email") &&
       !methods.passwordLogin
@@ -83,7 +108,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     const response = await auth.handler(request);
     if (response.status >= 500) return unavailable();
     if (!response.ok) return reply(null, response.status);
-    if (params["*"] === "sign-in/social") return response;
+    if (path === "sign-in/social") {
+      const result = new Response(response.body, response);
+      setResponseHeaders(result.headers, "account");
+      return result;
+    }
     // Keep session tokens in HttpOnly cookies, never in the browser's JSON.
     const result = reply({ ok: true });
     for (const cookie of response.headers.getSetCookie())

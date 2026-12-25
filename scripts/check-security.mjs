@@ -361,7 +361,7 @@ await check(
   },
 );
 await check(
-  "DMARC rejects root spoofing and monitors sender subdomains",
+  "DMARC requests root rejection and leaves subdomains unenforced",
   async () => {
     const records = (await txt("_dmarc." + domain)).filter((s) =>
       s.startsWith("v=DMARC1;"),

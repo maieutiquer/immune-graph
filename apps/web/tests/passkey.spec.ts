@@ -64,10 +64,26 @@ test("enroll, sign in and revoke a discoverable passkey with a virtual authentic
   const account = page.getByRole("dialog", { name: "Your account" });
   const manage = account.getByRole("button", { name: "Manage passkeys" });
   await manage.click();
+  // Cancel the first browser prompt, then retry with the real virtual device.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.credentials, "create", {
+      configurable: true,
+      value: async () => {
+        Reflect.deleteProperty(navigator.credentials, "create");
+        throw new DOMException("Cancelled", "NotAllowedError");
+      },
+    });
+  });
+  const add = account.getByRole("button", { name: "Add a passkey" });
+  await add.click();
+  await expect(account.getByRole("alert")).toContainText(
+    "Couldn’t add a passkey",
+  );
+  await expect(account.getByText(/Passkey added/)).toHaveCount(0);
   const registration = page.waitForResponse(
     "**/api/auth/passkey/generate-register-options",
   );
-  await account.getByRole("button", { name: "Add a passkey" }).click();
+  await add.click();
   const options = await registration;
   expect(options.status()).toBe(200);
   expect(options.headers()["cache-control"]).toContain("no-store");
