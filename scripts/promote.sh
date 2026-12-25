@@ -4,6 +4,7 @@ set -euo pipefail
 umask 077
 : "${TF_VAR_environment:?}" "${TF_VAR_image:?}" "${TF_VAR_database_secret_version:?}"
 : "${TF_VAR_auth_secret_version:?}" "${TF_VAR_google_oauth_secret_version:?}"
+: "${TF_VAR_project_id:?}" "${TF_VAR_region:?}" "${BOOTSTRAP:?}" "${ROLLBACK:?}"
 TF_DATA_DIR=$(mktemp -d)
 export TF_DATA_DIR
 trap 'rm -rf "$TF_DATA_DIR"' EXIT
@@ -30,54 +31,114 @@ make_plan() {
     (.variables.google_oauth_secret_version.value | tostring) == $googleVersion and
     .planned_values.outputs.public_host.value == $host and
     .planned_values.outputs.cloud_run_url.value == $runURL and
-    all(.resource_changes[]?; (.change.actions | index("delete")) == null)' "$TF_DATA_DIR/plan.json" >/dev/null
+    .variables.image.value == $ENV.TF_VAR_image and
+    .planned_values.outputs.deployed_image.value == $ENV.TF_VAR_image and
+    ([.resource_changes[] | select(.mode == "managed")] |
+      length == 1 and
+      .[0].address == "google_cloud_run_v2_service.app" and
+      (.[0].change.after |
+        .name == "immune-routes" and
+        .project == $ENV.TF_VAR_project_id and .location == $ENV.TF_VAR_region and
+        (.template | length) == 1 and
+        .template[0].service_account == ("immune-routes-runtime@" + $ENV.TF_VAR_project_id + ".iam.gserviceaccount.com") and
+        (.template[0].containers | length) == 1 and
+        .template[0].containers[0].image == $ENV.TF_VAR_image)) and
+    all(.resource_changes[]; (.change.actions | index("delete")) == null)' "$TF_DATA_DIR/plan.json" >/dev/null || {
+      echo "::error::Plan does not match the reviewed Cloud Run service, runtime identity or image."
+      exit 1
+    }
 }
 
 apply_plan() {
-  [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+  local current
+  current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+  [[ "$current" == "$GITHUB_SHA" ]] || {
+    echo "::error::main changed before apply. Restart Deploy with its current commit."
+    exit 1
+  }
   terraform apply -input=false -lock-timeout=3m "$plan"
-  [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]]
+  [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
 }
 
+# Read the revision from the applied state, independently of the HTTP endpoint.
+# Reject a failed reconciliation even if an older revision is still serving.
+revision() {
+  terraform show -json | jq -er --arg tag "${1:-}" '
+    .values.root_module.resources[] | select(.address == "google_cloud_run_v2_service.app") | .values |
+    select(.reconciling == false and .template[0].containers[0].image == $ENV.TF_VAR_image) |
+    (.latest_ready_revision | split("/")[-1]) as $ready |
+    select(($ready | test("^immune-routes-[a-z0-9-]+$")) and
+      (.latest_created_revision | split("/")[-1]) == $ready) |
+    .traffic_statuses | map(select(if $tag == "" then .percent == 100
+      else .tag == $tag and (.percent // 0) == 0 end)) |
+    select(length == 1 and (.[0].revision | split("/")[-1]) == $ready) | $ready'
+}
+
+# The initial verified image (Deploy 51777730115) predates the marker.
+# Only this digest, and only through the verified rollback path, may omit it.
+legacy=sha256:931bfc46df60ce8201d657f0d37e8bc953d2b89cc1b021a610034e1c0ab539cd
 smoke() {
-  env -u GOOGLE_OAUTH_ACCESS_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/scripts/smoke.mjs" "$@"
+  local expected=$1
+  if [[ "$ROLLBACK" == true && "${TF_VAR_image##*@}" == "$legacy" ]]; then
+    expected=legacy
+    echo "::warning::Legacy rollback. Only the control plane can attest the serving revision."
+  fi
+  env -u GOOGLE_OAUTH_ACCESS_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/scripts/smoke.mjs" "$2" "${3:-}" "$expected"
 }
 
-# A first deployment has no previous revision or mapped custom domain.
 make_plan
 change='.resource_changes[] | select(.address == "google_cloud_run_v2_service.app") | .change'
 actions=$(jq -er "$change | .actions | join(\",\")" "$TF_DATA_DIR/plan.json")
-if [[ "$actions" == create ]]; then
+if [[ "$BOOTSTRAP" == true ]]; then
+  [[ "$actions" == create && "$ROLLBACK" == false ]] || exit 1
   apply_plan
-else
-  [[ "$actions" == update || "$actions" == no-op ]]
-  if [[ "$actions" == update ]]; then
-    # A previous interrupted preview can leave latest != serving. Use actual traffic.
-    serving=$(jq -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |
-      select(length == 1) | .[0].revision | split(\"/\")[-1]" "$TF_DATA_DIR/plan.json")
-    [[ "$serving" =~ ^immune-routes-[a-z0-9-]+$ ]]
-    tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-    make_plan "-var=preview={serving=\"$serving\",tag=\"$tag\"}"
-    jq -e --arg serving "$serving" --arg tag "$tag" "$change"' |
-      .before.traffic_statuses as $current | .after.traffic as $next |
-      any($current[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
-      any($next[]; .percent == 100 and .revision == $serving) and
-      any($next[]; .percent == 0 and .tag == $tag)' "$TF_DATA_DIR/plan.json" >/dev/null
-    apply_plan
-    smoke "https://$tag---${CLOUD_RUN_URL#https://}" "$PUBLIC_HOST"
+  candidate=$(revision)
+  smoke "$candidate" "$CLOUD_RUN_URL" "$PUBLIC_HOST"
+  echo "Created $candidate. Public verification pending. Complete domain setup, revoke creation access and run a normal Deploy." >> "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
+[[ "$actions" == update || "$actions" == no-op ]] || {
+  echo "::error::An initial service creation requires an explicit bootstrap request."
+  exit 1
+}
+if [[ "$actions" == update ]]; then
+  # An interrupted preview can leave latest != serving. Use actual traffic.
+  serving=$(jq -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |
+    select(length == 1) | .[0].revision | split(\"/\")[-1]" "$TF_DATA_DIR/plan.json")
+  [[ "$serving" =~ ^immune-routes-[a-z0-9-]+$ ]] || exit 1
+  echo "Previously serving revision $serving. Check schema and credential compatibility before restoring it." >> "$GITHUB_STEP_SUMMARY"
+  tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+  make_plan "-var=preview={serving=\"$serving\",tag=\"$tag\"}"
+  jq -e --arg serving "$serving" --arg tag "$tag" "$change"' |
+    .before.traffic_statuses as $current | .after.traffic as $next |
+    .actions == ["update"] and
+    any($current[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
+    ($next | length) == 2 and
+    any($next[]; .percent == 100 and .revision == $serving and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION") and
+    any($next[]; .percent == 0 and .tag == $tag and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST")' "$TF_DATA_DIR/plan.json" >/dev/null
+  apply_plan
+  candidate=$(revision "$tag")
+  smoke "$candidate" "https://$tag---${CLOUD_RUN_URL#https://}" "$PUBLIC_HOST"
 
-    # Promote only the template just tested. Fail closed if anything drifted.
-    make_plan
-    jq -e --arg tag "$tag" "$change"' |
-      .before.template == .after.template and
-      any(.before.traffic_statuses[]; .tag == $tag and (.percent // 0) == 0) and
-      (.after.traffic | length == 1 and .[0].percent == 100 and .[0].type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST")
-      ' "$TF_DATA_DIR/plan.json" >/dev/null
-    apply_plan
-  fi
+  # Promote only the template and tagged revision just tested.
+  make_plan
+  jq -e --arg tag "$tag" --arg candidate "$candidate" --arg serving "$serving" "$change"' |
+    .actions == ["update"] and .before.template == .after.template and
+    (.before.latest_ready_revision | split("/")[-1]) == $candidate and
+    any(.before.traffic_statuses[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
+    any(.before.traffic_statuses[]; .tag == $tag and (.percent // 0) == 0 and (.revision | split("/")[-1]) == $candidate) and
+    (.after.traffic | length == 1 and .[0].percent == 100 and .[0].type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST")
+    ' "$TF_DATA_DIR/plan.json" >/dev/null
+  echo "Switching traffic to $candidate. If verification fails, inspect live traffic and follow the release recovery guide." >> "$GITHUB_STEP_SUMMARY"
+  apply_plan
+  [[ "$(revision)" == "$candidate" ]] || exit 1
+else
+  candidate=$(revision)
 fi
 url=$(terraform output -raw service_url)
-[[ "$url" == "https://$PUBLIC_HOST" ]]
+[[ "$url" == "https://$PUBLIC_HOST" ]] || exit 1
+smoke "$candidate" "$CLOUD_RUN_URL" "$PUBLIC_HOST"
+smoke "$candidate" "$url"
+echo "Provider and public smoke checks passed for $candidate at $url." >> "$GITHUB_STEP_SUMMARY"
 echo "url=$url" >> "$GITHUB_OUTPUT"
-smoke "$CLOUD_RUN_URL" "$PUBLIC_HOST"
-if [[ "$actions" != create ]]; then smoke "$url"; fi
+echo "revision=$candidate" >> "$GITHUB_OUTPUT"

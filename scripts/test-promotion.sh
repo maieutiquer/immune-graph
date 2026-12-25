@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Exercise the real promotion decisions with disposable plans and no credentials.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GITHUB_WORKSPACE="$PWD" GITHUB_REPOSITORY=example/app GITHUB_SHA=reviewed
+export GITHUB_OUTPUT="$work/output" GITHUB_STEP_SUMMARY="$work/summary" LOG="$work/log"
+export GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 STATE_BUCKET=example
+export PUBLIC_HOST=staging.immuneroutes.org CLOUD_RUN_URL=https://immune-routes-123.us-central1.run.app
+export TF_VAR_environment=staging TF_VAR_project_id=example TF_VAR_region=us-central1
+export TF_VAR_database_secret_version=1 TF_VAR_auth_secret_version=2 TF_VAR_google_oauth_secret_version=3
+TF_VAR_image="example@sha256:$(printf '%064d' 1)"
+export TF_VAR_image GH_TOKEN=dummy GOOGLE_OAUTH_ACCESS_TOKEN=dummy
+# Keep the real smoke assertion in scope. An old or missing marker must
+# fail at /health, before any other endpoint can make the check look green.
+for response in '{"status":"ok"}' '{"status":"ok","revision":"immune-routes-old"}'; do
+  node --input-type=module - "$response" <<'JS'
+import assert from "node:assert/strict";
+const response = process.argv[2];
+process.argv = ["node", "scripts/smoke.mjs", "https://staging.immuneroutes.org", "", "immune-routes-new"];
+globalThis.fetch = async (url) => {
+  assert.equal(url.pathname, "/health");
+  Date.now = () => Number.MAX_SAFE_INTEGER;
+  return new Response(response, { headers: { "Cache-Control": "no-store" } });
+};
+await assert.rejects(import("./scripts/smoke.mjs"), /Unexpected Cloud Run revision/);
+JS
+done
+cd "$work"
+cat > gh <<'GH'
+#!/usr/bin/env bash
+if [[ "$CASE" == stale ]]; then echo superseded; else echo reviewed; fi
+GH
+cat > node <<'NODE'
+#!/usr/bin/env bash
+set -eu
+[[ -z "${GH_TOKEN-}${GOOGLE_OAUTH_ACCESS_TOKEN-}" ]] || exit 1
+expected=immune-routes-new
+if [[ "$CASE" == legacy ]]; then expected=legacy; fi
+[[ "$1" == "$GITHUB_WORKSPACE/scripts/smoke.mjs" && "$4" == "$expected" ]] || exit 1
+case "$2" in
+  https://verify-123-1---immune-routes-123.us-central1.run.app) probe=preview ;;
+  "$CLOUD_RUN_URL") probe=provider ;;
+  "https://$PUBLIC_HOST") probe=public ;;
+  *) exit 1 ;;
+esac
+[[ "$probe" == public && -z "$3" || "$probe" != public && "$3" == "$PUBLIC_HOST" ]] || exit 1
+echo "$probe" >> "$LOG"
+[[ "$CASE" != "fail-$probe" ]] || exit 1
+NODE
+cat > terraform <<'TF'
+#!/usr/bin/env bash
+set -eu
+case "$1" in
+  init) exit 0 ;;
+  plan) if [[ "$*" == *-var=preview=* ]]; then echo preview; else echo final; fi > mode ;;
+  apply) echo "apply-$(cat mode)" >> "$LOG"; cp mode current ;;
+  output) if [[ "$3" == service_url ]]; then echo "https://$PUBLIC_HOST"; else echo "$TF_VAR_image"; fi ;;
+  show)
+    jq -n --arg mode "$(cat mode)" --arg current "$(cat current)" --argjson state "$([[ $# == 2 ]] && echo true || echo false)" '
+    $ENV.CASE as $case |
+    "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST" as $latest |
+    {percent:100,revision:"immune-routes-old",type:"TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"} as $old |
+    {percent:0,tag:"verify-123-1",type:$latest} as $tag |
+    {name:"immune-routes",project:"example",location:"us-central1",
+      template:[{service_account:"immune-routes-runtime@example.iam.gserviceaccount.com",containers:[{image:$ENV.TF_VAR_image}]}],
+      reconciling:false,latest_ready_revision:"immune-routes-new",latest_created_revision:"immune-routes-new",
+      traffic_statuses:(if $current == "preview" then [$old,$tag + {revision:"immune-routes-new"}]
+        elif $current == "final" then [{percent:100,revision:"immune-routes-new"}] else [$old] end),
+      traffic:(if $mode == "preview" then [$old,$tag] else [{percent:100,type:$latest}] end)} as $app |
+    {address:"google_cloud_run_v2_service.app",mode:"managed",type:"google_cloud_run_v2_service"} as $service |
+    if $state then {values:{root_module:{resources:[$service + {values:$app}]}}}
+    else {
+      variables:{environment:{value:"staging"},database_secret_version:{value:1},auth_secret_version:{value:2},
+        google_oauth_secret_version:{value:3},image:{value:$ENV.TF_VAR_image}},
+      planned_values:{outputs:{public_host:{value:$ENV.PUBLIC_HOST},cloud_run_url:{value:$ENV.CLOUD_RUN_URL},deployed_image:{value:$ENV.TF_VAR_image}}},
+      resource_changes:[$service + {change:{before:$app,after:$app,
+        actions:[if $case == "create" then "create" elif $case == "no-op" then "no-op" else "update" end]}}]
+    } |
+    if $case == "wrong-image" then .resource_changes[0].change.after.template[0].containers[0].image = "other"
+    elif $case == "wrong-project" then .resource_changes[0].change.after.project = "other"
+    elif $case == "wrong-account" then .resource_changes[0].change.after.template[0].service_account = "other"
+    elif $case == "extra" then .resource_changes += [{mode:"managed",change:{actions:["create"]}}]
+    elif $case == "drift" then .resource_drift = [$service + {change:{before:$app,after:($app | .traffic=[])}}]
+    elif $case == "retagged" and $current == "preview" then .resource_changes[0].change.before.traffic_statuses[1].revision = "immune-routes-other"
+    else . end end' ;;
+  *) exit 1 ;;
+esac
+TF
+chmod +x gh terraform node
+export PATH="$work:$PATH"
+check() {
+  export CASE="$1" BOOTSTRAP="${4:-false}" ROLLBACK=false
+  if [[ "$CASE" == legacy ]]; then export ROLLBACK=true; fi
+  : > "$LOG"
+  : > "$GITHUB_OUTPUT"
+  if [[ "$CASE" == no-op ]]; then echo final; else echo old; fi > current
+  result=pass
+  bash "$GITHUB_WORKSPACE/scripts/promote.sh" > diagnostics 2>&1 || result=fail
+  if [[ "$result" != "$2" || "$(paste -sd ' ' "$LOG")" != "$3" ]]; then
+    echo "Unexpected promotion result for $CASE ($result)"
+    cat diagnostics "$LOG"
+    exit 1
+  fi
+  if [[ "$result" == pass && "$BOOTSTRAP" == false ]]; then
+    grep -qx 'revision=immune-routes-new' "$GITHUB_OUTPUT"
+  else
+    test ! -s "$GITHUB_OUTPUT"
+  fi
+}
+for failure in wrong-image wrong-project wrong-account extra drift stale create; do check "$failure" fail ""; done
+check create pass "apply-final provider" true
+check no-op pass "provider public"
+check fail-preview fail "apply-preview preview"
+check retagged fail "apply-preview preview"
+check fail-provider fail "apply-preview preview apply-final provider"
+check fail-public fail "apply-preview preview apply-final provider public"
+check update pass "apply-preview preview apply-final provider public"
+TF_VAR_image=example@sha256:931bfc46df60ce8201d657f0d37e8bc953d2b89cc1b021a610034e1c0ab539cd
+check legacy pass "apply-preview preview apply-final provider public"
+check update pass "apply-preview preview apply-final provider public"

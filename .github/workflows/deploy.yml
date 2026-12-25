@@ -7,6 +7,11 @@ on:
         description: Full commit ID at the tip of main
         type: string
         required: true
+      bootstrap_environment:
+        description: 'First service creation only. Leaves this environment unverified until a normal Deploy.'
+        type: choice
+        options: [none, staging, production]
+        default: none
       rollback_digest:
         description: 'Rollback only: previously deployed project image digest (sha256:…)'
         type: string
@@ -32,14 +37,16 @@ jobs:
         env:
           APPROVED_SHA: ${{ inputs.approved_sha }}
           ROLLBACK_DIGEST: ${{ inputs.rollback_digest }}
+          BOOTSTRAP: ${{ inputs.bootstrap_environment }}
           TARGET: ${{ inputs.rollback_environment }}
         run: |
           [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$APPROVED_SHA" ]] || {
             echo "::error::Select main and supply the full SHA of its current tip."
             exit 1
           }
+          [[ "$BOOTSTRAP" =~ ^(none|staging|production)$ ]]
           if [[ -n "$ROLLBACK_DIGEST" || "$TARGET" != none ]]; then
-            [[ "$ROLLBACK_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$TARGET" =~ ^(staging|production)$ ]] || {
+            [[ "$BOOTSTRAP" == none && "$ROLLBACK_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$TARGET" =~ ^(staging|production)$ ]] || {
               echo "::error::Provide both a valid digest and an environment to roll back."
               exit 1
             }
@@ -129,15 +136,37 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       environment: staging
+      bootstrap: ${{ inputs.bootstrap_environment == 'staging' }}
       digest: ${{ needs.checks.outputs.digest }}
       artifact_id: ${{ needs.checks.outputs.artifact_id }}
 
+  browser:
+    name: Verify the public staging revision in Chrome
+    needs: staging
+    if: inputs.bootstrap_environment != 'staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/node-version.sh > .ci-node-version
+      - uses: pnpm/setup@v3.2.0
+        with:
+          node-version-file: .ci-node-version
+          require-lockfile: true
+      - name: Confirm hydration and navigation without cloud or account credentials
+        env:
+          REVISION: ${{ needs.staging.outputs.revision }}
+        run: node apps/web/scripts/check-staging.ts "$REVISION"
+
   production:
-    needs: [checks, staging]
+    needs: [checks, staging, browser]
     permissions: *deploy
     uses: ./.github/workflows/release.yml
     with:
       environment: production
+      bootstrap: ${{ inputs.bootstrap_environment == 'production' }}
       digest: ${{ needs.checks.outputs.digest }}
       artifact_id: ${{ needs.checks.outputs.artifact_id }}
 

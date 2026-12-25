@@ -74,6 +74,7 @@ jobs:
       - run: pnpm run check
       - run: pnpm run test:email
       - run: pnpm run test:recovery
+      - run: bash scripts/test-promotion.sh
 
   terraform:
     name: Terraform

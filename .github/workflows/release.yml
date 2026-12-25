@@ -1,7 +1,13 @@
 name: Release image
 on:
   workflow_call:
+    outputs:
+      revision:
+        value: ${{ jobs.release.outputs.revision }}
     inputs:
+      bootstrap:
+        type: boolean
+        default: false
       environment:
         type: string
         required: true
@@ -20,6 +26,8 @@ permissions:
 
 jobs:
   release:
+    outputs:
+      revision: ${{ steps.apply.outputs.revision }}
     name: Release to Cloud Run (${{ inputs.environment }})
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     environment:
@@ -50,6 +58,7 @@ jobs:
       IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       DEPLOY_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       EXPECTED_DIGEST: ${{ inputs.digest }}
+      BOOTSTRAP: ${{ inputs.bootstrap }}
       ROLLBACK: ${{ inputs.rollback }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -167,7 +176,17 @@ jobs:
             [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          printf 'Image %s\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf '### %s release\n\nWorkflow commit %s · image %s\n\n' "$TF_VAR_environment" "$GITHUB_SHA" "$EXPECTED_DIGEST"
+            if [[ "$ROLLBACK" == true ]]; then
+              echo 'Rollback uses the retained image with current configuration and schema.'
+            else
+              migrations=(apps/web/drizzle/*/migration.sql)
+              tip=$(basename "$(dirname "${migrations[-1]}")")
+              [[ "$tip" =~ ^[0-9]+_[a-zA-Z0-9_-]+$ ]]
+              printf 'Required migration tip %s. Confirm a verified backup and apply pending migrations as owner before rollout.\n\n' "$tip"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Rescan the retained image with current vulnerability data
         if: inputs.rollback
@@ -186,7 +205,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/promote.sh"
 
       - name: Mark this digest eligible for rollback in this environment
-        if: "!inputs.rollback"
+        if: "!inputs.rollback && !inputs.bootstrap"
         env:
           ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
