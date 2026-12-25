@@ -26,7 +26,8 @@
     "db:generate": "pnpm --filter web run db:generate",
     "db:check": "pnpm --filter web run db:check",
     "db:up": "node scripts/dev.mjs --db-only",
-    "db:stop": "docker compose --env-file .env.postgres -f compose.yaml -p immune-routes stop db",
+    "db:stop": "node scripts/dev.mjs --stop",
+    "db:remove": "node scripts/dev.mjs --remove",
     "db:migrate": "node apps/web/scripts/migrate.ts migrate",
     "db:provision": "node apps/web/scripts/migrate.ts provision"
   },

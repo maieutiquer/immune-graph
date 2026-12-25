@@ -1,28 +1,23 @@
 // Test the production image against an isolated Postgres instance and HTTPS proxy.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:net";
 
 import { localDatabase } from "./local-db.mjs";
+import { freePort, worktreeId } from "./worktree.mjs";
 
-const image = process.env.IMAGE || "immune-routes:local-amd64";
+const image =
+  process.env.IMAGE || "immune-routes:" + (worktreeId() || "local") + "-amd64";
 const platform = "linux/amd64";
 const run = (...args) => execFileSync("docker", args, { stdio: "inherit" });
 
 if (process.env.SKIP_BUILD !== "true")
   run("build", "--platform", platform, "-t", image, ".");
 
-// Better Auth needs the exact browser origin before the container starts.
-const socket = createServer();
-await new Promise((resolve, reject) =>
-  socket.once("error", reject).listen(0, "127.0.0.1", resolve),
-);
-const { port } = socket.address();
-await new Promise((resolve) => socket.close(resolve));
+const port = await freePort();
 const origin = "http://127.0.0.1:" + port;
 const db = localDatabase(true);
 try {
-  const { app, migration } = db.up(true);
+  const { app, migration } = db.up(port, true);
   const args = [
     "run",
     "--rm",
@@ -69,9 +64,7 @@ try {
     // Docker may still be removing the previous --rm container after stop.
     const name = "immune-routes-test-" + randomUUID();
     start(
-      host
-        ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host }
-        : { ...app, BETTER_AUTH_URL: "http://localhost:" + port },
+      host ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host } : app,
       "--pull=never",
       "-d",
       "--name",
