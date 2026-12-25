@@ -24,6 +24,13 @@ export async function databaseReady(client: Client | Pool, role?: string) {
   const result = await client.query<{ valid: boolean }>(
     `
     SELECT current_setting('server_version_num')::integer / 10000 = 19
+      -- The owner sets role defaults transactionally. Only runtime connections
+      -- can check the effective values after a fresh login through the pool.
+      AND ($1::name IS NOT NULL OR (
+        current_setting('statement_timeout')::interval = interval '8 seconds'
+        AND current_setting('lock_timeout')::interval = interval '4 seconds'
+        AND current_setting('idle_in_transaction_session_timeout')::interval = interval '15 seconds'
+      ))
       AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb
         OR r.rolbypassrls OR r.rolreplication)
       AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid)

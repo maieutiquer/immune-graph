@@ -17,6 +17,7 @@ import test from "node:test";
 import { Client } from "pg";
 
 import { getServices } from "../app/auth.server.ts";
+import { databaseReady } from "../app/database-ready.server.ts";
 import { loader as readiness } from "../app/routes/readyz.ts";
 import { grantBackupAccess } from "../scripts/backup-grants.ts";
 
@@ -67,6 +68,28 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
   assert.equal((await readiness()).status, 200);
+  await t.test(
+    "runtime readiness checks each effective timeout on a fresh connection",
+    async () => {
+      const client = new Client({ connectionString: runtime.href });
+      await client.connect();
+      try {
+        assert.equal(await databaseReady(client), true);
+        for (const setting of [
+          "statement_timeout",
+          "lock_timeout",
+          "idle_in_transaction_session_timeout",
+        ]) {
+          await client.query("SET " + setting + " = 0");
+          assert.equal(await databaseReady(client), false, setting);
+          await client.query("RESET " + setting);
+          assert.equal(await databaseReady(client), true, setting);
+        }
+      } finally {
+        await client.end();
+      }
+    },
+  );
   const history = async () =>
     (
       await operator.query(

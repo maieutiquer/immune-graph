@@ -159,6 +159,14 @@ async function migrate() {
           EXECUTE format('CREATE ROLE ${role} LOGIN PASSWORD %L',current_setting('atlas.role_password'));
         END $$`);
       }
+      // pg's query_timeout is a caller deadline. Bound work on the server
+      // itself, including when a pooled client disconnects. Allow for the
+      // eight-second mail timeout inside an authentication transaction.
+      await client.query(`ALTER ROLE ${role} SET statement_timeout = '8s'`);
+      await client.query(`ALTER ROLE ${role} SET lock_timeout = '4s'`);
+      await client.query(
+        `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
+      );
       if (!initialized)
         await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
       // Only grant on tables introduced by these migrations. Existing tables
