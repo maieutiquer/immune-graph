@@ -6,6 +6,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { object, objects } from "./json.mjs";
+import { imageFindings } from "./scan-report.mjs";
+
 const args = process.argv.slice(2);
 const rollback = args[0] === "--docker";
 if (rollback) args.shift();
@@ -15,6 +18,7 @@ assert.equal(
   "Usage: scan-image.mjs [ARCHIVE | --docker IMAGE] OUTPUT.spdx.json",
 );
 const [input, output] = args;
+/** @param {...string} argv */
 const docker = (...argv) =>
   execFileSync("docker", argv, {
     encoding: "utf8",
@@ -36,6 +40,7 @@ try {
   if (rollback) docker("image", "save", "-o", archive, input);
   const { getuid, getgid } = process;
   assert.ok(getuid && getgid, "Expected POSIX user and group IDs");
+  /** @param {...string} argv */
   const run = (...argv) =>
     docker(
       "run",
@@ -59,7 +64,7 @@ try {
   run(db, scanner, "image", ...options, "--download-db-only");
   // Trivy expects an extracted OCI layout or a Docker save tar. Extract only
   // inside the isolated container to avoid writing archive paths on the runner.
-  const report = JSON.parse(
+  const reportJson = JSON.parse(
     run(
       "--network=none",
       db,
@@ -83,14 +88,23 @@ try {
       "--format=json",
     ),
   );
-  assert.equal(report.Metadata.ImageConfig.os, "linux");
-  assert.equal(report.Metadata.ImageConfig.architecture, "amd64");
+  const report = object(reportJson);
+  const metadata = object(report.Metadata);
+  const config = object(metadata.ImageConfig);
+  assert.equal(config.os, "linux");
+  assert.equal(config.architecture, "amd64");
+  assert.ok(
+    typeof metadata.ImageID === "string" &&
+      /^sha256:[a-f0-9]{64}$/.test(metadata.ImageID),
+    "Missing image digest",
+  );
+  const findings = imageFindings(report);
   if (process.env.EXPECTED_CONFIG_DIGEST)
-    assert.equal(report.Metadata.ImageID, process.env.EXPECTED_CONFIG_DIGEST);
+    assert.equal(metadata.ImageID, process.env.EXPECTED_CONFIG_DIGEST);
 
   const reportFile = join(work, "report.json");
   writeFileSync(reportFile, JSON.stringify(report));
-  const sbom = JSON.parse(
+  const sbomJson = JSON.parse(
     run(
       "--network=none",
       "--volume=" + reportFile + ":/report.json:ro",
@@ -101,6 +115,8 @@ try {
       "/report.json",
     ),
   );
+  const sbom = object(sbomJson);
+  const packages = objects(sbom.packages);
   assert.equal(sbom.spdxVersion, "SPDX-2.3");
   // Fail closed on missing distroless or pnpm package metadata.
   for (const name of [
@@ -111,32 +127,22 @@ try {
     "pg",
   ])
     assert.ok(
-      sbom.packages.some((pkg) => pkg.name === name),
+      packages.some((pkg) => pkg.name === name),
       "Missing SBOM package " + name,
     );
   writeFileSync(output, JSON.stringify(sbom) + "\n");
   console.log(
     "SPDX packages:",
-    sbom.packages.length,
+    packages.length,
     "Image config:",
-    report.Metadata.ImageID,
+    metadata.ImageID,
   );
 
-  const findings = report.Results.flatMap(
-    (result) => result.Vulnerabilities ?? [],
-  );
   console.table(
-    findings.map((v) => ({
-      severity: v.Severity,
-      advisory: v.VulnerabilityID,
-      package: v.PkgName,
-      version: v.InstalledVersion,
-      fix: v.FixedVersion || "unavailable",
-    })),
+    findings.map((issue) => ({ ...issue, fix: issue.fix || "unavailable" })),
   );
   const blocking = findings.filter(
-    (v) =>
-      v.Severity === "CRITICAL" || (v.Severity === "HIGH" && v.FixedVersion),
+    (v) => v.severity === "CRITICAL" || (v.severity === "HIGH" && v.fix),
   );
   assert.equal(
     blocking.length,

@@ -35,6 +35,10 @@ export async function freePort() {
   return address.port;
 }
 
+/**
+ * @param {string | undefined} override
+ * @param {number} primaryPort
+ */
 export async function localPort(override, primaryPort) {
   if (!override) return worktreeId() ? freePort() : primaryPort;
   const port = Number(override);

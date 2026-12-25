@@ -14,6 +14,7 @@ import test from "node:test";
 import { changedRoots, git, summary } from "./infra-changes.mjs";
 import { review } from "./infra-review.mjs";
 
+/** @param {import("node:test").TestContext} t */
 function fixture(t) {
   const cwd = process.cwd();
   const env = process.env;
