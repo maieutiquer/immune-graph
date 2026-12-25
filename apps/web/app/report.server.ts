@@ -3,6 +3,7 @@
 const messages = {
   auth_service_error: "Authentication service unavailable",
   auth_budget_exhausted: "Shared authentication or mail limit reached",
+  email_delivery_error: "Account email delivery failed",
   atlas_error: "Atlas request failed",
 };
 

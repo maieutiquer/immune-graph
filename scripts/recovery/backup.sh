@@ -7,16 +7,48 @@ root=$(cd "$(dirname "$0")" && pwd -P)
 target=${1:-}
 case "$target" in staging|production) ;; *) exit 2 ;; esac
 dir="$root/$target"
+mode=${2:-daily}
+
+# Report a persistent failure at most once per day per environment. A fresh
+# receipt alone is insufficient if it still refers to an old archive.
+warn_if_stale() {
+  local latest="" f now last=0 notified=0
+  for f in "$dir"/????-??-??.dump.age; do
+    if [[ -s "$f" ]]; then latest=$f; fi
+  done
+  if [[ -f "$dir/icloud.enabled" ]]; then
+    local uploaded=""
+    if [[ -s "$dir/icloud.verified" ]]; then read -r uploaded < "$dir/icloud.verified"; fi
+    if [[ "$uploaded" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.dump\.age$ ]]; then
+      latest="$dir/$uploaded"
+    else
+      latest=""
+    fi
+  fi
+  now=$(date +%s)
+  if [[ -s "$latest" ]]; then last=$(stat -f %m "$latest"); fi
+  if [[ -e "$dir/.notified" ]]; then notified=$(stat -f %m "$dir/.notified"); fi
+  if (( now - last >= 129600 && now - notified >= 86400 )); then
+    echo "No recent verified $target backup. Check Docker, iCloud and schedule.log." >&2
+    /usr/bin/osascript -e "display notification \"Check Docker, iCloud and the recovery log.\" with title \"Immune Graph $target backup overdue\"" &&
+      touch "$dir/.notified"
+  fi
+}
+
+if [[ "$mode" == daily ]]; then trap 'warn_if_stale || true' EXIT; fi
 image=$(cat "$root/postgres.image")
-[[ "$image" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
+[[ "$image" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]] || exit 1
 key="$dir/identity.txt"
 today=$(date -u +%F)
 archive="$dir/$today.dump.age"
+pending="$dir/unverified.dump.age"
 scratch=
 db=
 cleanup() {
+  local status=$?
   if [[ -n "$db" ]]; then docker rm -f "$db" >/dev/null 2>&1 || true; fi
   if [[ -n "$scratch" ]]; then rm -f "$scratch"; fi
+  if [[ "$mode" == daily && "$status" != 0 ]]; then warn_if_stale || true; fi
 }
 trap cleanup EXIT
 decrypt() { "$root/age" -d -i "$key" "$1"; }
@@ -46,7 +78,7 @@ drill() {
   docker exec -i "$db" pg_restore -U postgres -d postgres --single-transaction \
     --no-owner < "$root/template.dump"
   [[ $(docker exec "$db" psql -XAt -U postgres -c \
-    'SELECT EXISTS (SELECT FROM drizzle.__drizzle_migrations)') == t ]]
+    'SELECT EXISTS (SELECT FROM drizzle.__drizzle_migrations)') == t ]] || exit 1
 
   # Legacy full dumps can put account before user. Select only table data in
   # dependency order, keeping the plaintext and the list inside disposable tmpfs.
@@ -77,7 +109,7 @@ RESTORE
   echo "$today $target restore verified on PostgreSQL 19"
 }
 
-case "${2:-daily}" in
+case "$mode" in
   verify) drill "${3:?archive required}"; exit ;;
   daily)
     # Retry a pending upload even when today's verified dump already exists.
@@ -87,40 +119,48 @@ case "${2:-daily}" in
   *) exit 2 ;;
 esac
 docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exit 1; }
-scratch=$(mktemp "$dir/.partial.XXXXXXXX")
-recipient=$("$root/age-keygen" -y "$key")
-# Stream credentials on stdin, never through docker inspect, arguments or disk.
-# Restrict the export to durable account state. Sessions, challenges and rate limits expire.
-decrypt "$dir/reader.age" |
-  docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges \
-    --user postgres --log-driver none --tmpfs /tmp:rw,noexec,nosuid,size=32m "$image" \
-    sh -ec '
-      read -r PGHOST; read -r PGDATABASE; read -r PGUSER; read -r PGPASSWORD
-      export PGHOST PGDATABASE PGUSER PGPASSWORD PGSSLMODE=verify-full PGSSLROOTCERT=system
-      export PGCHANNELBINDING=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c statement_timeout=90000"
-      case "$PGHOST" in *.neon.tech) ;; *) exit 1 ;; esac
-      version=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SHOW server_version_num" 2>/dev/null) ||
-        { echo "Backup source check failed." >&2; exit 1; }
-      case "$version" in
-        19[0-9][0-9][0-9][0-9]) ;;
-        *) echo "Expected PostgreSQL 19 backup source." >&2; exit 1 ;;
-      esac
-      # Keep daily exports comfortably within the free network allowance.
-      size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)
-      [ "$size" -le 67108864 ] || { echo "Account tables over 64 MiB. Review transfer budget." >&2; exit 1; }
-      pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names --quote-all-identifiers \
-        --table=public.user --table=public.account --table=public.passkey 2>/dev/null ||
-        { echo "Account export failed." >&2; exit 1; }
-    ' export "SELECT pg_table_size('public.user') + pg_table_size('public.account') + pg_table_size('public.passkey')" |
-  "$root/age" -r "$recipient" > "$scratch"
-digest=$(shasum -a 256 < "$scratch")
-drill "$scratch"
-mv "$scratch" "$archive"
-scratch=
+export_accounts() {
+  scratch=$(mktemp "$dir/.partial.XXXXXXXX")
+  recipient=$("$root/age-keygen" -y "$key")
+  # Stream credentials on stdin, never through docker inspect, arguments or disk.
+  # Restrict the export to durable account state. Sessions, challenges and rate limits expire.
+  decrypt "$dir/reader.age" |
+    docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges \
+      --user postgres --log-driver none --tmpfs /tmp:rw,noexec,nosuid,size=32m "$image" \
+      sh -ec '
+        read -r PGHOST; read -r PGDATABASE; read -r PGUSER; read -r PGPASSWORD
+        export PGHOST PGDATABASE PGUSER PGPASSWORD PGSSLMODE=verify-full PGSSLROOTCERT=system
+        export PGCHANNELBINDING=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c statement_timeout=90000"
+        case "$PGHOST" in *.neon.tech) ;; *) exit 1 ;; esac
+        version=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SHOW server_version_num" 2>/dev/null) ||
+          { echo "Backup source check failed." >&2; exit 1; }
+        case "$version" in
+          19[0-9][0-9][0-9][0-9]) ;;
+          *) echo "Expected PostgreSQL 19 backup source." >&2; exit 1 ;;
+        esac
+        # Keep daily exports comfortably within the free network allowance.
+        size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)
+        [ "$size" -le 67108864 ] || { echo "Account tables over 64 MiB. Review transfer budget." >&2; exit 1; }
+        pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names --quote-all-identifiers \
+          --table=public.user --table=public.account --table=public.passkey 2>/dev/null ||
+          { echo "Account export failed." >&2; exit 1; }
+      ' export "SELECT pg_table_size('public.user') + pg_table_size('public.account') + pg_table_size('public.passkey')" |
+    "$root/age" -r "$recipient" > "$scratch"
+  mv "$scratch" "$pending"
+  scratch=
+}
+# A completed export survives a drill failure in a single quarantined slot.
+# Recheck it without repeating network transfers during hourly retries.
+if [[ "$mode" == refresh || ! -s "$pending" || $(date -u -r "$pending" +%F) != "$today" ]]; then
+  export_accounts
+fi
+digest=$(shasum -a 256 < "$pending")
+drill "$pending"
+mv "$pending" "$archive"
 # Retain seven successfully tested daily exports. Never prune after a failed drill.
 daily=("$dir"/????-??-??.dump.age)
 for ((i=0;i<${#daily[@]}-7;i++)); do rm -f "${daily[i]}"; done
-if [[ ${2:-daily} == refresh ]]; then
+if [[ "$mode" == refresh ]]; then
   sync_icloud "${archive##*/}" "${digest%% *}"
 else
   sync_icloud

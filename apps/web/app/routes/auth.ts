@@ -1,3 +1,5 @@
+import { entries } from "@repo/knowledge-base";
+
 import { readAuthBody } from "../auth-guard.server.ts";
 import {
   getServices,
@@ -5,6 +7,7 @@ import {
   reply,
   unavailable,
 } from "../auth.server.ts";
+import { linkState, readState } from "../journey.ts";
 import { hostedOrigin } from "../origin.server.ts";
 import { handlePasskey } from "../passkey.server.ts";
 import { reportIncident } from "../report.server.ts";
@@ -34,11 +37,19 @@ export async function loader(
       const location = response.headers.get("Location");
       if (response.status >= 300 && response.status < 400 && location) {
         const destination = new URL(location, baseURL);
-        if (
-          destination.origin === baseURL &&
-          !destination.searchParams.has("error")
-        )
-          headers.set("Location", destination.href);
+        if (destination.origin === baseURL && destination.pathname === "/") {
+          // Keep the atlas view on cancellation, never a provider message,
+          // fragment, quiz answer or caller-supplied return URL.
+          const view = readState(destination.searchParams, entries);
+          const params = linkState(view);
+          if (destination.searchParams.has("error")) {
+            params.delete("evidence");
+            params.set("error", "login");
+          }
+          const target = new URL("/", baseURL);
+          target.search = params.toString();
+          headers.set("Location", target.href);
+        }
       } else if (response.status >= 500) reportIncident("auth_service_error");
     }
   } catch {
@@ -94,7 +105,15 @@ export async function action(
     if (
       path === "sign-in/social" &&
       (body.provider !== "google" ||
-        body.idToken ||
+        Object.keys(body).some(
+          (key) =>
+            ![
+              "provider",
+              "callbackURL",
+              "errorCallbackURL",
+              "disableRedirect",
+            ].includes(key),
+        ) ||
         body.disableRedirect !== true)
     )
       return reply(null, 400);

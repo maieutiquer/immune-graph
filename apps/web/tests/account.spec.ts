@@ -77,6 +77,11 @@ test("saved views are private and survive signing out and back in", async ({
   await expect(
     page.getByText(/server checks quiz answers without saving them/),
   ).toBeVisible();
+  const privacy = page.getByText("Account privacy and deletion");
+  await privacy.click();
+  await expect(page.getByText(/seven daily encrypted backups/)).toBeVisible();
+  await expect(page.getByText(/Neon stores the data/)).toBeVisible();
+  await privacy.click();
   await savePlace(page);
   const { sessionTag } = await readAccount(page);
   expect(sessionTag).toMatch(/^[\w-]{43}$/);
@@ -249,7 +254,41 @@ test("an unavailable account service leaves the atlas usable", async ({
   ).toBeVisible();
 });
 
-test("Google sign-in starts a local callback flow without contacting Google", async ({
+test("signup instructions work for a new or existing address", async ({
+  page,
+}) => {
+  await page.route(endpoint, (route) =>
+    route.fulfill({
+      json: {
+        user: null,
+        place: null,
+        google: true,
+        passwordLogin: true,
+        emailService: true,
+      },
+    }),
+  );
+  await page.route("/api/auth/sign-up/email", (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create account" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Sam");
+  await dialog.getByLabel("Email", { exact: true }).fill("sam@example.org");
+  await dialog.getByLabel("Password", { exact: true }).fill(randomUUID());
+  await dialog.getByRole("button", { name: "Create account" }).click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "If this is a new account",
+  );
+  await expect(dialog.getByRole("status")).toContainText(
+    "original sign-in method",
+  );
+  await expect(dialog.getByLabel("Verification code")).toBeVisible();
+});
+
+test("Google cancellation restores the atlas view without contacting Google", async ({
   page,
   context,
   baseURL,
@@ -273,9 +312,11 @@ test("Google sign-in starts a local callback flow without contacting Google", as
     else
       await route.fulfill({ contentType: "text/plain", body: "Mock provider" });
   });
-  await page.goto("/");
+  const view = "/?step=3&scene=2&topic=bcr";
+  await page.goto(view + "&answer=private#hidden");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sign in" });
+  await expect(dialog.getByText("Account privacy and deletion")).toBeVisible();
   const google = dialog.getByRole("button", { name: "Continue with Google" });
   await expect(google).toBeVisible();
   await expect(dialog.getByLabel("Email", { exact: true })).toHaveCount(0);
@@ -289,16 +330,28 @@ test("Google sign-in starts a local callback flow without contacting Google", as
     })
     .toBe("https://accounts.google.com/o/oauth2/v2/auth");
   const params = new URL(page.url()).searchParams;
+  expect(params.get("scope")?.split(" ").sort()).toEqual([
+    "email",
+    "openid",
+    "profile",
+  ]);
   expect(params.get("redirect_uri")).toBe(origin + "/api/auth/callback/google");
   expect(params.get("state")).toBeTruthy();
   expect(params.get("client_id")).toBeTruthy();
   expect(params.has("client_secret")).toBe(false);
   const callback = new URL("/api/auth/callback/google", origin);
   callback.searchParams.set("error", "access_denied");
+  callback.searchParams.set("error_description", "provider details");
   callback.searchParams.set("state", params.get("state")!);
   await page.goto(callback.href);
-  await expect(page).toHaveURL("/?error=login");
+  await expect(page).toHaveURL(view);
   await expect(dialog.getByRole("alert")).toContainText(
     "Google sign-in didn’t finish",
   );
+  await expect(dialog.getByRole("alert")).toContainText(
+    "original sign-in method",
+  );
+  await page.reload();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(view);
 });

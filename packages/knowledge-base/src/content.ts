@@ -1,5 +1,5 @@
 import type { Claim, Entry } from "./model.ts";
-export type { Claim, Entry } from "./model.ts";
+export { type Claim, type Entry, normalizeLabel } from "./model.ts";
 
 // Scope: one illustrative T-dependent response to a protein in a lymph node.
 // The passages have been checked, but independent scientific review is pending.

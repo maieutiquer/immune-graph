@@ -17,7 +17,7 @@ The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up
 
 Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. The server checks quiz answers without saving them. Zoom and pan stay local.
 
-Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and verified email signup. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
+Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support verified email signup. Google sign-in uses only basic identity scopes, which [Google exempts from the test-user list](https://support.google.com/cloud/answer/15549945) while the apps are in Testing. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
 ## Architecture
 
@@ -62,6 +62,8 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
 [CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. For an existing service, a tagged candidate must pass smoke tests before normal traffic moves. Rollback requires a matching `verified-<digest hex>` tag in the target environment. After public checks, a separate `verified` image package keeps recent good releases independent of failed candidate pushes. Rollback rechecks the digest, vulnerability scan and live candidate without rebuilding main. See [external settings](./HOSTING.md) and [rollback inputs](./.github/workflows/deploy.yml).
+
+After a schema or permissions change, [update the operator’s recovery tools](./scripts/recovery/README.md) and verify both backups against the new schema.
 
 [Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately.
 

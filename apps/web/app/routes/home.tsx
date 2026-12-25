@@ -1,4 +1,4 @@
-import { claims, entries } from "@repo/knowledge-base";
+import { claims, entries, normalizeLabel } from "@repo/knowledge-base";
 import {
   ArrowLeft,
   ArrowRight,
@@ -40,6 +40,7 @@ import {
   steps,
 } from "../journey";
 import { hostedOrigin } from "../origin.server";
+import { readQuizAnswer } from "../quiz.server";
 import type { Route } from "./+types/home";
 
 export function loader() {
@@ -61,13 +62,11 @@ export async function action({ request }: Route.ActionArgs) {
     throw new Response("Bad Request", { status: 400 });
   if (
     request.method !== "POST" ||
-    !request.headers
-      .get("content-type")
-      ?.startsWith("application/x-www-form-urlencoded")
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+      "application/x-www-form-urlencoded"
   )
     return { correct: false, text: "Use the quiz form to submit an answer." };
-  const form = await request.formData();
-  const answer = form.get("answer");
+  const answer = await readQuizAnswer(request);
   if (answer === "1")
     return { correct: true, text: entries.comparison.description };
   if (answer === "0")
@@ -81,6 +80,21 @@ export async function action({ request }: Route.ActionArgs) {
       text: "Look at the B-cell surface again. What holds the peptide in place for the helper T cell?",
     };
   return { correct: false, text: "Choose an answer before checking." };
+}
+
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    return {
+      correct: null,
+      text: "We couldn’t check your answer. Please try again.",
+    };
+  }
 }
 
 type Panel =
@@ -109,7 +123,7 @@ const related: Record<string, string[]> = {
   tcr: ["tcell", "recognition"],
 };
 function Quiz({ restart }: { restart: () => void }) {
-  const fetcher = useFetcher<typeof action>();
+  const fetcher = useFetcher<typeof clientAction>();
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState("");
   const result =
@@ -133,7 +147,9 @@ function Quiz({ restart }: { restart: () => void }) {
       </fieldset>
       {result && (
         <output className="result">
-          <strong>{result.correct ? "Correct!" : "Try again"}</strong>{" "}
+          {result.correct !== null && (
+            <strong>{result.correct ? "Correct! " : "Try again "}</strong>
+          )}
           {result.text}
         </output>
       )}
@@ -147,7 +163,7 @@ function Quiz({ restart }: { restart: () => void }) {
           className="primary"
           disabled={!answer || fetcher.state !== "idle"}
         >
-          Check answer
+          {result && result.correct === null ? "Retry" : "Check answer"}
           <ArrowRight />
         </button>
       )}
@@ -240,9 +256,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     ),
   ];
   const last = step === steps.length;
+  const query = normalizeLabel(filter);
   const matching = Object.keys(catalog).filter((id) =>
     [catalog[id].title, catalog[id].kind, ...catalog[id].aliases].some((s) =>
-      s.toLowerCase().includes(filter.trim().toLowerCase()),
+      normalizeLabel(s).includes(query),
     ),
   );
   useEffect(() => {

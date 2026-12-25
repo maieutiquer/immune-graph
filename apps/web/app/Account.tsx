@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { Dialog } from "./Controls";
 import { type AtlasState, linkState, readState, steps } from "./journey";
@@ -41,10 +42,11 @@ type Props = {
 const messages = {
   load: "Accounts are unavailable. You can still explore the atlas.",
   "sign-in/email":
-    "We couldn’t sign you in. Check your email and password and try again.",
+    "We couldn’t sign you in. Check your email and password or use your original sign-in method.",
   "sign-up/email":
     "We couldn’t create your account. Check your details or try signing in.",
-  "sign-in/social": "Google sign-in didn’t finish. Please try again.",
+  "sign-in/social":
+    "Google sign-in didn’t finish. Try again or use your original sign-in method.",
   passkeyLogin:
     "Passkey sign-in didn’t finish. Try again or choose another sign-in method.",
   passkeyList: "Couldn’t load your passkeys. Please try again.",
@@ -220,7 +222,8 @@ function Credentials({
       )}
       {needsCode && (
         <p className="account-intro">
-          Enter the six-digit code sent to <strong>{email}</strong>.
+          Check <strong>{email}</strong> for a six-digit code. Codes expire in
+          five minutes.
         </p>
       )}
       {(account.google || (account.passkeys && login)) && (create || login) && (
@@ -343,6 +346,34 @@ function Credentials({
   );
 }
 
+function AccountPrivacy() {
+  return (
+    <details>
+      <summary>Account privacy and deletion</summary>
+      <p>
+        You can explore without an account. We store your name, email, sign-in
+        details and any bookmark you save. Depending on how you sign in, this
+        includes a password hash, Google account ID and profile image URL, or
+        passkey public keys and device details. Older accounts may still have
+        Google sign-in tokens.
+      </p>
+      <p>
+        A cookie keeps you signed in. We store sessions, verification records
+        and hashed identifiers to limit abuse. Google Cloud hosts the app, Neon
+        stores the data, Google handles Google sign-in and Resend delivers email
+        codes.
+      </p>
+      <p>
+        To delete your account, contact the site operator privately. The
+        operator verifies ownership and deletes the account manually. Never send
+        a password or code. We keep seven daily encrypted backups locally and in
+        iCloud. Earlier copies may remain until they rotate out. Separate
+        upgrade backups may last longer.
+      </p>
+    </details>
+  );
+}
+
 function Passkeys({
   keys,
   busy,
@@ -438,6 +469,13 @@ export function Account({
     callbackError ? messages["sign-in/social"] : "",
   );
   const active = useRef<AbortController | null>(null);
+  const [, setParams] = useSearchParams();
+
+  // The dialog already owns the error. Keep reloads and shared URLs clean.
+  useEffect(() => {
+    if (callbackError)
+      setParams(linkState(state), { replace: true, preventScrollReset: true });
+  }, [callbackError, setParams, state]);
 
   // Recheck the cookie when opening or leaving the dialog, including if
   // another tab has switched accounts or a sign-out request was interrupted.
@@ -535,20 +573,20 @@ export function Account({
         if (task === "sign-up/email" && account?.emailService) {
           switchForm(
             "email-otp/verify-email",
-            "Check your email to verify your account.",
+            "If this is a new account, enter the verification code below. Already registered? Use your original sign-in method.",
           );
           return;
         }
         if (task === "email-otp/send-verification-otp") {
           setNotice(
-            "If your account needs verification, a new code is on its way.",
+            "If your account needs verification, check your inbox for a new code.",
           );
           return;
         }
         if (task === "email-otp/request-password-reset") {
           switchForm(
             "email-otp/reset-password",
-            "If the email matches an account, a reset code is on its way.",
+            "If the email matches an account, check your inbox for a reset code.",
           );
           return;
         }
@@ -749,16 +787,19 @@ export function Account({
                 busy={busy}
                 submit={(task, credentials) => void run(task, credentials)}
                 switchForm={switchForm}
-                social={() =>
+                social={() => {
+                  const view = "/?" + linkState(state).toString();
                   void run("sign-in/social", {
                     provider: "google",
-                    callbackURL: "/?" + linkState(state).toString(),
+                    callbackURL: view,
+                    errorCallbackURL: view,
                     disableRedirect: true,
-                  })
-                }
+                  });
+                }}
               />
             )}
             {error && account && <p role="alert">{error}</p>}
+            <AccountPrivacy />
           </div>
         </Dialog>
       )}

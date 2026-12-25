@@ -1,4 +1,4 @@
-import type { Claim, Entry } from "./model.ts";
+import { type Claim, type Entry, normalizeLabel } from "./model.ts";
 
 /** Checks traceability, not scientific correctness. Run on the register and test fixtures. */
 export function validateContent(
@@ -19,10 +19,7 @@ export function validateContent(
       cited.add(ref);
     }
     for (const label of [entry.title, ...entry.aliases]) {
-      const key = label
-        .trim()
-        .toLowerCase()
-        .replace(/[-–\s]+/g, " ");
+      const key = normalizeLabel(label);
       const owner = labels.get(key);
       if (!key) issues.push(`${id}: empty label`);
       if (owner && owner !== id)
