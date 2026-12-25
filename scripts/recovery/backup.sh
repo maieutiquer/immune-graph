@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installed outside the checkout. No GitHub secrets, live database writes or cloud storage.
+# Installed outside the checkout. No GitHub secrets or live database writes.
 set -euo pipefail
 umask 077
 export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -22,7 +22,7 @@ trap cleanup EXIT
 decrypt() { "$root/age" -d -i "$key" "$1"; }
 sync_icloud() {
   if [[ -f "$dir/icloud.enabled" ]]; then
-    "$root/icloud" "$target"
+    "$root/icloud" "$target" "$@"
     printf '%s\n' "${archive##*/}" > "$dir/.icloud.verified.new"
     mv -f "$dir/.icloud.verified.new" "$dir/icloud.verified"
   fi
@@ -40,13 +40,40 @@ drill() {
   done
   version=$(docker exec "$db" psql -XAt -U postgres -c 'SHOW server_version_num')
   [[ "$version" =~ ^19[0-9]{4}$ ]] || { echo "Expected PostgreSQL 19 restore target." >&2; exit 1; }
-  decrypt "$1" | docker exec -i "$db" pg_restore -U postgres -d postgres \
-    --exit-on-error --no-owner --no-acl --single-transaction 2>/dev/null
+  # Install the empty migrated schema, including the real journal, FKs and grants.
   docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
-    'SELECT id, "savedPlace" FROM public."user" LIMIT 0;
-     SELECT "userId" FROM public.account LIMIT 0;' >/dev/null
-  docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
-    'SELECT "userId", "credentialID", counter FROM public.passkey LIMIT 0;' >/dev/null
+    'CREATE ROLE immune_graph_app LOGIN' >/dev/null
+  docker exec -i "$db" pg_restore -U postgres -d postgres --single-transaction \
+    --no-owner < "$root/template.dump"
+  [[ $(docker exec "$db" psql -XAt -U postgres -c \
+    'SELECT EXISTS (SELECT FROM drizzle.__drizzle_migrations)') == t ]]
+
+  # Legacy full dumps can put account before user. Select only table data in
+  # dependency order, keeping the plaintext and the list inside disposable tmpfs.
+  decrypt "$1" | docker exec -i "$db" sh -ec 'umask 077; cat > /tmp/accounts.dump'
+  docker exec -i "$db" sh -es -- "${1##*/}" <<'RESTORE'
+cd /tmp
+pg_restore --list accounts.dump > contents
+awk -v name="$1" '
+  $4 == "TABLE" && $5 == "DATA" && $6 == "public" { data[$7] = $0 }
+  END {
+    if (!data["user"] || !data["account"] ||
+        (!data["passkey"] && name != "pre-migration.dump.age")) exit 1
+    print data["user"]
+    print data["account"]
+    if (data["passkey"]) print data["passkey"]
+  }' contents > tables || { echo "Missing account table data." >&2; exit 1; }
+pg_restore -U immune_graph_app -d postgres --single-transaction --data-only \
+  --no-owner --no-acl --use-list=tables accounts.dump 2>/dev/null ||
+  { echo "Account restore failed. Check data and constraints." >&2; exit 1; }
+psql -X -U immune_graph_app -d postgres -v ON_ERROR_STOP=1 -c '
+  SELECT id, "savedPlace" FROM public."user" LIMIT 0;
+  SELECT "userId" FROM public.account LIMIT 0;
+  SELECT "userId", "credentialID", counter FROM public.passkey LIMIT 0;
+  SELECT id FROM public.session LIMIT 0;
+  SELECT id FROM public.verification LIMIT 0;
+  SELECT id FROM public."rateLimit" LIMIT 0;' >/dev/null
+RESTORE
   echo "$today $target restore verified on PostgreSQL 19"
 }
 
@@ -63,7 +90,7 @@ docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exi
 scratch=$(mktemp "$dir/.partial.XXXXXXXX")
 recipient=$("$root/age-keygen" -y "$key")
 # Stream credentials on stdin, never through docker inspect, arguments or disk.
-# Restrict the export to durable account state. Sessions, challenges and counters expire.
+# Restrict the export to durable account state. Sessions, challenges and rate limits expire.
 decrypt "$dir/reader.age" |
   docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges \
     --user postgres --log-driver none --tmpfs /tmp:rw,noexec,nosuid,size=32m "$image" \
@@ -79,17 +106,22 @@ decrypt "$dir/reader.age" |
         *) echo "Expected PostgreSQL 19 backup source." >&2; exit 1 ;;
       esac
       # Keep daily exports comfortably within the free network allowance.
-      size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SELECT pg_database_size(current_database())" 2>/dev/null)
-      [ "$size" -le 67108864 ] || { echo "Database over 64 MiB. Review transfer budget." >&2; exit 1; }
-      pg_dump --no-password --format=custom --no-owner --no-privileges --strict-names --quote-all-identifiers \
+      size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)
+      [ "$size" -le 67108864 ] || { echo "Account tables over 64 MiB. Review transfer budget." >&2; exit 1; }
+      pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names --quote-all-identifiers \
         --table=public.user --table=public.account --table=public.passkey 2>/dev/null ||
         { echo "Account export failed." >&2; exit 1; }
-    ' |
+    ' export "SELECT pg_table_size('public.user') + pg_table_size('public.account') + pg_table_size('public.passkey')" |
   "$root/age" -r "$recipient" > "$scratch"
+digest=$(shasum -a 256 < "$scratch")
 drill "$scratch"
 mv "$scratch" "$archive"
 scratch=
 # Retain seven successfully tested daily exports. Never prune after a failed drill.
 daily=("$dir"/????-??-??.dump.age)
 for ((i=0;i<${#daily[@]}-7;i++)); do rm -f "${daily[i]}"; done
-sync_icloud
+if [[ ${2:-daily} == refresh ]]; then
+  sync_icloud "${archive##*/}" "${digest%% *}"
+else
+  sync_icloud
+fi

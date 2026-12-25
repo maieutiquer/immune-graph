@@ -17,6 +17,7 @@ import { type AtlasState, linkState, readState, steps } from "./journey";
 
 type AccountData = {
   user: { name: string; email: string } | null;
+  sessionTag?: string;
   place: string | null;
   google: boolean;
   passwordLogin: boolean;
@@ -90,15 +91,23 @@ class AccountError extends Error {
   }
 }
 
-async function request(path: string, signal: AbortSignal, body?: object) {
+async function request(
+  path: string,
+  signal: AbortSignal,
+  body?: object,
+  sessionTag?: string,
+) {
   const response = await fetch(path, {
     signal,
     mode: "same-origin",
     redirect: "error",
     cache: "no-store",
+    headers: {
+      ...(body && { "Content-Type": "application/json" }),
+      ...(sessionTag && { "X-Account-Session": sessionTag }),
+    },
     ...(body && {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
   });
@@ -109,8 +118,9 @@ async function request(path: string, signal: AbortSignal, body?: object) {
 async function getAccount(
   signal: AbortSignal,
   save?: object,
+  sessionTag?: string,
 ): Promise<AccountData> {
-  const response = await request("/api/account", signal, save);
+  const response = await request("/api/account", signal, save, sessionTag);
   return response.json();
 }
 
@@ -461,6 +471,7 @@ export function Account({
   }
 
   async function run(task: Task, payload?: object) {
+    const sessionTag = account?.sessionTag;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
@@ -476,7 +487,11 @@ export function Account({
     try {
       if (task === "passkeyLogin" || task === "passkeyAdd") {
         const { performPasskey } = await import("./passkey.client");
-        const status = await performPasskey(task === "passkeyAdd", signal);
+        const status = await performPasskey(
+          task === "passkeyAdd",
+          signal,
+          sessionTag,
+        );
         if (status) throw new AccountError(status);
       }
       if (
@@ -485,10 +500,17 @@ export function Account({
         task === "passkeyRemove"
       ) {
         if (task === "passkeyRemove")
-          await request("/api/auth/passkey/delete-passkey", signal, payload);
+          await request(
+            "/api/auth/passkey/delete-passkey",
+            signal,
+            payload,
+            sessionTag,
+          );
         const response = await request(
           "/api/auth/passkey/list-user-passkeys",
           signal,
+          undefined,
+          sessionTag,
         );
         const list: PasskeyLabel[] = await response.json();
         if (signal.aborted) return;
@@ -502,7 +524,12 @@ export function Account({
         return;
       }
       if (task !== "save" && task !== "passkeyLogin") {
-        const response = await request("/api/auth/" + task, signal, payload);
+        const response = await request(
+          "/api/auth/" + task,
+          signal,
+          payload,
+          sessionTag,
+        );
         if (signal.aborted) return;
         // Hosted email flows exchange codes only through POST bodies.
         if (task === "sign-up/email" && account?.emailService) {
@@ -554,6 +581,7 @@ export function Account({
       const data = await getAccount(
         signal,
         task === "save" ? payload : undefined,
+        task === "save" ? sessionTag : undefined,
       );
       if (signal.aborted) return;
       if (data.user?.email !== account?.user?.email) setKeys(null);
@@ -566,7 +594,22 @@ export function Account({
       } else if (task === "save") setSaved(true);
     } catch (reason) {
       if (signal.aborted) return;
-      if (reason instanceof AccountError && reason.status === 429)
+      if (
+        sessionTag &&
+        reason instanceof AccountError &&
+        [401, 412].includes(reason.status)
+      ) {
+        // Discard the old profile and passkeys. Never replay a rejected action.
+        setAccount(null);
+        setEmail("");
+        switchForm("sign-in/email");
+        const current = await getAccount(signal).catch(() => null);
+        if (signal.aborted) return;
+        setAccount(current);
+        setError(
+          "Your session changed. Check the account before trying again.",
+        );
+      } else if (reason instanceof AccountError && reason.status === 429)
         setError("Too many attempts. Please wait before trying again.");
       else if (
         reason instanceof AccountError &&
@@ -662,8 +705,8 @@ export function Account({
                   </button>
                 ) : (
                   <p>
-                    Save your current view and journey step here. Quiz answers
-                    stay on this device.
+                    Save your current view and journey step here. The server
+                    checks quiz answers without saving them.
                   </p>
                 )}
                 <button

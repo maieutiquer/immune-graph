@@ -15,7 +15,7 @@ pnpm dev
 
 The database persists after Ctrl+C. Use `pnpm db:stop` to stop it or `pnpm db:up` to start only Postgres and migrate. If port 5433 is occupied, run `IG_POSTGRES_PORT=55433 pnpm dev`. Keep the generated, ignored `.env.postgres` with its named Docker volume `immune-graph_postgres19`. Never use hosted database credentials for development.
 
-Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. Quiz attempts, zoom and pan stay local.
+Try the [lymph node](http://localhost:5173/?view=anatomy&topic=location) or [molecular contact](http://localhost:5173/?step=4). Search with Cmd/Ctrl+K, select a label and open **View evidence**. **Resume journey** returns from a detour. Shared URLs preserve the step, view and selection against the current catalog. The server checks quiz answers without saving them. Zoom and pan stay local.
 
 Browsing is public. [Staging](https://staging.immuneroutes.org) and [production](https://immuneroutes.org) support Google sign-in and verified email signup. Within five minutes of signing in, use **Account → Manage passkeys → Add a passkey** to enable device-verified sign-in. Register separately on each host. Your original sign-in method remains available.
 
@@ -61,7 +61,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run check:security` | Read-only [live security review](./HOSTING.md#security-review) for the operator. Use authenticated GitHub CLI access for the full check. Add `--mac` on the backup Mac. The daily workflow runs the `--public` subset. |
 | `node scripts/scan-infra.mjs` | Trivy scans tracked Terraform and Dockerfile sources in Docker. CI blocks medium and higher findings. |
 
-[CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [external settings](./HOSTING.md) and [rollback inputs](./.github/workflows/deploy.yml).
+[CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. For an existing service, a tagged candidate must pass smoke tests before normal traffic moves. Rollback accepts only images with a matching `verified-<digest hex>` tag in that environment, recorded after the public checks. See [external settings](./HOSTING.md) and [rollback inputs](./.github/workflows/deploy.yml).
 
 [Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately.
 

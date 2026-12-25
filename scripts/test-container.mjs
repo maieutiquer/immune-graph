@@ -46,10 +46,15 @@ try {
   // Supply the operator code only to this one-off migration container.
   start(
     migration,
-    "-v",
-    process.cwd() + "/apps/web/scripts:/app/scripts:ro",
-    "-v",
-    process.cwd() + "/apps/web/drizzle:/app/drizzle:ro",
+    ...[
+      "scripts/migrate.ts",
+      "drizzle",
+      "app/schema.server.ts",
+      "app/database-ready.server.ts",
+    ].flatMap((path) => [
+      "-v",
+      `${process.cwd()}/apps/web/${path}:/app/${path}:ro`,
+    ]),
     image,
     "./scripts/migrate.ts",
     "local",

@@ -6,6 +6,9 @@ import test from "node:test";
 
 import { Client } from "pg";
 
+import { getServices } from "../app/auth.server.ts";
+import { loader as readiness } from "../app/routes/readyz.ts";
+
 // Use a separate database in the disposable Compose cluster. Negative tests
 // deliberately invalidate privileges and migration history in this database.
 assert.equal(process.env.APP_ENV, "local");
@@ -51,9 +54,10 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
   await operator.connect();
   t.after(() => operator.end());
   migrate();
-  const app = new Client({ connectionString: runtime.href });
-  await app.connect();
+  process.env.DATABASE_URL = runtime.href;
+  const { pool: app } = getServices();
   t.after(() => app.end());
+  assert.equal((await readiness()).status, 200);
   const history = async () =>
     (
       await operator.query(
@@ -109,11 +113,41 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
     },
   );
 
-  await operator.query(
-    "REVOKE UPDATE (counter) ON passkey FROM immune_graph_app",
-  );
-  migrate(/runtime permissions/);
-  await operator.query("GRANT UPDATE (counter) ON passkey TO immune_graph_app");
+  for (const [change, restore] of [
+    [
+      "REVOKE UPDATE (counter) ON passkey FROM immune_graph_app",
+      "GRANT UPDATE (counter) ON passkey TO immune_graph_app",
+    ],
+    [
+      'GRANT UPDATE ("userId") ON passkey TO immune_graph_app',
+      'REVOKE UPDATE ("userId") ON passkey FROM immune_graph_app',
+    ],
+    [
+      'REVOKE INSERT ON "rateLimit" FROM immune_graph_app',
+      'GRANT INSERT ON "rateLimit" TO immune_graph_app',
+    ],
+    [
+      'ALTER TABLE session RENAME COLUMN "expiresAt" TO missing',
+      'ALTER TABLE session RENAME COLUMN missing TO "expiresAt"',
+    ],
+    [
+      "ALTER TABLE verification RENAME TO missing",
+      "ALTER TABLE missing RENAME TO verification",
+    ],
+  ]) {
+    await t.test(`readiness and migration reject ${change}`, async () => {
+      await operator.query(change);
+      try {
+        const response = await readiness();
+        assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), { status: "unavailable" });
+        migrate(/runtime permissions or schema/);
+      } finally {
+        await operator.query(restore);
+      }
+      assert.equal((await readiness()).status, 200);
+    });
+  }
   await operator.query(
     "UPDATE drizzle.__drizzle_migrations SET hash='unexpected'",
   );

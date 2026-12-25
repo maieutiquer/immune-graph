@@ -44,7 +44,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   )
     return reply(null, 404);
   try {
-    const { auth, baseURL, guard, methods } = getServices();
+    const { auth, accountSession, baseURL, guard, methods } = getServices();
     if (
       (path === "sign-in/email" || path === "sign-up/email") &&
       !methods.passwordLogin
@@ -75,6 +75,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       return reply(null, 400);
     const blocked = await guard(request, path, body);
     if (blocked) return blocked;
+    if (path === "sign-out") {
+      const active = await accountSession(request);
+      if (active instanceof Response) return active;
+      if (!active) return reply(null, 401);
+    }
     const response = await auth.handler(request);
     if (response.status >= 500) return unavailable();
     if (!response.ok) return reply(null, response.status);

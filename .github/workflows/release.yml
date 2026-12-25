@@ -151,6 +151,10 @@ jobs:
           unset ACCESS_TOKEN
           ref="$REPOSITORY@$EXPECTED_DIGEST"
           if [[ "$ROLLBACK" == true ]]; then
+            # Each environment has its own registry. A candidate push alone is insufficient.
+            tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
+            skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
+            [[ "sha256:$(sha256sum "$DOCKER_CONFIG/verified" | cut -d' ' -f1)" == "$EXPECTED_DIGEST" ]]
             docker pull "$ref"
           else
             skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
@@ -187,57 +191,19 @@ jobs:
           TF_VAR_image: ${{ steps.image.outputs.ref }}
           GH_TOKEN: ${{ github.token }}
           GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: |
-          TF_DATA_DIR=$(mktemp -d)
-          export TF_DATA_DIR
-          trap 'rm -rf "$TF_DATA_DIR"' EXIT
-          plan="$TF_DATA_DIR/release.tfplan"
-          terraform init -input=false -lockfile=readonly \
-            -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$TF_VAR_environment"
-          terraform plan -input=false -lock-timeout=3m -out="$plan"
-          # Refuse destructive changes and mismatched targets before applying.
-          terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
-          # Compare the live service with the prior state before deploying the
-          # new image. Ignore provider-computed metadata such as revision IDs.
-          jq -e 'all(.resource_drift[]? | select(.type == "google_cloud_run_v2_service");
-            .change.actions != ["delete"] and
-            (.change.before | {ingress,invoker_iam_disabled,scaling,template,traffic}) ==
-            (.change.after | {ingress,invoker_iam_disabled,scaling,template,traffic}))' "$TF_DATA_DIR/plan.json" >/dev/null || {
-              echo "::error::Cloud Run configuration drifted outside Terraform. Review the live service before applying."
-              exit 1
-            }
-          jq -e --arg host "$PUBLIC_HOST" --arg runURL "$CLOUD_RUN_URL" \
-            --arg target "$TF_VAR_environment" \
-            --arg databaseVersion "$TF_VAR_database_secret_version" \
-            --arg authVersion "$TF_VAR_auth_secret_version" \
-            --arg googleVersion "$TF_VAR_google_oauth_secret_version" '
-            .variables.environment.value == $target and
-            (.variables.database_secret_version.value | tostring) == $databaseVersion and
-            (.variables.auth_secret_version.value | tostring) == $authVersion and
-            (.variables.google_oauth_secret_version.value | tostring) == $googleVersion and
-            .planned_values.outputs.public_host.value == $host and
-            .planned_values.outputs.cloud_run_url.value == $runURL and
-            all(.resource_changes[]?; (.change.actions | index("delete")) == null)' "$TF_DATA_DIR/plan.json"
-          first_deploy=$(jq -r 'any(.resource_changes[]?;
-            .address == "google_cloud_run_v2_service.app" and .change.actions == ["create"])' "$TF_DATA_DIR/plan.json")
-          # A new push may have landed during image transfer or Terraform planning.
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
-          terraform apply -input=false -lock-timeout=3m "$plan"
-          [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
-          url=$(terraform output -raw service_url)
-          [[ "$url" == "https://$PUBLIC_HOST" ]] || exit 1
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "first_deploy=$first_deploy" >> "$GITHUB_OUTPUT"
+        run: bash "$GITHUB_WORKSPACE/scripts/promote.sh"
 
-      - name: Verify the public revision
+      - name: Mark this digest eligible for rollback in this environment
+        if: "!inputs.rollback"
         env:
-          SERVICE_URL: ${{ steps.apply.outputs.url }}
-          FIRST_DEPLOY: ${{ steps.apply.outputs.first_deploy }}
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
-          # A new service must exist before its domain can be mapped to Cloud Run.
-          node scripts/smoke.mjs "$CLOUD_RUN_URL" "$PUBLIC_HOST"
-          if [[ "$FIRST_DEPLOY" == true ]]; then
-            echo "Verify $SERVICE_URL after DNS and TLS setup (HOSTING.md, step 6)." >> "$GITHUB_STEP_SUMMARY"
-          else
-            node scripts/smoke.mjs "$SERVICE_URL"
-          fi
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "$REGISTRY"
+          unset ACCESS_TOKEN
+          tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
+          skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
+            --digestfile "$DOCKER_CONFIG/digest" "oci-archive:$RUNNER_TEMP/candidate/image.tar" "docker://$tag"
+          [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]

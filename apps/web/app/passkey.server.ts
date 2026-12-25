@@ -29,7 +29,7 @@ export async function handlePasskey(request: Request, path: string) {
   if (url.pathname !== "/api/auth/" + path || url.search)
     return reply(null, 400);
   try {
-    const { auth, baseURL, guard, methods, db } = getServices();
+    const { auth, accountSession, baseURL, guard, methods, db } = getServices();
     if (!methods.passkeys) return reply(null, 404);
     // GET options set a challenge cookie. Reject navigations and cross-site
     // requests even though the browser doesn't send Origin on same-origin GET.
@@ -57,11 +57,13 @@ export async function handlePasskey(request: Request, path: string) {
     const enrolling =
       path === "passkey/generate-register-options" ||
       path === "passkey/verify-registration";
-    if (enrolling || path === "passkey/delete-passkey") {
-      const active = await auth.api.getSession({ headers: request.headers });
+    const listing = path === "passkey/list-user-passkeys";
+    if (enrolling || listing || path === "passkey/delete-passkey") {
+      const active = await accountSession(request);
+      if (active instanceof Response) return active;
       if (!active) return reply(null, 401);
-      const age = Date.now() - active.session.createdAt.getTime();
-      if (!(age >= 0 && age < auth.options.session.freshAge * 1000))
+      const age = Date.now() - active.createdAt.getTime();
+      if (!listing && !(age >= 0 && age < auth.options.session.freshAge * 1000))
         return reply(null, 403);
       if (enrolling) {
         const keys = await db
@@ -79,7 +81,7 @@ export async function handlePasskey(request: Request, path: string) {
     // Expose public ceremony options, minimal key labels and HttpOnly cookies.
     // Never return the raw authentication session or credential records.
     let data: unknown = { ok: true };
-    if (path === "passkey/list-user-passkeys") {
+    if (listing) {
       const keys: { id: string; createdAt: string; aaguid?: string }[] =
         await response.json();
       data = keys.map(({ id, createdAt, aaguid }) => ({

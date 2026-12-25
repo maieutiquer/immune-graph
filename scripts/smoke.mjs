@@ -12,7 +12,9 @@ assert.ok(
 assert.ok(
   !publicHost ||
     loopback ||
-    /^immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(url.hostname),
+    /^(?:verify-\d+-\d+---)?immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(
+      url.hostname,
+    ),
   "Override the browser origin only for local tests or Cloud Run bootstrap",
 );
 // Exercise the real action allowlist before Google can issue the domain certificate.

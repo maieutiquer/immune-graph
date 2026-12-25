@@ -98,6 +98,22 @@ variable "image" {
   }
 }
 
+variable "preview" {
+  description = "Hold normal traffic on the serving revision while testing the tagged candidate."
+  type = object({
+    serving = string
+    tag     = string
+  })
+  default = null
+  validation {
+    condition = var.preview == null ? true : (
+      can(regex("^immune-graph-[a-z0-9-]+$", var.preview.serving)) &&
+      can(regex("^verify-[0-9]+-[0-9]+$", var.preview.tag))
+    )
+    error_message = "Use an Immune Graph revision and a run-specific traffic tag."
+  }
+}
+
 resource "google_cloud_run_v2_service" "app" {
   name                 = local.name
   location             = var.region
@@ -190,8 +206,17 @@ resource "google_cloud_run_v2_service" "app" {
   }
 
   traffic {
-    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
-    percent = 100
+    type     = var.preview == null ? "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST" : "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"
+    revision = var.preview == null ? null : var.preview.serving
+    percent  = 100
+  }
+  dynamic "traffic" {
+    for_each = var.preview == null ? [] : [var.preview]
+    content {
+      type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+      tag     = traffic.value.tag
+      percent = 0
+    }
   }
 }
 

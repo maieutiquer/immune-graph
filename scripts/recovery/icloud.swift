@@ -1,4 +1,5 @@
 // Installed on the operator Mac. Only verified age archives leave the local recovery folder.
+import CryptoKit
 import Foundation
 
 let fm = FileManager.default
@@ -16,7 +17,20 @@ func isDaily(_ name: String) -> Bool {
     name.range(of: daily, options: .regularExpression) != nil
 }
 
-func mirror(_ target: String) throws {
+// An archive can sit locally for days before iCloud is enabled or a retry succeeds.
+// Authenticate missing copies with age and discard all plaintext.
+func authenticate(_ local: URL, source: URL) throws {
+    let age = Process()
+    age.executableURL = source.deletingLastPathComponent().appendingPathComponent("age")
+    age.arguments = ["-d", "-i", source.appendingPathComponent("identity.txt").path, local.path]
+    age.standardOutput = FileHandle.nullDevice
+    age.standardError = FileHandle.nullDevice
+    try age.run()
+    age.waitUntilExit()
+    guard age.terminationStatus == 0 else { fail("archive authentication failed") }
+}
+
+func mirror(_ target: String, refresh: String, digest: String) throws {
     guard ["staging", "production"].contains(target), fm.isUbiquitousItem(at: drive) else {
         fail("iCloud Drive unavailable or invalid environment")
     }
@@ -42,18 +56,28 @@ func mirror(_ target: String) throws {
         guard info.isRegularFile == true && info.isSymbolicLink == false else {
             fail("unexpected local archive type")
         }
-        let bytes = try Data(contentsOf: local, options: .mappedIfSafe)
+        let bytes = try Data(contentsOf: local)
         guard bytes.starts(with: "age-encryption.org/v1\n".utf8) else { fail("unencrypted source") }
         if fm.fileExists(atPath: remote.path) {
-            let state = try remote.resourceValues(forKeys: [.isSymbolicLinkKey, .ubiquitousItemDownloadingStatusKey])
-            guard state.isSymbolicLink == false else { fail("unexpected destination") }
+            let state = try remote.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
+                .ubiquitousItemDownloadingStatusKey, .ubiquitousItemHasUnresolvedConflictsKey])
+            guard state.isRegularFile == true, state.isSymbolicLink == false,
+                  state.ubiquitousItemHasUnresolvedConflicts != true else { fail("unexpected destination") }
             if state.ubiquitousItemDownloadingStatus == .notDownloaded {
                 try fm.startDownloadingUbiquitousItem(at: remote)
                 fail("waiting for existing copy")
             }
             if try Data(contentsOf: remote, options: .mappedIfSafe) == bytes { continue }
+            // Only an explicit refresh may replace today's copy. Bind the
+            // exception to the exact ciphertext that passed the restore drill.
+            guard name == refresh, name == days.last,
+                  SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == digest
+            else { fail("archive differs, keeping existing iCloud copy") }
+            try bytes.write(to: remote, options: .atomic)
+        } else {
+            try authenticate(local, source: source)
+            try bytes.write(to: remote, options: .withoutOverwriting)
         }
-        try bytes.write(to: remote, options: .atomic)
     }
 
     // Only prune older dated copies once seven newer copies are confirmed uploaded.
@@ -87,7 +111,9 @@ func mirror(_ target: String) throws {
 }
 
 do {
-    try mirror(CommandLine.arguments.last ?? "")
+    let args = CommandLine.arguments
+    guard args.count == 2 || args.count == 4 else { fail("invalid arguments") }
+    try mirror(args[1], refresh: args.count == 4 ? args[2] : "", digest: args.count == 4 ? args[3] : "")
 } catch {
     fail("file access failed (\((error as NSError).code))")
 }
