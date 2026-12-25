@@ -1,5 +1,7 @@
 # Immune Routes
 
+- Use [one worktree per parallel task](README.md#parallel-worktrees). Select the pinned Node version and run `pnpm install --frozen-lockfile` in each new checkout. Never copy `node_modules` or `.env.postgres` between worktrees.
+- Use root pnpm commands for local services. Open the printed localhost URL. Stop only your own server and database with Ctrl+C and `pnpm db:stop`. Use `pnpm db:remove` only when discarding a linked worktree's database. Coordinate overlapping migrations before merging.
 - Work from the pnpm workspace root. `pnpm run check` covers formatting, lint, types, unit tests and the production build. For release parity run `pnpm run test:container --browser` with Docker and stable Google Chrome. It uses disposable Postgres.
 - Use Chrome DevTools MCP proactively to verify UI changes and diagnose browser or performance issues.
 - Shared URLs encode concept IDs, step numbers and the selected scene separately. Preserve old links and detour/resume behaviour when editing `apps/web/app/journey.ts`.

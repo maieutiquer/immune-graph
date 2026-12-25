@@ -5,7 +5,7 @@ import { freePort, localPort } from "./worktree.mjs";
 
 const remove = process.argv.includes("--remove");
 if (remove || process.argv.includes("--stop")) {
-  localDatabase(false, false).stop(remove);
+  localDatabase({ create: false }).stop({ remove });
   process.exit(0);
 }
 
@@ -13,9 +13,9 @@ const test = process.argv.includes("--test");
 const port = test
   ? await freePort()
   : await localPort(process.env.IR_DEV_PORT, 5173);
-const db = localDatabase(test);
+const db = localDatabase({ test });
 try {
-  const { app, migration } = db.up(port);
+  const { app, migration } = db.up({ port });
   const env = { ...process.env, ...app, TEST_DATABASE: test ? "1" : "0" };
   execFileSync(process.execPath, ["apps/web/scripts/migrate.ts", "local"], {
     env: { ...process.env, ...migration },
@@ -40,7 +40,7 @@ try {
   }
   if (!process.argv.includes("--db-only")) {
     console.log(
-      `Opening ${test ? "test preview" : "development server"} at ${app.BETTER_AUTH_URL}`,
+      `Starting ${test ? "test preview" : "development server"} at ${app.BETTER_AUTH_URL}`,
     );
     const result = spawnSync("turbo", ["run", test ? "test:e2e" : "dev"], {
       env,

@@ -14,7 +14,7 @@
     "preview": "pnpm --filter web run preview",
     "docs": "node scripts/architecture.mjs",
     "docs:check": "pnpm run docs --check",
-    "check": "pnpm run format:check && pnpm run docs:check && pnpm run db:check && turbo run lint build",
+    "check": "pnpm run format:check && pnpm run docs:check && pnpm run db:check && node --test scripts/worktree.test.mjs && turbo run lint build",
     "start": "pnpm --filter web start",
     "smoke": "node scripts/smoke.mjs",
     "test:container": "node scripts/test-container.mjs",

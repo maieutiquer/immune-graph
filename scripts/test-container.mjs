@@ -15,9 +15,9 @@ if (process.env.SKIP_BUILD !== "true")
 
 const port = await freePort();
 const origin = "http://127.0.0.1:" + port;
-const db = localDatabase(true);
+const db = localDatabase({ test: true });
 try {
-  const { app, migration } = db.up(port, true);
+  const { app, migration } = db.up({ port, container: true });
   const args = [
     "run",
     "--rm",
