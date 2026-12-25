@@ -2,18 +2,22 @@ import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   copyFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { changedRoots, roots, summary } from "./infra-changes.mjs";
+import {
+  changedRoots,
+  roots,
+  summary,
+  terraformSources,
+} from "./infra-changes.mjs";
 
 const [mode, base] = process.argv.slice(2);
+const sources = terraformSources();
 const selected = mode === "--since" ? changedRoots(base) : roots;
 
 execFileSync("bash", ["scripts/test-cloud-run-drift.sh"], { stdio: "inherit" });
@@ -44,13 +48,12 @@ try {
     const source = join(root, dir);
     const copy = join(data, dir);
     mkdirSync(copy);
-    for (const file of readdirSync(source))
-      if (file.endsWith(".tf") || file === ".terraform.lock.hcl")
-        copyFileSync(join(source, file), join(copy, file));
-    cpSync(join(source, "tests"), join(copy, "tests"), {
-      recursive: true,
-      filter: (file) => file.endsWith("tests") || file.endsWith(".tftest.hcl"),
-    });
+    for (const file of sources) {
+      if (!file.startsWith(source + "/")) continue;
+      const to = join(copy, file.slice(source.length + 1));
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(file, to);
+    }
     terraform(dir, "fmt", "-check", "-recursive", "-diff");
     terraform(
       dir,

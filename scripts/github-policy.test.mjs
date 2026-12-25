@@ -12,12 +12,15 @@ await test("missing rules need review while malformed responses remain unknown",
       "Image and desktop Chrome",
     ].map((context) => ({ context, integration_id: 15368 })),
   };
+  const methods = ["rebase"];
   const rules = [
+    { type: "required_linear_history" },
     { type: "deletion" },
     { type: "non_fast_forward" },
     {
       type: "pull_request",
       parameters: {
+        allowed_merge_methods: methods,
         required_review_thread_resolution: true,
         require_extra_approval_for_unattributed_changes: true,
       },
@@ -50,6 +53,11 @@ await test("missing rules need review while malformed responses remain unknown",
         /Expected a JSON object/,
       );
   }
+  methods.push("squash");
+  assert.equal(mainRulesMatch(rules), false);
+  methods.shift();
+  assert.equal(mainRulesMatch(rules), false);
+  methods[0] = "rebase";
   status.strict_required_status_checks_policy = true;
   assert.equal(mainRulesMatch(rules), false);
 });
