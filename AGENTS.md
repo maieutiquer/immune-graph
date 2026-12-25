@@ -22,6 +22,7 @@ Build the atlas for future commercial use and as an engineering showcase.
 
 ## Parallel worktrees
 
+- Keep all required checks green. Rebase a PR onto current main before merging if changes overlap in behavior, shared interfaces, dependencies or migrations. Leave unrelated branches alone. Pause merges if main CI fails until it passes again.
 - Delegate independent tasks when useful. Use one Git worktree per parallel edit and coordinate overlapping migrations.
 - Use the pinned Node version and run `pnpm install --frozen-lockfile` per checkout. Never copy `node_modules` or `.env.postgres`.
 - Use root pnpm scripts for service isolation. Leave ports and `IMAGE` unset, use the printed localhost URL and run browser suites sequentially within each checkout.

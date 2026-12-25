@@ -77,7 +77,7 @@ console.log(
   publicOnly ? "public checks" : "operator checks",
 );
 await check(
-  "main requires pull requests, resolved threads, current checks and CodeQL",
+  "main requires pull requests, resolved threads, CI and CodeQL without mandatory branch updates",
   async () => {
     const rules = await metadata("/rules/branches/main?per_page=100");
     const rule = (type) => rules.find((r) => r.type === type);
@@ -91,7 +91,7 @@ await check(
       rule("pull_request")?.parameters.required_review_thread_resolution &&
       rule("pull_request").parameters
         .require_extra_approval_for_unattributed_changes &&
-      status?.strict_required_status_checks_policy &&
+      status?.strict_required_status_checks_policy === false &&
       ["Application", "Terraform", "Image and desktop Chrome"].every((name) =>
         status.required_status_checks.some(
           (c) => c.context === name && c.integration_id === actionsApp,

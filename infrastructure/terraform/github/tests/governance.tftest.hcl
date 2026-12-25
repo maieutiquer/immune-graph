@@ -83,11 +83,11 @@ run "preserve_release_controls" {
       github_repository_ruleset.main.rules[0].deletion &&
       github_repository_ruleset.main.rules[0].non_fast_forward &&
       github_repository_ruleset.main.rules[0].pull_request[0].required_approving_review_count == 0 &&
-      github_repository_ruleset.main.rules[0].required_status_checks[0].strict_required_status_checks_policy &&
+      github_repository_ruleset.main.rules[0].required_status_checks[0].strict_required_status_checks_policy == false &&
       toset([for c in github_repository_ruleset.main.rules[0].required_status_checks[0].required_check : c.context if c.integration_id == 15368]) == toset(["Application", "Terraform", "Image and desktop Chrome"]) &&
       one(github_repository_ruleset.main.rules[0].required_code_scanning[0].required_code_scanning_tool).security_alerts_threshold == "medium_or_higher"
     )
-    error_message = "Require up-to-date GitHub Actions checks and code scanning while keeping solo PRs possible."
+    error_message = "Require all three GitHub Actions checks and code scanning without requiring a branch update after every merge."
   }
   assert {
     condition = (
