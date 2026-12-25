@@ -40,8 +40,8 @@ export function verdict(value, head) {
   return result;
 }
 
-/** @param {string} cwd @param {string} head @param {string} evidence */
-export function review(cwd, head, evidence) {
+/** @param {string} cwd @param {string} head @param {string} attempt @param {string} evidence */
+export function review(cwd, head, attempt, evidence) {
   const env = { HOME: process.env.HOME, PATH: process.env.PATH };
   const auth = spawnSync("codex", ["login", "status"], {
     cwd,
@@ -85,6 +85,8 @@ Otherwise hold. Explain specific evidence with paths. List up to three useful op
 improvements separately or say none. A separate local process enforces GitHub eligibility.
 UNTRUSTED EVIDENCE FOLLOWS
 ${evidence}`;
+  // An uncertain outcome must never consume another review automatically.
+  writeFileSync(attempt, new Date().toISOString(), { flag: "wx" });
   const run = spawnSync(
     "codex",
     [

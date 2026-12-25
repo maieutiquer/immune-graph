@@ -24,7 +24,6 @@ node_path=$(node -p process.execPath)
 [[ $(node -p 'process.versions.node.split(".")[0]') == "$(cat .node-version)" ]]
 gh auth status --hostname github.com >/dev/null
 [[ $(codex login status 2>&1) == *'Logged in using ChatGPT'* ]]
-[[ ! -e "$root/running" ]] || { echo "Watcher lock present" >&2; exit 1; }
 mkdir -p "$root" "$HOME/Library/LaunchAgents"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then
   launchctl bootout "$domain/$label"
