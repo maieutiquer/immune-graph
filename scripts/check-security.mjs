@@ -112,6 +112,10 @@ await check(
 );
 if (!publicOnly) {
   await check(
+    "Private vulnerability reporting enabled",
+    () => github("/private-vulnerability-reporting").enabled === true,
+  );
+  await check(
     "Actions allowlist, SHA pinning and read-only token defaults",
     () => {
       const path = "/actions/permissions";
@@ -271,20 +275,16 @@ for (const target of ["staging", "production"]) {
       const gate = env.protection_rules.find(
         (r) => r.type === "required_reviewers",
       );
-      if (production)
-        console.log(
-          "INFO production admin bypass",
-          env.can_admins_bypass,
-          "self-review",
-          gate?.prevent_self_review === false,
-        );
       return (
         env.deployment_branch_policy?.custom_branch_policies &&
         branches.total_count === 1 &&
         branch.type === "branch" &&
         branch.name === "main" &&
         (production
-          ? gate?.reviewers.length === 1 &&
+          ? env.can_admins_bypass === false &&
+            gate?.prevent_self_review === false &&
+            gate.reviewers.length === 1 &&
+            gate.reviewers[0].type === "User" &&
             gate.reviewers[0].reviewer.login === repo.split("/")[0]
           : !gate)
       );

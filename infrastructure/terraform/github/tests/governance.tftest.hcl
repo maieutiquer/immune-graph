@@ -106,12 +106,13 @@ run "preserve_release_controls" {
     condition = (
       length(github_repository_environment.deploy["staging"].reviewers) == 0 &&
       one(github_repository_environment.deploy["production"].reviewers[0].users) == 1476049 &&
+      !github_repository_environment.deploy["production"].can_admins_bypass &&
       !github_repository_environment.deploy["production"].prevent_self_review &&
       alltrue([for env, policy in github_repository_environment_deployment_policy.main :
         policy.branch_pattern == "main" && github_repository_environment.deploy[env].deployment_branch_policy[0].custom_branch_policies
       ])
     )
-    error_message = "Both environments use main and production requires owner approval."
+    error_message = "Both environments use main and production requires owner approval without an administrator bypass."
   }
   assert {
     condition = (
