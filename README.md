@@ -64,6 +64,7 @@ flowchart LR
     w3["@repo/visualisations"]
     w0 --> w1
     w0 --> w3
+    w0 -.-> w2
     w1 -.-> w2
     w3 -.-> w2
 ```

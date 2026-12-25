@@ -149,7 +149,7 @@ export function createServices(testMail?: Mail) {
   } else if (
     baseURL !== hostedOrigin(process.env.APP_ENV) ||
     !url.password ||
-    !url.hostname.split(".")[0].endsWith("-pooler") ||
+    !url.hostname.split(".")[0]?.endsWith("-pooler") ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     url.username !== "immune_routes_" + process.env.APP_ENV ||
     url.search !== "?sslmode=verify-full&channel_binding=require" ||

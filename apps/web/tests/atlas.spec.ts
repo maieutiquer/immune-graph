@@ -105,7 +105,7 @@ test("search treats spaces, hyphens and en dashes alike and restores keyboard fo
     [" MHC-II ", "MHC II"],
     ["T  cell zone", "T–B border"],
     ["T–cell receptor", "T-cell receptor"],
-  ]) {
+  ] as const) {
     await input.fill(query);
     await expect(dialog.getByText(title, { exact: true })).toBeVisible();
   }
@@ -370,7 +370,7 @@ test("production documents use a fresh script nonce and hydrate under CSP", asyn
     const response = await page.goto("/");
     const headers = response!.headers();
     const nonce = /'nonce-([^']+)'/.exec(
-      headers["content-security-policy"],
+      headers["content-security-policy"] ?? "",
     )?.[1];
     expect(nonce).toBeTruthy();
     expect(headers["cache-control"]).toContain("no-store");

@@ -42,6 +42,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@react-router/dev": "8.5.5",
+    "@repo/typescript-config": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",

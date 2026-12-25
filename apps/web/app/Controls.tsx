@@ -3,6 +3,7 @@ import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
 import { Check, ChevronRight, Copy, MapPin, Waypoints, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import { requiredItem } from "./catalog";
 import { type AtlasState, linkState } from "./journey";
 
 const captions: Record<string, string> = {
@@ -74,22 +75,25 @@ export function Topics({
 }) {
   return (
     <div className="topics">
-      {ids.map((id) => (
-        <button key={id} onClick={() => select(id)}>
-          {hasArtwork(id) ? (
-            <Artwork name={id} size={42} />
-          ) : (
-            <span className="thumb">
-              {id === "location" ? <MapPin /> : <Waypoints />}
+      {ids.map((id) => {
+        const entry = requiredItem(catalog, id);
+        return (
+          <button key={id} onClick={() => select(id)}>
+            {hasArtwork(id) ? (
+              <Artwork name={id} size={42} />
+            ) : (
+              <span className="thumb">
+                {id === "location" ? <MapPin /> : <Waypoints />}
+              </span>
+            )}
+            <span>
+              <b>{entry.title}</b>
+              <small>{captions[id] || entry.kind}</small>
             </span>
-          )}
-          <span>
-            <b>{catalog[id].title}</b>
-            <small>{captions[id] || catalog[id].kind}</small>
-          </span>
-          <ChevronRight />
-        </button>
-      ))}
+            <ChevronRight />
+          </button>
+        );
+      })}
     </div>
   );
 }

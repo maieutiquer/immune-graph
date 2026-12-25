@@ -2,8 +2,7 @@
   "extends": "@repo/typescript-config/react-library.json",
   "compilerOptions": {
     "rootDir": "src",
-    "noEmit": true,
-    "strictNullChecks": true
+    "noEmit": true
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

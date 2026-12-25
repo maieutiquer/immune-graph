@@ -40,6 +40,13 @@ export const steps = [
   },
 ] as const;
 
+// Incoming links are normalized by readState. Reject invalid internal navigation.
+export function journeyStep(number: number) {
+  const step = steps[number - 1];
+  if (!step) throw new RangeError("Unknown journey step");
+  return step;
+}
+
 export function readState(
   params: URLSearchParams,
   catalog: object,
@@ -53,7 +60,7 @@ export function readState(
     requested === "mechanism" ||
     requested === "anatomy"
       ? requested
-      : steps[step - 1].view;
+      : journeyStep(step).view;
   const scene = Number(params.get("scene"));
   const topic = params.get("topic") || "";
   return {
@@ -72,7 +79,8 @@ export function defaultScene(step: number) {
 export function linkState(state: AtlasState) {
   const params = new URLSearchParams();
   if (state.step !== 1) params.set("step", String(state.step));
-  if (state.view !== steps[state.step - 1].view) params.set("view", state.view);
+  if (state.view !== journeyStep(state.step).view)
+    params.set("view", state.view);
   if (state.scene !== defaultScene(state.step))
     params.set("scene", String(state.scene));
   if (state.topic) params.set("topic", state.topic);
@@ -84,4 +92,4 @@ export const answers = [
   "Both receptors bind the same patch on the intact protein.",
   "The B cell binds the folded protein. The T cell recognises a peptide from it on MHC II.",
   "The helper T cell binds a free peptide released by the B cell.",
-];
+] as const;

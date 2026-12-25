@@ -8,7 +8,7 @@ import { Client } from "pg";
 import { grantBackupAccess } from "./backup-grants.ts";
 
 async function provision() {
-  const [, , target, recipient, mode] = process.argv;
+  const [, , target = "", recipient = "", mode = ""] = process.argv;
   if (
     !["staging", "production"].includes(target) ||
     !/^age1[a-z0-9]+$/.test(recipient) ||
@@ -22,7 +22,7 @@ async function provision() {
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     !url.hostname.endsWith(".neon.tech") ||
-    url.hostname.split(".")[0].endsWith("-pooler") ||
+    url.hostname.split(".")[0]?.endsWith("-pooler") ||
     !url.password ||
     url.pathname !== "/neondb"
   )

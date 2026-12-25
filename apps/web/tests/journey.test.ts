@@ -3,7 +3,14 @@ import test from "node:test";
 
 import { entries } from "@repo/knowledge-base";
 
-import { linkState, readState, steps, type View } from "../app/journey.ts";
+import { requiredItem } from "../app/catalog.ts";
+import {
+  journeyStep,
+  linkState,
+  readState,
+  steps,
+  type View,
+} from "../app/journey.ts";
 
 await test("all steps reference real concepts and include evidence", () => {
   for (const step of steps) {
@@ -47,4 +54,16 @@ await test("malformed public links recover safely", () => {
     entries,
   );
   assert.deepEqual(parsed, readState(new URLSearchParams(), entries));
+});
+
+await test("missing internal references fail instead of hiding evidence", () => {
+  assert.throws(
+    () => requiredItem(entries, "unknown"),
+    /Missing atlas reference/,
+  );
+  assert.throws(
+    () => requiredItem(entries, "constructor"),
+    /Missing atlas reference/,
+  );
+  assert.throws(() => journeyStep(steps.length + 1), /Unknown journey step/);
 });

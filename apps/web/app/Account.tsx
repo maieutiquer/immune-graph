@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { Dialog } from "./Controls";
-import { type AtlasState, linkState, readState, steps } from "./journey";
+import { type AtlasState, journeyStep, linkState, readState } from "./journey";
 
 type AccountData = {
   user: { name: string; email: string } | null;
@@ -736,7 +736,7 @@ export function Account({
                       <small>
                         Step {bookmark.step} ·{" "}
                         {catalog[bookmark.topic]?.title ||
-                          steps[bookmark.step - 1].title}
+                          journeyStep(bookmark.step).title}
                       </small>
                     </div>
                     <ChevronRight />

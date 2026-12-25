@@ -26,10 +26,10 @@ export function clientNetwork(headers: Headers) {
 }
 
 function destination(email: string) {
-  const [name, domain] = email.trim().toLowerCase().split("@");
+  const [name = "", domain] = email.trim().toLowerCase().split("@");
   // Collapse aliases for throttling only. Preserve the actual account address.
   if (domain === "gmail.com" || domain === "googlemail.com")
-    return name.split("+")[0].replaceAll(".", "") + "@gmail.com";
+    return name.replace(/\+.*/, "").replaceAll(".", "") + "@gmail.com";
   return name + "@" + domain;
 }
 
@@ -43,7 +43,7 @@ export async function readAuthBody(
   limit = 8192,
 ): Promise<Record<string, unknown> | Response> {
   if (
-    request.headers.get("content-type")?.split(";")[0].trim() !==
+    request.headers.get("content-type")?.split(";")[0]?.trim() !==
     "application/json"
   )
     return reject(415);

@@ -194,7 +194,7 @@ await test("verification and recovery codes are single use, and resetting revoke
       assert.equal(send.mock.callCount(), 1);
       assert.equal(incidents.mock.callCount(), 1);
       assert.equal(
-        JSON.parse(incidents.mock.calls[0].arguments[0]).event,
+        JSON.parse(incidents.mock.calls[0]?.arguments[0]).event,
         "email_delivery_error",
       );
     },
@@ -316,13 +316,13 @@ await test("new OAuth and passkey challenges share a budget without blocking com
     "sign-in/social",
     "passkey/generate-authenticate-options",
     "passkey/generate-register-options",
-  ];
+  ] as const;
   for (let i = 0; i < 120; i++)
-    assert.equal(await attempt(paths[i % 3], i), undefined);
+    assert.equal(await attempt(paths[i % 3] ?? paths[0], i), undefined);
   assert.equal((await attempt(paths[0], 120))?.status, 429);
   const queries = t.mock.method(pool, "query");
   for (let i = 121; i < 130; i++)
-    assert.equal((await attempt(paths[i % 3], i))?.status, 429);
+    assert.equal((await attempt(paths[i % 3] ?? paths[0], i))?.status, 429);
   assert.equal(
     queries.mock.callCount(),
     0,

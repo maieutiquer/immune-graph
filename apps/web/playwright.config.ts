@@ -26,12 +26,14 @@ export default defineConfig({
       use: { channel: "chrome", viewport: { width: 1280, height: 720 } },
     },
   ],
-  webServer: containerPort
-    ? undefined
+  ...(containerPort
+    ? {}
     : {
-        command: "pnpm run preview",
-        env: { IR_PREVIEW_PORT: port },
-        url: `http://127.0.0.1:${port}/health`,
-        reuseExistingServer: false,
-      },
+        webServer: {
+          command: "pnpm run preview",
+          env: { IR_PREVIEW_PORT: port },
+          url: `http://127.0.0.1:${port}/health`,
+          reuseExistingServer: false,
+        },
+      }),
 });

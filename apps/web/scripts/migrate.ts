@@ -48,7 +48,8 @@ async function checkHistory(
     !history.rowCount ||
     history.rows.some(
       ({ name, hash, created_at }, i) =>
-        local[i]?.name !== name ||
+        !local[i] ||
+        local[i].name !== name ||
         local[i].hash !== hash ||
         local[i].folderMillis !== Number(created_at),
     )
@@ -60,7 +61,7 @@ async function checkHistory(
 }
 
 async function migrate() {
-  const [, , mode, target] = process.argv;
+  const [, , mode = "", target = ""] = process.argv;
   if (!["local", "migrate", "provision"].includes(mode))
     throw new Error("Invalid mode");
   const local = mode === "local";
@@ -88,7 +89,7 @@ async function migrate() {
   } else {
     if (
       !url.hostname.endsWith(".neon.tech") ||
-      url.hostname.split(".")[0].endsWith("-pooler") ||
+      url.hostname.split(".")[0]?.endsWith("-pooler") ||
       !url.password
     )
       throw new Error("Use a direct Neon owner URL");
