@@ -48,7 +48,13 @@
         "ignoreDeclarationSort": true,
         "ignoreCase": true
       }
-    ]
+    ],
+    "typescript/no-floating-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "no-eval": "error",
+    "no-new-func": "error",
+    "react/no-danger": "error"
   },
   "overrides": [
     {
@@ -82,7 +88,9 @@
       "rules": {
         "turbo/no-undeclared-env-vars": [
           "error",
-          { "allowList": ["^IR_APP_PASSWORD$"] }
+          {
+            "allowList": ["^IR_APP_PASSWORD$"]
+          }
         ]
       }
     },
