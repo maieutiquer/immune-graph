@@ -17,11 +17,13 @@ install_tools() {
   [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]] || exit 1
   node scripts/recovery/template.mjs "$img" </dev/null > "$root/.template.dump.new"
   /usr/bin/swiftc scripts/recovery/icloud.swift -o "$root/.icloud.new"
+  install -m 700 scripts/recovery/export.sh "$root/.export.sh.new"
   install -m 700 scripts/recovery/backup.sh "$root/.backup.sh.new"
   printf '%s\n' "$img" > "$root/.postgres.image.new"
   mv -f "$root/.template.dump.new" "$root/template.dump"
   mv -f "$root/.icloud.new" "$root/icloud"
   mv -f "$root/.postgres.image.new" "$root/postgres.image"
+  mv -f "$root/.export.sh.new" "$root/export.sh"
   mv -f "$root/.backup.sh.new" "$root/backup.sh"
 }
 
@@ -36,8 +38,27 @@ case "${2:-}" in
     [[ -x "$root/age" && -x "$root/age-keygen" && -s "$dir/reader.age" ]] || exit 1
     install_tools
     ;;
+  retarget)
+    [[ ! -t 0 && -s "$dir/reader.age" && -f "$dir/icloud.enabled" ]] || exit 1
+    [[ ! -e "$dir/reader.pending" && ! -e "$dir/before-cutover" ]] || exit 1
+    install_tools
+    recipient=$("$root/age-keygen" -y "$dir/identity.txt")
+    # Keep scheduling suspended, including after a reboot, until enable succeeds.
+    domain="gui/$(id -u)"
+    if launchctl print "$domain/$label" >/dev/null 2>&1; then
+      launchctl bootout "$domain/$label"
+    fi
+    if [[ -f "$plist" ]]; then mv "$plist" "$dir/paused.plist"; fi
+    mkdir "$dir/before-cutover"
+    for file in "$dir/reader.age" "$dir"/????-??-??.dump.age "$dir/unverified.dump.age" "$dir/icloud.verified"; do
+      if [[ -f "$file" ]]; then ln "$file" "$dir/before-cutover/"; fi
+    done
+    node apps/web/scripts/backup-role.ts "$target" "$recipient" retarget "$dir" > "$dir/reader.pending"
+    /bin/bash "$root/backup.sh" "$target" retarget
+    /bin/bash "$0" "$target" enable
+    ;;
   prepare)
-    [[ ! -t 0 ]] || exit 1
+    [[ ! -t 0 && ! -e "$dir/reader.pending" ]] || exit 1
     mkdir -p "$dir"
     install_tools
     install -m 700 "$(command -v age)" "$(command -v age-keygen)" "$root/"
@@ -47,7 +68,7 @@ case "${2:-}" in
     fi
     recipient=$("$root/age-keygen" -y "$dir/identity.txt")
     if [[ -s "$dir/reader.age" ]]; then
-      node apps/web/scripts/backup-role.ts "$target" "$recipient" grant >/dev/null
+      node apps/web/scripts/backup-role.ts "$target" "$recipient" grant "$dir" >/dev/null
     else
       node apps/web/scripts/backup-role.ts "$target" "$recipient" create > "$dir/.reader.tmp"
       [[ -s "$dir/.reader.tmp" ]] || exit 1
@@ -76,5 +97,5 @@ PY
     launchctl bootstrap "$domain" "$plist"
     launchctl print "$domain/$label" >/dev/null
     ;;
-  *) echo "Use staging|production followed by prepare|enable|enable-icloud|update-tools" >&2; exit 2 ;;
+  *) echo "Use staging|production followed by prepare|retarget|enable|enable-icloud|update-tools" >&2; exit 2 ;;
 esac

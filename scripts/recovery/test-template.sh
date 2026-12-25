@@ -65,15 +65,29 @@ grep -Fxq "durable=($order)" scripts/recovery/backup.sh || {
   echo "Update the backup selection and restore order to match the table policy" >&2
   exit 1
 }
-cp scripts/recovery/backup.sh "$work/"
+grep -Fxq "durable=\"$order\"" scripts/recovery/export.sh
+inventory=$(node --input-type=module -e '
+  import { tablePolicies } from "./apps/web/app/table-policy.server.ts";
+  console.log(tablePolicies.map(({table})=>table).sort().join(" "));
+')
+grep -Fq "= \"$inventory\"" scripts/recovery/export.sh
+cp scripts/recovery/{backup,export}.sh "$work/"
 printf '%s\n' "$image" > "$work/postgres.image"
-# Only synthetic rows enter this test. Simulate age decryption by streaming
-# the unencrypted fixture on stdin to the isolated restore container.
-cat > "$work/age" <<'STUB'
-#!/bin/sh
-cat "$4"
-STUB
-chmod +x "$work/age"
+# Use authentic encryption and a disposable identity. Never access installed keys.
+case "$(uname -sm)" in
+  'Linux x86_64') platform=linux-amd64; sha=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd ;;
+  'Linux aarch64') platform=linux-arm64; sha=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 ;;
+  'Darwin arm64') platform=darwin-arm64; sha=4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876 ;;
+  *) echo "Unsupported recovery test platform" >&2; exit 1 ;;
+esac
+curl -fsSL --proto '=https' --max-time 60 \
+  "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-$platform.tar.gz" > "$work/age.tar.gz"
+(cd "$work"; echo "$sha  age.tar.gz" | shasum -a 256 -c -; tar -xzf age.tar.gz --strip-components=1 age/age age/age-keygen)
+dir="$work/staging"
+mkdir "$dir"
+"$work/age-keygen" -o "$dir/identity.txt" 2>/dev/null
+recipient=$("$work/age-keygen" -y "$dir/identity.txt")
+seal() { "$work/age" -r "$recipient"; }
 docker exec -i "$db" psql -X -U immune_routes_app -d postgres -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO "user" (id,name,email,"emailVerified") VALUES ('u','Test','test@example.org',true);
 INSERT INTO account (id,"accountId","providerId","userId","updatedAt") VALUES ('a','u','test','u',now());
@@ -84,10 +98,10 @@ read -r -a durable <<< "$order"
 filters=()
 for table in "${durable[@]}"; do filters+=("--table=public.\"$table\""); done
 docker exec "$db" pg_dump -U postgres -d postgres --format=custom --data-only \
-  --strict-names --quote-all-identifiers "${filters[@]}" > "$work/current.dump"
+  --strict-names --quote-all-identifiers "${filters[@]}" | seal > "$work/current.dump"
 bash "$work/backup.sh" staging verify "$work/current.dump"
 docker exec "$db" pg_dump -U postgres -d postgres --format=custom --data-only \
-  --table=public.user --table=public.account > "$work/pre-migration.dump.age"
+  --table=public.user --table=public.account | seal > "$work/pre-migration.dump.age"
 bash "$work/backup.sh" staging verify "$work/pre-migration.dump.age"
 mv "$work/pre-migration.dump.age" "$work/missing.dump"
 if bash "$work/backup.sh" staging verify "$work/missing.dump" 2> "$work/error"; then
@@ -95,3 +109,92 @@ if bash "$work/backup.sh" staging verify "$work/missing.dump" 2> "$work/error"; 
   exit 1
 fi
 grep -Fq "Missing account table data" "$work/error"
+
+# A same-day cutover must not reuse either the previous day's reader or the
+# already-verified dump. Use a second database and a reader absent at first.
+docker exec "$db" createdb -U postgres -T postgres neondb
+docker exec -i "$db" psql -X -U postgres -d neondb -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE immune_routes_backup_staging LOGIN NOINHERIT;
+GRANT USAGE ON SCHEMA public TO immune_routes_backup_staging;
+GRANT SELECT ON "user",account,passkey TO immune_routes_backup_staging;
+UPDATE "user" SET name='Replacement';
+CREATE TABLE unreviewed (id int);
+SQL
+# Use a private socket inside the isolated source instead of Neon. Only redirect
+# docker's export invocation. All restore containers run unchanged.
+sed -i.bak 's|\*\.neon\.tech|/var/run/postgresql|;s/PGCHANNELBINDING=require/PGCHANNELBINDING=disable/' "$work/export.sh"
+export FIXTURE_DB="$db"
+docker() {
+  if [[ "$1 ${2:-} ${3:-}" = "run --rm -i" ]]; then
+    while [[ "$1" != sh ]]; do shift; done
+    command docker exec -i "$FIXTURE_DB" "$@"
+  else
+    command docker "$@"
+  fi
+}
+export -f docker
+today=$(date -u +%F)
+archive="$dir/$today.dump.age"
+mkdir "$dir/before-cutover"
+touch "$dir/icloud.enabled"
+echo "$today.dump.age" > "$dir/icloud.verified"
+cp "$work/current.dump" "$archive"
+cp "$work/current.dump" "$dir/unverified.dump.age"
+printf '%s\n' old.neon.tech neondb immune_routes_backup_staging test | seal > "$dir/reader.age"
+ln "$dir/reader.age" "$archive" "$dir/before-cutover/"
+printf '%s\n' /var/run/postgresql neondb immune_routes_backup_staging test | seal > "$dir/reader.pending"
+cp "$dir/reader.pending" "$work/replacement"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$work/icloud"
+chmod +x "$work/icloud"
+if bash "$work/backup.sh" staging retarget 2> "$work/error"; then exit 1; fi
+grep -Fq 'Unexpected table inventory' "$work/error"
+cmp "$archive" "$work/current.dump"
+docker exec "$db" psql -X -U postgres -d neondb -c 'DROP TABLE unreviewed'
+if bash "$work/backup.sh" staging retarget; then exit 1; fi
+cmp "$dir/reader.age" "$dir/before-cutover/reader.age"
+[[ ! -e "$dir/icloud.verified" ]]
+if bash "$work/backup.sh" staging daily; then exit 1; fi
+printf '%s\n' '#!/bin/sh' 'test "$#" = 3' > "$work/icloud"
+bash "$work/backup.sh" staging retarget
+cmp "$dir/reader.age" "$work/replacement"
+cmp "$dir/before-cutover/$today.dump.age" "$work/current.dump"
+[[ ! -e "$dir/reader.pending" && $(< "$dir/icloud.verified") = "$today.dump.age" ]]
+unset -f docker
+
+# Restore the selected rows, check the exact replacement marker, then rehearse
+# post-snapshot deletions and revocations on an isolated whole-database restore.
+docker exec "$db" psql -X -U postgres -c 'TRUNCATE "user" CASCADE'
+"$work/age" -d -i "$dir/identity.txt" "$archive" |
+  docker exec -i "$db" pg_restore -U immune_routes_app -d postgres --data-only --single-transaction
+{
+  cat <<'SQL'
+DO $$ BEGIN
+  IF (SELECT count(*) FROM "user") <> 1
+    OR (SELECT name FROM "user" WHERE id='u') IS DISTINCT FROM 'Replacement'
+    OR (SELECT array_agg(id) FROM account) IS DISTINCT FROM ARRAY['a']
+    OR (SELECT array_agg(id) FROM passkey) IS DISTINCT FROM ARRAY['k']
+  THEN RAISE EXCEPTION 'Replacement fixture mismatch'; END IF;
+END $$;
+INSERT INTO "user" (id,name,email,"emailVerified") VALUES
+  ('d','Delete','d@example.org',true), ('r','Reset','r@example.org',true);
+INSERT INTO account (id,"accountId","providerId","userId",password,"updatedAt")
+  SELECT id,id,'credential',id,'retired',now() FROM "user" WHERE id IN ('d','r');
+INSERT INTO passkey (id,"userId","publicKey","credentialID",counter,"deviceType","backedUp")
+  SELECT id,id,'test',id,1,'singleDevice',false FROM "user" WHERE id IN ('d','r');
+INSERT INTO session (id,"expiresAt",token,"updatedAt","userId") VALUES ('s',now(),'old',now(),'r');
+INSERT INTO verification (id,identifier,value,"expiresAt") VALUES ('v','test','old',now());
+INSERT INTO "rateLimit" (id,key,count,"lastRequest") VALUES ('l','test',1,1);
+CREATE TEMP TABLE recovery_actions (user_id text PRIMARY KEY, action text NOT NULL);
+INSERT INTO recovery_actions VALUES ('r','retire-credentials'),('d','delete-user');
+SQL
+  cat scripts/recovery/reconcile.sql
+  cat <<'SQL'
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM session) OR EXISTS (SELECT FROM verification) OR EXISTS (SELECT FROM "rateLimit")
+    OR (SELECT array_agg(id ORDER BY id) FROM "user") IS DISTINCT FROM ARRAY['r','u']
+    OR (SELECT array_agg(id) FROM account) IS DISTINCT FROM ARRAY['a']
+    OR (SELECT array_agg(id) FROM passkey) IS DISTINCT FROM ARRAY['k']
+  THEN RAISE EXCEPTION 'Recovery reconciliation failed'; END IF;
+END $$;
+SQL
+} | docker exec -i "$db" psql -X -1 -U postgres -v ON_ERROR_STOP=1

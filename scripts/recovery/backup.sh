@@ -8,6 +8,14 @@ target=${1:-}
 case "$target" in staging|production) ;; *) exit 2 ;; esac
 dir="$root/$target"
 mode=${2:-daily}
+reader="$dir/reader.age"
+if [[ "$mode" == retarget ]]; then
+  reader="$dir/reader.pending"
+  [[ -s "$reader" && -f "$dir/icloud.enabled" && -d "$dir/before-cutover" ]] || exit 1
+elif [[ "$mode" != verify && -e "$dir/reader.pending" ]]; then
+  echo "Finish or unwind the pending backup cutover first." >&2
+  exit 1
+fi
 
 # The installed script has no checkout. test:recovery compares this ordered
 # selection with the schema policy used to provision the backup reader.
@@ -120,54 +128,38 @@ case "$mode" in
     # Retry a pending upload even when today's verified dump already exists.
     if [[ -s "$archive" ]]; then sync_icloud; exit 0; fi
     ;;
-  refresh) ;;
+  refresh|retarget) ;;
   *) exit 2 ;;
 esac
 docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exit 1; }
 export_accounts() {
-  local table size_sql="SELECT 0" filters=()
-  for table in "${durable[@]}"; do
-    size_sql+=" + pg_table_size('public.\"$table\"')"
-    filters+=("--table=public.\"$table\"")
-  done
   scratch=$(mktemp "$dir/.partial.XXXXXXXX")
   recipient=$("$root/age-keygen" -y "$key")
   # Stream credentials on stdin, never through docker inspect, arguments or disk.
-  # Restrict the export to durable account state. Sessions, challenges and rate limits expire.
-  decrypt "$dir/reader.age" |
+  decrypt "$reader" |
     docker run --rm -i --read-only --cap-drop ALL --security-opt no-new-privileges \
       --user postgres --log-driver none --tmpfs /tmp:rw,noexec,nosuid,size=32m "$image" \
-      sh -ec '
-        read -r PGHOST; read -r PGDATABASE; read -r PGUSER; read -r PGPASSWORD
-        export PGHOST PGDATABASE PGUSER PGPASSWORD PGSSLMODE=verify-full PGSSLROOTCERT=system
-        export PGCHANNELBINDING=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c statement_timeout=90000"
-        case "$PGHOST" in *.neon.tech) ;; *) exit 1 ;; esac
-        version=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SHOW server_version_num" 2>/dev/null) ||
-          { echo "Backup source check failed." >&2; exit 1; }
-        case "$version" in
-          19[0-9][0-9][0-9][0-9]) ;;
-          *) echo "Expected PostgreSQL 19 backup source." >&2; exit 1 ;;
-        esac
-        # Keep daily exports comfortably within the free network allowance.
-        size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)
-        [ "$size" -le 67108864 ] || { echo "Account tables over 64 MiB. Review transfer budget." >&2; exit 1; }
-        [ "$size" -lt 50331648 ] || echo "Account tables at 48 MiB or more. Review the 64 MiB export limit." >&2
-        shift
-        pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names --quote-all-identifiers \
-          "$@" 2>/dev/null ||
-          { echo "Account export failed." >&2; exit 1; }
-      ' export "$size_sql" "${filters[@]}" |
+      sh -ec "$(< "$root/export.sh")" export "$target" |
     "$root/age" -r "$recipient" > "$scratch"
   mv "$scratch" "$pending"
   scratch=
 }
 # A completed export survives a drill failure in a single quarantined slot.
 # Recheck it without repeating network transfers during hourly retries.
-if [[ "$mode" == refresh || ! -s "$pending" || $(date -u -r "$pending" +%F) != "$today" ]]; then
+if [[ "$mode" != daily || ! -s "$pending" || $(date -u -r "$pending" +%F) != "$today" ]]; then
   export_accounts
 fi
 digest=$(shasum -a 256 < "$pending")
 drill "$pending"
+if [[ "$mode" == retarget ]]; then
+  # The old reader and same-day archive were saved before provisioning.
+  # Never attach yesterday's upload receipt to new bytes or reuse a pending export.
+  rm -f "$dir/icloud.verified"
+  mv "$pending" "$archive"
+  sync_icloud "${archive##*/}" "${digest%% *}"
+  mv -f "$reader" "$dir/reader.age"
+  exit 0
+fi
 mv "$pending" "$archive"
 # Retain seven successfully tested daily exports. Never prune after a failed drill.
 daily=("$dir"/????-??-??.dump.age)
