@@ -7,8 +7,9 @@ resource "google_project_iam_audit_config" "access" {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
   ])
-  project = var.project_id
-  service = each.value
+  depends_on = [google_project_service.api]
+  project    = var.project_id
+  service    = each.value
   audit_log_config {
     log_type = "DATA_READ"
   }
@@ -21,15 +22,19 @@ resource "google_project_iam_audit_config" "access" {
 }
 
 locals {
+  # IAM uses both SetIAMPolicy and SetIamPolicy. Match secret reads by
+  # method suffix so API version changes cannot hide them.
+  identity_method = "(?i)(SetIamPolicy|storage[.]setIamPermissions|CreateServiceAccountKey|UploadServiceAccountKey|(Create|Update|Patch|Delete|Undelete)(Role|WorkloadIdentityPool(Provider)?))$"
+  secret_method   = "[.]SecretManagerService[.]AccessSecretVersion$"
   incident_filters = {
     identity = <<-FILTER
       log_id("cloudaudit.googleapis.com/activity")
-      protoPayload.methodName =~ "(SetIamPolicy|CreateServiceAccountKey|UploadServiceAccountKey|(Create|Update|Delete|Undelete)WorkloadIdentityPool(Provider)?)$"
+      protoPayload.methodName =~ "${local.identity_method}"
     FILTER
     secrets  = <<-FILTER
       log_id("cloudaudit.googleapis.com/data_access")
       protoPayload.serviceName = "secretmanager.googleapis.com"
-      protoPayload.methodName = "google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion"
+      protoPayload.methodName =~ "${local.secret_method}"
       NOT protoPayload.authenticationInfo.principalEmail = "${google_service_account.runtime.email}"
       NOT (protoPayload.authenticationInfo.principalEmail = "immune-routes-recovery@${var.project_id}.iam.gserviceaccount.com"
         AND protoPayload.resourceName =~ "/secrets/immune-routes-recovery-reader/versions/[^/]+$")

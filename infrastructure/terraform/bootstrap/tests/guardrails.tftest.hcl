@@ -382,6 +382,19 @@ run "account_and_access_events" {
   }
   assert {
     condition = (
+      alltrue([for method in [
+        "google.iam.admin.v1.SetIAMPolicy", "google.iam.v1.WorkloadIdentityPools.SetIamPolicy",
+        "google.iam.admin.v1.UpdateRole", "storage.setIamPermissions", "google.iam.admin.v1.CreateServiceAccountKey",
+        "google.iam.admin.v1.UpdateWorkloadIdentityPoolProvider"
+      ] : can(regex(local.identity_method, method))]) &&
+      !can(regex(local.identity_method, "google.iam.admin.v1.GetIAMPolicy")) &&
+      alltrue([for version in ["v1", "v1beta2"] : can(regex(local.secret_method, "google.cloud.secretmanager.${version}.SecretManagerService.AccessSecretVersion"))]) &&
+      !can(regex(local.secret_method, "google.cloud.secretmanager.v1.SecretManagerService.GetSecretVersion"))
+    )
+    error_message = "Cover policy and role changes and version-independent secret access without matching metadata reads."
+  }
+  assert {
+    condition = (
       length(google_monitoring_alert_policy.incident) == 3 &&
       strcontains(google_monitoring_alert_policy.incident["accounts"].conditions[0].condition_matched_log[0].filter, "auth_mail_reserve") &&
       strcontains(google_monitoring_alert_policy.incident["identity"].conditions[0].condition_matched_log[0].filter, "CreateServiceAccountKey") &&
