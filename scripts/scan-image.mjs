@@ -101,7 +101,13 @@ try {
   );
   assert.equal(sbom.spdxVersion, "SPDX-2.3");
   // Fail closed on missing distroless or pnpm package metadata.
-  for (const name of ["libc6", "react-router", "better-auth", "pg"])
+  for (const name of [
+    "libc6",
+    "libatomic1",
+    "react-router",
+    "better-auth",
+    "pg",
+  ])
     assert.ok(
       sbom.packages.some((pkg) => pkg.name === name),
       "Missing SBOM package " + name,
