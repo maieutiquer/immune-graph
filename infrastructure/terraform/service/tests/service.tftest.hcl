@@ -172,3 +172,20 @@ run "verify_without_public_traffic" {
     error_message = "Candidates must be reachable by tag without moving normal traffic."
   }
 }
+
+run "retire_preview_without_promoting_latest" {
+  command = plan
+  variables {
+    preview = { serving = "immune-routes-00003-abc" }
+  }
+  assert {
+    condition = (
+      length(google_cloud_run_v2_service.app.traffic) == 1 &&
+      google_cloud_run_v2_service.app.traffic[0].revision == var.preview.serving &&
+      google_cloud_run_v2_service.app.traffic[0].type == "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION" &&
+      google_cloud_run_v2_service.app.traffic[0].percent == 100 &&
+      google_cloud_run_v2_service.app.traffic[0].tag == null
+    )
+    error_message = "Removing the tag must leave traffic pinned to the original serving revision."
+  }
+}

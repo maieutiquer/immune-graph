@@ -29,7 +29,7 @@ done
 cd "$work"
 cat > gh <<'GH'
 #!/usr/bin/env bash
-if [[ "$CASE" == stale ]]; then echo superseded; else echo reviewed; fi
+if [[ "$CASE" == stale || "$CASE" == moved && "$(cat current)" == preview ]]; then echo superseded; else echo reviewed; fi
 GH
 cat > node <<'NODE'
 #!/usr/bin/env bash
@@ -46,14 +46,19 @@ case "$2" in
 esac
 [[ "$probe" == public && -z "$3" || "$probe" != public && "$3" == "$PUBLIC_HOST" ]] || exit 1
 echo "$probe" >> "$LOG"
-[[ "$CASE" != "fail-$probe" ]] || exit 1
+[[ "$CASE" != "fail-$probe" && "$CASE" != unsafe ]] || exit 1
 NODE
 cat > terraform <<'TF'
 #!/usr/bin/env bash
 set -eu
 case "$1" in
   init) exit 0 ;;
-  plan) if [[ "$*" == *-var=preview=* ]]; then echo preview; else echo final; fi > mode ;;
+  plan)
+    case "$*" in
+      *-var=preview=*tag=*) echo preview ;;
+      *-var=preview=*) echo cleanup ;;
+      *) [[ "$CASE" != broken-plan || "$(cat current)" != preview ]] || exit 1; echo final ;;
+    esac > mode ;;
   apply) echo "apply-$(cat mode)" >> "$LOG"; cp mode current ;;
   output) if [[ "$3" == service_url ]]; then echo "https://$PUBLIC_HOST"; else echo "$TF_VAR_image"; fi ;;
   show)
@@ -67,7 +72,7 @@ case "$1" in
       reconciling:false,latest_ready_revision:"immune-routes-new",latest_created_revision:"immune-routes-new",
       traffic_statuses:(if $current == "preview" then [$old,$tag + {revision:"immune-routes-new"}]
         elif $current == "final" then [{percent:100,revision:"immune-routes-new"}] else [$old] end),
-      traffic:(if $mode == "preview" then [$old,$tag] else [{percent:100,type:$latest}] end)} as $app |
+      traffic:(if $mode == "preview" then [$old,$tag] elif $mode == "cleanup" and $case != "unsafe" then [$old] else [{percent:100,type:$latest}] end)} as $app |
     {address:"google_cloud_run_v2_service.app",mode:"managed",type:"google_cloud_run_v2_service"} as $service |
     if $state then {values:{root_module:{resources:[$service + {values:$app}]}}}
     else {
@@ -99,6 +104,7 @@ check() {
   export CASE="$1" BOOTSTRAP="${4:-false}" ROLLBACK=false
   if [[ "$CASE" == legacy || "$CASE" == rollback ]]; then export ROLLBACK=true; fi
   : > "$LOG"
+  : > "$GITHUB_STEP_SUMMARY"
   : > "$GITHUB_OUTPUT"
   if [[ "$CASE" == no-op ]]; then echo final; else echo old; fi > current
   result=pass
@@ -108,6 +114,14 @@ check() {
     cat diagnostics "$LOG"
     exit 1
   fi
+  case "$CASE" in
+    fail-preview|broken-plan)
+      grep -q "Retired verify-123-1. Traffic remains on immune-routes-old" "$GITHUB_STEP_SUMMARY"
+      [[ "$(cat current)" == cleanup ]] ;;
+    changed-value|retagged|moved|unsafe)
+      grep -q 'Preview cleanup unconfirmed' diagnostics
+      [[ "$(cat current)" == preview ]] ;;
+  esac
   if [[ "$result" == pass && "$BOOTSTRAP" == false ]]; then
     grep -qx 'revision=immune-routes-new' "$GITHUB_OUTPUT"
   else
@@ -117,7 +131,10 @@ check() {
 for failure in wrong-image wrong-project wrong-account extra drift stale create; do check "$failure" fail ""; done
 check create pass "apply-final provider" true
 check no-op pass "provider public"
-check fail-preview fail "apply-preview preview"
+check fail-preview fail "apply-preview preview apply-cleanup"
+check broken-plan fail "apply-preview preview apply-cleanup"
+check moved fail "apply-preview preview"
+check unsafe fail "apply-preview preview"
 check changed-value fail "apply-preview preview"
 check reordered pass "apply-preview preview apply-final provider public"
 check retagged fail "apply-preview preview"

@@ -99,16 +99,16 @@ variable "image" {
 }
 
 variable "preview" {
-  description = "Hold normal traffic on the serving revision while testing the tagged candidate."
+  description = "Pin traffic to the serving revision. Omit the tag to retire a failed preview."
   type = object({
     serving = string
-    tag     = string
+    tag     = optional(string)
   })
   default = null
   validation {
     condition = var.preview == null ? true : (
       can(regex("^immune-routes-[a-z0-9-]+$", var.preview.serving)) &&
-      can(regex("^verify-[0-9]+-[0-9]+$", var.preview.tag))
+      (var.preview.tag == null || can(regex("^verify-[0-9]+-[0-9]+$", var.preview.tag)))
     )
     error_message = "Use an immune-routes service revision and a run-specific traffic tag."
   }
@@ -212,7 +212,7 @@ resource "google_cloud_run_v2_service" "app" {
     percent  = 100
   }
   dynamic "traffic" {
-    for_each = var.preview == null ? [] : [var.preview]
+    for_each = try(var.preview.tag, null) == null ? [] : [var.preview]
     content {
       type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
       tag     = traffic.value.tag
