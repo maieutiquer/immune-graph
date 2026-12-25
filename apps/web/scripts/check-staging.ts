@@ -21,8 +21,13 @@ try {
   await expect(
     page.getByText("Recognise the pair", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /next step/i }).click();
-  await expect(page).toHaveURL("/?step=5");
+  // Server-rendered controls can appear before hydration. Retry a fixed
+  // destination so even a delayed first click cannot advance twice.
+  const quiz = page.getByRole("button", { name: /^Step 5:/ });
+  await expect(async () => {
+    await quiz.click({ timeout: 2000 });
+    await expect(page).toHaveURL("/?step=5", { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await expect(
     page.getByText("Check your understanding", { exact: true }),
   ).toBeVisible();
