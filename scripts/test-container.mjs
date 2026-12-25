@@ -84,6 +84,8 @@ try {
     assert.equal(crash.status, 1);
     assert.deepEqual(JSON.parse(crash.stderr), {
       severity: "ERROR",
+      "@type":
+        "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
       event: "atlas_error",
       message: "Fatal server error",
       operation: "http",

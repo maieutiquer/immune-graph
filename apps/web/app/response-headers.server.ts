@@ -1,5 +1,17 @@
 import { hostedOrigin } from "./origin.server.ts";
 
+export function allowCompression(
+  path: string,
+  setsCookie: boolean,
+  cacheControl: string,
+) {
+  return (
+    !path.startsWith("/api/") &&
+    !setsCookie &&
+    !/\bprivate\b/i.test(cacheControl)
+  );
+}
+
 export function setBaselineHeaders(headers: Pick<Headers, "set">) {
   // Cloud Run terminates HTTPS. Only the configured deployments use HSTS.
   if (hostedOrigin(process.env.APP_ENV))

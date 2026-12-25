@@ -117,6 +117,24 @@ export async function testResponses(origin, host, name) {
     assert.equal(account.headers.has("content-encoding"), false);
     await account.body?.cancel();
   }
+  // Node fetch synthesizes Sec-Fetch-Mode. Send the navigation value on
+  // the wire without a cross-site hint so only the mode can reject it.
+  const navigation = await new Promise((resolve, reject) => {
+    get(
+      origin + "/api/account",
+      {
+        agent: false,
+        headers: {
+          "Sec-Fetch-Site": "same-origin",
+          "Sec-Fetch-Mode": "navigate",
+        },
+        signal: AbortSignal.timeout(15000),
+      },
+      resolve,
+    ).on("error", reject);
+  });
+  navigation.resume();
+  assert.equal(navigation.statusCode, 403);
   /** @type {Array<[string, number]>} */
   const cases = [
     ["/mark.svg", 200],

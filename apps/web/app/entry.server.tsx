@@ -19,6 +19,7 @@ import { hostedOrigin } from "./origin.server";
 import { redirectApexDocument } from "./redirect.server";
 import { reportIncident, withRequest } from "./report.server";
 import {
+  allowCompression,
   setBaselineHeaders,
   setResponseHeaders,
 } from "./response-headers.server";
@@ -26,6 +27,7 @@ import {
 // The HTTP listener uses the same service pool and request context as the routes.
 // fallow-ignore-next-line unused-export -- server.mjs consumes this through the generated build.
 export const httpRuntime = {
+  allowCompression,
   closeServices,
   hostedOrigin,
   reportIncident,
