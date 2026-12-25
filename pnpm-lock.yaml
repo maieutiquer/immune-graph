@@ -190,6 +190,9 @@ importers:
 
   .:
     devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       eslint-plugin-turbo:
         specifier: 2.11.17
         version: 2.11.17(turbo@2.11.17)

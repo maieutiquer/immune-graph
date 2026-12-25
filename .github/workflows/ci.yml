@@ -73,6 +73,7 @@ jobs:
       - run: pnpm peers check
       - run: pnpm run check
       - run: pnpm run test:email
+      - run: pnpm run test:recovery
 
   terraform:
     name: Terraform

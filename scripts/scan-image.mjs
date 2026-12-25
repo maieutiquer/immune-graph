@@ -34,6 +34,8 @@ const work = mkdtempSync(join(tmpdir(), "immune-routes-scan-"));
 try {
   const archive = rollback ? join(work, "image.tar") : resolve(input);
   if (rollback) docker("image", "save", "-o", archive, input);
+  const { getuid, getgid } = process;
+  assert.ok(getuid && getgid, "Expected POSIX user and group IDs");
   const run = (...argv) =>
     docker(
       "run",
@@ -41,7 +43,7 @@ try {
       "--read-only",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
-      "--user=" + process.getuid() + ":" + process.getgid(),
+      "--user=" + getuid() + ":" + getgid(),
       "--tmpfs=/tmp:rw,noexec,nosuid,size=1g",
       ...argv,
     );

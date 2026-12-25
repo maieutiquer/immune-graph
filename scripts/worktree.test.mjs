@@ -4,6 +4,7 @@ import {
   copyFileSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -14,7 +15,7 @@ import test from "node:test";
 import { localDatabase } from "./local-db.mjs";
 import { localPort, worktreeId } from "./worktree.mjs";
 
-await test("database commands stay in their own checkout", async (t) => {
+function temporaryDirectory(t) {
   const root = mkdtempSync(join(tmpdir(), "ir-worktrees-"));
   const cwd = process.cwd();
   const env = process.env;
@@ -26,6 +27,10 @@ await test("database commands stay in their own checkout", async (t) => {
   // Keep the fixture independent of user config and Git hook variables.
   process.env = { HOME: root, PATH: root + ":" + env.PATH };
   process.chdir(root);
+}
+
+await test("database commands stay in their own checkout", async (t) => {
+  temporaryDirectory(t);
   execFileSync("git", ["init", "--quiet"]);
   for (const tree of ["one", "two"])
     execFileSync("git", ["worktree", "add", "--quiet", "--orphan", tree]);
@@ -38,11 +43,20 @@ await test("database commands stay in their own checkout", async (t) => {
   );
 
   assert.equal(worktreeId(), "");
+  const disposable = localDatabase({ test: true });
+  disposable.up({ port: 4173 });
+  disposable.cleanup();
+  const temporary = disposable.network.replace(/_default$/, "");
+  assert.ok(temporary.startsWith("ir-test-"));
+  assert.ok(
+    readFileSync("calls", "utf8").includes(`-p ${temporary} down --volumes`),
+  );
+  assert.throws(() => readFileSync(".env.postgres"), { code: "ENOENT" });
   assert.equal(await localPort(undefined, 5173), 5173);
   const primary = localDatabase();
   assert.throws(() => primary.stop({ remove: true }), /only for linked/);
   primary.up({ port: 5173 });
-  assert.match(readFileSync("calls", "utf8"), /^5433 .* -p immune-routes up /);
+  assert.match(readFileSync("calls", "utf8"), /^5433 .* -p immune-routes up /m);
 
   process.chdir("one");
   const id = worktreeId();
@@ -63,8 +77,8 @@ await test("database commands stay in their own checkout", async (t) => {
       line.startsWith(`0 compose -f compose.yaml -p ${project} `),
     ),
   );
-  assert.match(calls.at(-2), / stop db$/);
-  assert.match(calls.at(-1), / down --volumes /);
+  assert.match(calls.at(-2) ?? "", / stop db$/);
+  assert.match(calls.at(-1) ?? "", / down --volumes /);
 
   process.chdir("../two");
   assert.notEqual(worktreeId(), id);
@@ -72,4 +86,25 @@ await test("database commands stay in their own checkout", async (t) => {
   assert.throws(() => localDatabase(), /Move the old/);
   copyFileSync("../one/.env.postgres", ".env.postgres");
   assert.notEqual(localDatabase().network, first.network);
+});
+
+await test("renaming the primary checkout preserves a linked database", (t) => {
+  temporaryDirectory(t);
+  execFileSync("git", ["init", "--quiet", "original"]);
+  execFileSync("git", [
+    "-C",
+    "original",
+    "worktree",
+    "add",
+    "--quiet",
+    "--orphan",
+    "../linked",
+  ]);
+  process.chdir("linked");
+  const id = worktreeId();
+  const { network } = localDatabase();
+  renameSync("../original", "../renamed");
+  execFileSync("git", ["-C", "../renamed", "worktree", "repair", "../linked"]);
+  assert.equal(worktreeId(), id);
+  assert.equal(localDatabase({ create: false }).network, network);
 });

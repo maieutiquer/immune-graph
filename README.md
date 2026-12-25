@@ -83,6 +83,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | `pnpm run check` | Formatting, README architecture, lint, imports, types, unit tests and production build |
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
 | `pnpm run test:e2e` | A preview on a free loopback port with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
+| `pnpm run test:recovery` | Generate an empty recovery template and restore it offline. Verify migration history, application grants and empty account tables using disposable Postgres. |
 | `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
 | `pnpm run db:check` | Validate [migration history](./apps/web/drizzle) and check for uncommitted schema changes. Generate changes with `pnpm run db:generate --name=<label>` and review the SQL. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |

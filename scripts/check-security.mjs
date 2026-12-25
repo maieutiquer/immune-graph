@@ -200,7 +200,12 @@ async function optionalRecords(lookup, name) {
   try {
     return await lookup(name);
   } catch (error) {
-    if (error.code === "ENOTFOUND" || error.code === "ENODATA") return [];
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOTFOUND" || error.code === "ENODATA")
+    )
+      return [];
     throw error;
   }
 }
@@ -341,6 +346,7 @@ for (const target of ["staging", "production"]) {
     await check(
       target + " loaded backup job, last exit and recent daily iCloud upload",
       () => {
+        if (!process.getuid) throw new Error("Expected a macOS user ID");
         const label = "org.immuneroutes.recovery." + target;
         const job = command("launchctl", [
           "print",

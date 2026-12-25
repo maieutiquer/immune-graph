@@ -47,6 +47,10 @@ try {
     copyFileSync(file, target);
   }
 
+  assert.ok(
+    process.getuid && process.getgid,
+    "Expected POSIX user and group IDs",
+  );
   // An empty cache and disabled downloads select the pinned binary's embedded checks.
   const { Results } = JSON.parse(
     read(

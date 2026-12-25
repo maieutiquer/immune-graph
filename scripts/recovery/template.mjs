@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 
 import { localDatabase } from "../local-db.mjs";
 
-const db = localDatabase(true);
+const db = localDatabase({ test: true });
 try {
-  const { migration } = db.up();
+  // Only the migration connection is used. No web server binds this port.
+  const { migration } = db.up({ port: 4173 });
   execFileSync(process.execPath, ["apps/web/scripts/migrate.ts", "local"], {
     env: { ...process.env, ...migration },
     stdio: ["ignore", "ignore", "inherit"],
