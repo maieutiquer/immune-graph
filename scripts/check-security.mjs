@@ -9,7 +9,7 @@ import {
   resolveMx,
   resolveTxt,
 } from "node:dns/promises";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -193,6 +193,13 @@ await check("Cloud Run routing and Google domain ownership", async () => {
   );
 });
 
+// The registrar's default wildcard is outside the application Terraform state.
+await check(
+  "Porkbun wildcard parking target",
+  async () =>
+    (await resolveCname("*." + domain)).join() === "pixie.porkbun.com",
+);
+
 const identities = [
   "PROJECT_ID",
   "STATE_BUCKET",
@@ -271,22 +278,21 @@ for (const target of ["staging", "production"]) {
     },
   );
   const sender = (production ? "auth." : "staging-auth.") + domain;
-  await check(
-    sender + " pinned DKIM, Resend return path, SPF and MX",
-    async () => {
-      const bounce = "send." + sender;
-      return (
-        (await txt("resend._domainkey." + sender)).map(fingerprint).join() ===
-          dkim[target] &&
-        (await resolveCname(bounce)).join() === "send.forge.rmta.net" &&
-        (await txt(bounce)).some((s) => s.startsWith("v=spf1 ")) &&
-        (await resolveMx(bounce)).length > 0
-      );
-    },
-  );
+  await check(sender + " pinned DKIM, Resend CNAMEs, SPF and MX", async () => {
+    const bounce = "send." + sender;
+    return (
+      (await txt("resend._domainkey." + sender)).map(fingerprint).join() ===
+        dkim[target] &&
+      (await resolveCname(bounce)).join() === "send.forge.rmta.net" &&
+      (await resolveCname("rsend." + sender)).join() ===
+        "rsend-euw1.forge.rmta.net" &&
+      (await txt(bounce)).some((s) => s.startsWith("v=spf1 ")) &&
+      (await resolveMx(bounce)).length > 0
+    );
+  });
   if (mac)
     await check(
-      target + " loaded backup job, last exit and recent daily archive",
+      target + " loaded backup job, last exit and recent daily iCloud upload",
       () => {
         const label = "org.immuneroutes.recovery." + target;
         const job = command("launchctl", [
@@ -310,9 +316,12 @@ for (const target of ["staging", "production"]) {
           latest.slice(0, 10),
         );
         const file = statSync(join(dir, latest));
+        const receipt = join(dir, "icloud.verified");
         const age = Date.now() - file.mtimeMs;
         return (
           /last exit code = 0\b/.test(job) &&
+          readFileSync(receipt, "utf8").trim() === latest &&
+          statSync(receipt).mtimeMs >= file.mtimeMs &&
           file.size > 0 &&
           age >= 0 &&
           age < 36 * 3600000

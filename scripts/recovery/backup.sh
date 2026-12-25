@@ -20,6 +20,13 @@ cleanup() {
 }
 trap cleanup EXIT
 decrypt() { "$root/age" -d -i "$key" "$1"; }
+sync_icloud() {
+  if [[ -f "$dir/icloud.enabled" ]]; then
+    "$root/icloud" "$target"
+    printf '%s\n' "${archive##*/}" > "$dir/.icloud.verified.new"
+    mv -f "$dir/.icloud.verified.new" "$dir/icloud.verified"
+  fi
+}
 
 # Never connect a restore test to a network, reuse a volume or output account rows.
 drill() {
@@ -45,7 +52,10 @@ drill() {
 
 case "${2:-daily}" in
   verify) drill "${3:?archive required}"; exit ;;
-  daily) [[ ! -s "$archive" ]] || exit 0 ;;
+  daily)
+    # Retry a pending upload even when today's verified dump already exists.
+    if [[ -s "$archive" ]]; then sync_icloud; exit 0; fi
+    ;;
   refresh) ;;
   *) exit 2 ;;
 esac
@@ -82,3 +92,4 @@ scratch=
 # Retain seven successfully tested daily exports. Never prune after a failed drill.
 daily=("$dir"/????-??-??.dump.age)
 for ((i=0;i<${#daily[@]}-7;i++)); do rm -f "${daily[i]}"; done
+sync_icloud
