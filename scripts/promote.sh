@@ -74,9 +74,9 @@ revision() {
     select(length == 1 and (.[0].revision | split("/")[-1]) == $ready) | $ready'
 }
 
-# The initial verified image (Deploy 51777730115) predates the marker.
+# The recovery image verified in both environments by Deploy 51823099452 predates the marker.
 # Only this digest, and only through the verified rollback path, may omit it.
-legacy=sha256:931bfc46df60ce8201d657f0d37e8bc953d2b89cc1b021a610034e1c0ab539cd
+legacy=sha256:8fa6ab4c21c3306769e7edef082d8cf6242fa44f9635f55e140df6848a8ad787
 smoke() {
   local expected=$1
   if [[ "$ROLLBACK" == true && "${TF_VAR_image##*@}" == "$legacy" ]]; then

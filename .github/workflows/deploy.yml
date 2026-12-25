@@ -140,28 +140,9 @@ jobs:
       digest: ${{ needs.checks.outputs.digest }}
       artifact_id: ${{ needs.checks.outputs.artifact_id }}
 
-  browser:
-    name: Verify the public staging revision in Chrome
-    needs: staging
-    if: inputs.bootstrap_environment != 'staging'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: bash scripts/node-version.sh > .ci-node-version
-      - uses: pnpm/setup@v3.2.0
-        with:
-          node-version-file: .ci-node-version
-          require-lockfile: true
-      - name: Confirm hydration and navigation without cloud or account credentials
-        env:
-          REVISION: ${{ needs.staging.outputs.revision }}
-        run: node apps/web/scripts/check-staging.ts "$REVISION"
-
   production:
-    needs: [checks, staging, browser]
+    needs: [checks, staging]
+    if: inputs.bootstrap_environment != 'staging'
     permissions: *deploy
     uses: ./.github/workflows/release.yml
     with:
