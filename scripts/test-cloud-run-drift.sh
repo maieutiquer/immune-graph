@@ -32,3 +32,15 @@ check template.containers.env.value_source.secret_key_ref.version '
   .before.template[0].containers[0].env = [{name:"KEY",value_source:[{secret_key_ref:[{version:"1"}]}]}]
   | .after = .before
   | .after.template[0].containers[0].env[0].value_source[0].secret_key_ref[0].version = "2"'
+check pass '
+  .before.template[0] |= (.annotations = null | .labels = null
+    | .containers[0] |= (.args = null | .command = null | .depends_on = null))
+  | .after.template[0] |= (.annotations = {} | .labels = {}
+    | .containers[0] |= (.args = [] | .command = [] | .depends_on = []))'
+check template.annotations '.after.template[0].annotations = {"private":"value"}'
+check template.labels '.after.template[0].labels = {"private":"value"}'
+check template.containers.command '.after.template[0].containers[0].command = ["other"]'
+check template.containers.depends_on '.after.template[0].containers[0].depends_on = ["other"]'
+check template.containers.args '
+  .before.template[0].containers[0].args = ["a","b"]
+  | .after.template[0].containers[0].args = ["b","a"]'

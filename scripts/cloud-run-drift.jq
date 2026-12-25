@@ -2,8 +2,14 @@
 # and build_info as read-only metadata attached to the container image.
 def config:
   {ingress, invoker_iam_disabled, scaling, template, traffic}
-  | del(.template[]?.containers[]?.build_info)
-  | (.template[]?.containers[]?.env | arrays) |= sort;
+  # After creation, refresh can return empty collections for unset fields.
+  # Preserve command and argument order and every nonempty map entry.
+  | .template[]? |= (
+      (.annotations, .labels) //= {}
+      | .containers[]? |= (
+          (.args, .command, .depends_on) //= []
+          | del(.build_info)
+          | (.env | arrays) |= sort));
 
 # Report schema paths only. Never print environment values or map keys.
 def differences($a; $b):
