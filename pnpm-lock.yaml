@@ -209,7 +209,7 @@ importers:
         specifier: 7.1.2000
         version: 7.1.2000
       turbo:
-        specifier: ^2.11.17
+        specifier: 2.11.17
         version: 2.11.17
       typescript:
         specifier: 7.1.2

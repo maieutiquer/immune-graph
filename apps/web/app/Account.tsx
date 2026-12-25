@@ -13,20 +13,14 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
+import {
+  type AccountData,
+  isAccount,
+  isPasskeyList,
+  type PasskeyLabel,
+} from "./account-data";
 import { Dialog } from "./Controls";
 import { type AtlasState, journeyStep, linkState, readState } from "./journey";
-
-type AccountData = {
-  user: { name: string; email: string } | null;
-  sessionTag?: string;
-  place: string | null;
-  google: boolean;
-  passwordLogin: boolean;
-  emailService: boolean;
-  passkeys?: boolean;
-};
-
-type PasskeyLabel = { id: string; createdAt: string; label: string };
 
 type Props = {
   enabled: boolean;
@@ -123,7 +117,9 @@ async function getAccount(
   sessionTag?: string,
 ): Promise<AccountData> {
   const response = await request("/api/account", signal, save, sessionTag);
-  return response.json();
+  const data: unknown = await response.json();
+  if (!isAccount(data)) throw new Error("Invalid account response");
+  return data;
 }
 
 function PasswordField({ mode }: { mode: Form }) {
@@ -550,7 +546,8 @@ export function Account({
           undefined,
           sessionTag,
         );
-        const list: PasskeyLabel[] = await response.json();
+        const list: unknown = await response.json();
+        if (!isPasskeyList(list)) throw new Error("Invalid passkey list");
         if (signal.aborted) return;
         setKeys(list);
         if (task === "passkeyAdd")

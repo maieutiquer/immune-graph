@@ -16,6 +16,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "strict": true,
+    "erasableSyntaxOnly": true,
     "target": "ES2022",
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true

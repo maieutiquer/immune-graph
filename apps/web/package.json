@@ -14,7 +14,7 @@
     "preview": "node ../../scripts/preview.mjs",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check && node scripts/check-migrations.mjs",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='app/auth-guard.server.ts' --test-coverage-include='app/journey.ts' --test-coverage-include='app/redirect.server.ts' --test-coverage-branches=85 tests/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

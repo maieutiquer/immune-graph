@@ -8,6 +8,7 @@ import { defineRelations } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { isRecord } from "./account-data.ts";
 import { authFields, passkeyPlugin } from "./auth-config.server.ts";
 import { createAuthGuard } from "./auth-guard.server.ts";
 import { hostedOrigin } from "./origin.server.ts";
@@ -43,10 +44,6 @@ const relations = defineRelations(schema, (r) => ({
     }),
   },
 }));
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function googleCredentials(raw: string | undefined, callback: string) {
   if (!raw) return;

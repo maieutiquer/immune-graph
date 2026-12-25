@@ -17,7 +17,7 @@
     "preview": "pnpm --filter web run preview",
     "docs": "node scripts/architecture.mjs",
     "docs:check": "pnpm run docs --check",
-    "check": "pnpm run format:check && pnpm run docs:check && pnpm run db:check && pnpm run check:scripts && node --test scripts/*.test.mjs && turbo run lint build",
+    "check": "pnpm run format:check && pnpm run docs:check && pnpm run db:check && pnpm run check:scripts && node --test --experimental-test-coverage --test-coverage-include='scripts/*policy.mjs' --test-coverage-include='scripts/scan-report.mjs' --test-coverage-branches=94 scripts/*.test.mjs && turbo run lint check-types test build",
     "start": "pnpm --filter web start",
     "smoke": "node scripts/smoke.mjs",
     "test:container": "node scripts/test-container.mjs",
@@ -42,7 +42,7 @@
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "turbo": "^2.11.17",
+    "turbo": "2.11.17",
     "typescript": "7.1.2"
   },
   "engines": {
