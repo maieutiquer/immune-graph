@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { hash } from "node:crypto";
+import { once } from "node:events";
+import { statSync } from "node:fs";
 import { createServer } from "node:net";
 
 // Git's private directory survives branch switches, detached HEAD and worktree moves.
@@ -13,19 +15,24 @@ export function worktreeId() {
     .trimEnd()
     .split("\n");
   if (!dir || !common) throw new Error("Cannot identify Git worktree");
-  return dir === common ? "" : hash("sha256", dir).slice(0, 16);
+  if (dir === common) return "";
+  // Renaming the repository changes the path but preserves the private
+  // directory's filesystem identity, even after git worktree repair.
+  const { dev, ino } = statSync(dir, { bigint: true });
+  return hash("sha256", `${dev}:${ino}`).slice(0, 16);
 }
 
 // The exact origin must be known before starting Better Auth. Servers must
 // reject a busy port instead of silently switching to a different origin.
 export async function freePort() {
   const socket = createServer();
-  await new Promise((resolve, reject) =>
-    socket.once("error", reject).listen(0, "127.0.0.1", resolve),
-  );
-  const { port } = socket.address();
+  socket.listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const address = socket.address();
   await new Promise((resolve) => socket.close(resolve));
-  return port;
+  if (!address || typeof address === "string")
+    throw new Error("Cannot determine loopback port");
+  return address.port;
 }
 
 export async function localPort(override, primaryPort) {

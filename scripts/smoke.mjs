@@ -67,7 +67,7 @@ assert.match(html, /T-cell zone/);
 const asset = await get("/mark.svg");
 assert.equal(asset.status, 200);
 assert.match(asset.headers.get("content-type") ?? "", /^image\/svg\+xml/);
-await asset.body.cancel();
+await asset.body?.cancel();
 
 // Node fetch replaces Host. Exercise the actual apex route with a local-only
 // HTTP connection so this never changes routing on a public smoke request.
@@ -134,7 +134,7 @@ if (loopback) {
       400,
       "Unexpected quiz origin accepted: " + from,
     );
-    await unexpected.body.cancel();
+    await unexpected.body?.cancel();
   }
 }
 console.log("Passed smoke checks for", url.origin, "with origin", origin);

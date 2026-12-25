@@ -18,7 +18,12 @@ function devSecrets({ linked, create }) {
         { flag: "wx", mode: 0o600 },
       );
     } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "EEXIST"
+      ))
+        throw error;
     }
   }
   const credentials = parseEnv(readFileSync(file, "utf8"));
@@ -27,7 +32,7 @@ function devSecrets({ linked, create }) {
       credentials.IR_POSTGRES_PASSWORD,
       credentials.IR_APP_PASSWORD,
       credentials.BETTER_AUTH_SECRET,
-    ].every((v) => /^[a-f0-9]{64}$/.test(v))
+    ].every((v) => v && /^[a-f0-9]{64}$/.test(v))
   )
     throw new Error("Check the generated credentials in .env.postgres");
   return credentials;
@@ -48,7 +53,7 @@ export function localDatabase({ test = false, create = true } = {}) {
   let project = "immune-routes";
   if (test) project = "ir-test-" + randomUUID();
   else if (id) {
-    if (!/^[a-f0-9-]{36}$/.test(secrets.IR_VOLUME_ID))
+    if (!/^[a-f0-9-]{36}$/.test(secrets.IR_VOLUME_ID ?? ""))
       throw new Error(
         "Move the old .env.postgres aside and run pnpm db:up in this worktree",
       );
@@ -78,6 +83,7 @@ export function localDatabase({ test = false, create = true } = {}) {
         compose("down", "--volumes", "--timeout", "5");
       } else compose("stop", "db");
     },
+    /** @param {{ port: number, container?: boolean }} options */
     up({ port, container = false }) {
       compose("up", "--wait", "--wait-timeout", "90", "db");
       const address = container
