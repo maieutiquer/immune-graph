@@ -9,6 +9,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/files" "$work/probes"
 git checkout-index --all --prefix="$work/files/"
 
+# --ignore-gitleaks-allow covers inline comments only. The scanner also
+# honors an ignore file at the scan root, independently of that flag.
+if [[ -e "$work/files/.gitleaksignore" || -L "$work/files/.gitleaksignore" ]]; then
+  echo 'Unexpected .gitleaksignore in the Git index.' >&2
+  exit 1
+fi
+
 scan() {
   local target=$1
   shift
