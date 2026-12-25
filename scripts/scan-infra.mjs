@@ -38,7 +38,7 @@ const sources = read(
 )
   .split("\0")
   .filter(Boolean);
-const work = mkdtempSync(join(tmpdir(), "immune-graph-infra-"));
+const work = mkdtempSync(join(tmpdir(), "immune-routes-infra-"));
 try {
   for (const file of sources) {
     assert.ok(lstatSync(file).isFile() && realpathSync(file) === resolve(file));

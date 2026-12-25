@@ -26,15 +26,15 @@ assert.equal(process.env.TEST_DATABASE, "1");
 const owner = new URL(readFileSync(0, "utf8"));
 const runtime = new URL(process.env.DATABASE_URL!);
 assert.ok(owner.hostname === "127.0.0.1" && runtime.host === owner.host);
-assert.equal(owner.username, "immune_graph_local");
-assert.equal(runtime.username, "immune_graph_app");
+assert.equal(owner.username, "immune_routes_local");
+assert.equal(runtime.username, "immune_routes_app");
 
 function migrate(error?: RegExp, script = "apps/web/scripts/migrate.ts") {
   const result = spawnSync(process.execPath, [script, "local"], {
     env: {
       ...process.env,
       DATABASE_URL: owner.href,
-      IG_APP_PASSWORD: runtime.password,
+      IR_APP_PASSWORD: runtime.password,
     },
   });
   assert.equal(result.status, error ? 1 : 0, "Unexpected migration result");
@@ -123,16 +123,16 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
 
   for (const [change, restore] of [
     [
-      "REVOKE UPDATE (counter) ON passkey FROM immune_graph_app",
-      "GRANT UPDATE (counter) ON passkey TO immune_graph_app",
+      "REVOKE UPDATE (counter) ON passkey FROM immune_routes_app",
+      "GRANT UPDATE (counter) ON passkey TO immune_routes_app",
     ],
     [
-      'GRANT UPDATE ("userId") ON passkey TO immune_graph_app',
-      'REVOKE UPDATE ("userId") ON passkey FROM immune_graph_app',
+      'GRANT UPDATE ("userId") ON passkey TO immune_routes_app',
+      'REVOKE UPDATE ("userId") ON passkey FROM immune_routes_app',
     ],
     [
-      'REVOKE INSERT ON "rateLimit" FROM immune_graph_app',
-      'GRANT INSERT ON "rateLimit" TO immune_graph_app',
+      'REVOKE INSERT ON "rateLimit" FROM immune_routes_app',
+      'GRANT INSERT ON "rateLimit" TO immune_routes_app',
     ],
     [
       'ALTER TABLE session RENAME COLUMN "expiresAt" TO missing',
@@ -158,7 +158,7 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
     });
   }
   // Append a migration in a private copy without changing the checked-in history.
-  const fixture = mkdtempSync(join(tmpdir(), "ig-upgrade-"));
+  const fixture = mkdtempSync(join(tmpdir(), "ir-upgrade-"));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const script = join(fixture, "scripts", "migrate.ts");
   await t.test(
@@ -178,10 +178,10 @@ CREATE TABLE private_data (id text PRIMARY KEY);`,
       );
       cpSync("apps/web/scripts/migrate.ts", script);
       await operator.query('ALTER TABLE "rateLimit" RENAME TO previous_limits');
-      await operator.query("REVOKE DELETE ON account FROM immune_graph_app");
+      await operator.query("REVOKE DELETE ON account FROM immune_routes_app");
       migrate(/runtime permissions or schema/, script);
       assert.deepEqual(await history(), before);
-      await operator.query("GRANT DELETE ON account TO immune_graph_app");
+      await operator.query("GRANT DELETE ON account TO immune_routes_app");
       migrate(undefined, script);
       assert.equal((await history()).length, before.length + 1);
       now += 2000;

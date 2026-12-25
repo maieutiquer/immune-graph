@@ -8,7 +8,7 @@ run "dedicated_project" {
   command = plan
 
   assert {
-    condition     = neon_project.atlas.name == "immune-graph-${terraform.workspace}-pg19" && neon_project.atlas.org_id == "org-atlas-example"
+    condition     = neon_project.atlas.name == "immune-routes-${terraform.workspace}-pg19" && neon_project.atlas.org_id == "org-atlas-example"
     error_message = "The selected workspace must have its own project in the intended organization."
   }
   assert {

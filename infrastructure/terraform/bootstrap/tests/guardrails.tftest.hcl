@@ -28,58 +28,58 @@ run "restricted_deployment" {
     target          = google_service_account.deploy[0]
     override_during = plan
     values = {
-      name  = "projects/atlas-example/serviceAccounts/immune-graph-deploy@atlas-example.iam.gserviceaccount.com"
-      email = "immune-graph-deploy@atlas-example.iam.gserviceaccount.com"
+      name  = "projects/atlas-example/serviceAccounts/immune-routes-deploy@atlas-example.iam.gserviceaccount.com"
+      email = "immune-routes-deploy@atlas-example.iam.gserviceaccount.com"
     }
   }
   override_resource {
     target          = google_iam_workload_identity_pool.github[0]
     override_during = plan
     values = {
-      name = "projects/123456789012/locations/global/workloadIdentityPools/immune-graph-github"
+      name = "projects/123456789012/locations/global/workloadIdentityPools/immune-routes-github"
     }
   }
   override_resource {
     target          = google_service_account.runtime
     override_during = plan
     values = {
-      name  = "projects/atlas-example/serviceAccounts/immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
-      email = "immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
+      name  = "projects/atlas-example/serviceAccounts/immune-routes-runtime@atlas-example.iam.gserviceaccount.com"
+      email = "immune-routes-runtime@atlas-example.iam.gserviceaccount.com"
     }
   }
   override_resource {
     target          = google_secret_manager_secret.app["database"]
     override_during = plan
     values = {
-      id = "projects/atlas-example/secrets/immune-graph-database-url"
+      id = "projects/atlas-example/secrets/immune-routes-database-url"
     }
   }
   override_resource {
     target          = google_secret_manager_secret.app["auth"]
     override_during = plan
     values = {
-      id = "projects/atlas-example/secrets/immune-graph-auth-secret"
+      id = "projects/atlas-example/secrets/immune-routes-auth-secret"
     }
   }
   override_resource {
     target          = google_secret_manager_secret.app["google_oauth"]
     override_during = plan
     values = {
-      id = "projects/atlas-example/secrets/immune-graph-google-oauth"
+      id = "projects/atlas-example/secrets/immune-routes-google-oauth"
     }
   }
   assert {
     condition = alltrue([
       contains(keys(google_project_service.api), "secretmanager.googleapis.com"),
-      output.database_secret_id == "immune-graph-database-url",
-      output.auth_secret_id == "immune-graph-auth-secret",
-      output.google_oauth_secret_id == "immune-graph-google-oauth",
-      google_secret_manager_secret_iam_member.runtime["database"].secret_id == "projects/atlas-example/secrets/immune-graph-database-url",
-      google_secret_manager_secret_iam_member.runtime["auth"].secret_id == "projects/atlas-example/secrets/immune-graph-auth-secret",
-      google_secret_manager_secret_iam_member.runtime["google_oauth"].secret_id == "projects/atlas-example/secrets/immune-graph-google-oauth",
+      output.database_secret_id == "immune-routes-database-url",
+      output.auth_secret_id == "immune-routes-auth-secret",
+      output.google_oauth_secret_id == "immune-routes-google-oauth",
+      google_secret_manager_secret_iam_member.runtime["database"].secret_id == "projects/atlas-example/secrets/immune-routes-database-url",
+      google_secret_manager_secret_iam_member.runtime["auth"].secret_id == "projects/atlas-example/secrets/immune-routes-auth-secret",
+      google_secret_manager_secret_iam_member.runtime["google_oauth"].secret_id == "projects/atlas-example/secrets/immune-routes-google-oauth",
       alltrue([for grant in google_secret_manager_secret_iam_member.runtime :
         grant.role == "roles/secretmanager.secretAccessor" &&
-        grant.member == "serviceAccount:immune-graph-runtime@atlas-example.iam.gserviceaccount.com"
+        grant.member == "serviceAccount:immune-routes-runtime@atlas-example.iam.gserviceaccount.com"
       ]),
     ])
     error_message = "Grant the runtime identity access to its project's database and authentication secrets."
@@ -92,7 +92,7 @@ run "restricted_deployment" {
     condition = (
       google_iam_workload_identity_pool_provider.github[0].oidc[0].issuer_uri == "https://token.actions.githubusercontent.com" &&
       google_iam_workload_identity_pool_provider.github[0].attribute_mapping["attribute.repository_id"] == "assertion.repository_id" &&
-      google_service_account_iam_member.github[0].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/immune-graph-github/attribute.repository_id/2002" &&
+      google_service_account_iam_member.github[0].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/immune-routes-github/attribute.repository_id/2002" &&
       google_service_account_iam_member.github[0].role == "roles/iam.workloadIdentityUser" &&
       google_service_account_iam_member.github[0].service_account_id == google_service_account.deploy[0].name
     )
@@ -102,7 +102,7 @@ run "restricted_deployment" {
     condition = (
       google_service_account_iam_member.act_as_runtime[0].service_account_id == google_service_account.runtime.name &&
       google_service_account_iam_member.act_as_runtime[0].role == "roles/iam.serviceAccountUser" &&
-      google_artifact_registry_repository_iam_member.push[0].repository == "immune-graph" &&
+      google_artifact_registry_repository_iam_member.push[0].repository == "immune-routes" &&
       google_artifact_registry_repository_iam_member.push[0].role == "roles/artifactregistry.writer" &&
       alltrue([for member in [
         google_service_account_iam_member.act_as_runtime[0].member,
@@ -110,7 +110,7 @@ run "restricted_deployment" {
         google_storage_bucket_iam_member.state[0].member,
         google_project_iam_member.release[0].member,
         google_cloud_run_v2_service_iam_member.update[0].member,
-      ] : member == "serviceAccount:immune-graph-deploy@atlas-example.iam.gserviceaccount.com"])
+      ] : member == "serviceAccount:immune-routes-deploy@atlas-example.iam.gserviceaccount.com"])
     )
     error_message = "Bind release privileges only to this project's deployer, with repository-scoped image writes."
   }
@@ -132,7 +132,7 @@ run "restricted_deployment" {
     error_message = "Steady-state deployment may not create services or alter IAM."
   }
   assert {
-    condition     = google_cloud_run_v2_service_iam_member.update[0].name == "immune-graph" && toset(google_project_iam_custom_role.update[0].permissions) == toset(["run.services.get", "run.services.update"])
+    condition     = google_cloud_run_v2_service_iam_member.update[0].name == "immune-routes" && toset(google_project_iam_custom_role.update[0].permissions) == toset(["run.services.get", "run.services.update"])
     error_message = "Updates should be scoped to one service."
   }
   assert {
@@ -143,8 +143,8 @@ run "restricted_deployment" {
     condition = (
       output.public_host == "www.immuneroutes.org" &&
       output.service_url == "https://www.immuneroutes.org" &&
-      output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
-      output.image_repository == "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph" &&
+      output.cloud_run_url == "https://immune-routes-123456789012.europe-west4.run.app" &&
+      output.image_repository == "europe-west4-docker.pkg.dev/atlas-example/immune-routes/immune-routes" &&
       length(google_cloud_run_domain_mapping.app) == 0
     )
     error_message = "The build needs the production domain and matching project endpoints before mapping."
@@ -155,7 +155,7 @@ run "restricted_deployment" {
       alltrue([for clause in [
         "resource.type = \"cloud_run_revision\"",
         "resource.labels.project_id = \"atlas-example\"",
-        "resource.labels.service_name = \"immune-graph\"",
+        "resource.labels.service_name = \"immune-routes\"",
         "resource.labels.location = \"europe-west4\"",
       ] : strcontains(try(widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.filter, widget.logsPanel.filter), clause)])
     ])
@@ -217,7 +217,7 @@ run "staging_identity" {
       google_cloud_run_domain_mapping.app[0].name == "staging.immuneroutes.org" &&
       google_cloud_run_domain_mapping.app[0].metadata[0].namespace == "atlas-staging" &&
       google_cloud_run_domain_mapping.app[0].location == "europe-west4" &&
-      google_cloud_run_domain_mapping.app[0].spec[0].route_name == "immune-graph" &&
+      google_cloud_run_domain_mapping.app[0].spec[0].route_name == "immune-routes" &&
       google_cloud_run_domain_mapping.app[0].spec[0].certificate_mode == "AUTOMATIC" &&
       google_cloud_run_domain_mapping.app[0].deletion_policy == "PREVENT"
     )

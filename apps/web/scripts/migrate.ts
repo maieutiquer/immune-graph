@@ -113,9 +113,9 @@ async function migrate() {
     connectionTimeoutMillis: 15000,
     enableChannelBinding: !local,
   });
-  const role = local ? "immune_graph_app" : "immune_graph_" + target;
+  const role = local ? "immune_routes_app" : "immune_routes_" + target;
   const password = local
-    ? process.env.IG_APP_PASSWORD
+    ? process.env.IR_APP_PASSWORD
     : randomBytes(32).toString("hex");
   if (!password || !/^[a-f0-9]{64}$/.test(password))
     throw new Error("Invalid generated password");
@@ -135,7 +135,7 @@ async function migrate() {
       await client.query("SET LOCAL search_path = public");
       await client.query("SET LOCAL lock_timeout = '10s'");
       await client.query(
-        "SELECT pg_advisory_xact_lock(hashtext('immune-graph:migrate'))",
+        "SELECT pg_advisory_xact_lock(hashtext('immune-routes:migrate'))",
       );
       const runtime = await client.query(
         "SELECT 1 FROM pg_roles WHERE rolname=$1",

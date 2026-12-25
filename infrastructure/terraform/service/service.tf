@@ -10,7 +10,7 @@ variable "environment" {
 }
 
 variable "database_secret_version" {
-  description = "Positive version number of this project's immune-graph-database-url secret."
+  description = "Positive version number of this project's immune-routes-database-url secret."
   type        = string
   nullable    = false
   validation {
@@ -20,7 +20,7 @@ variable "database_secret_version" {
 }
 
 variable "auth_secret_version" {
-  description = "Positive version number of this project's immune-graph-auth-secret secret."
+  description = "Positive version number of this project's immune-routes-auth-secret secret."
   type        = string
   nullable    = false
   validation {
@@ -30,7 +30,7 @@ variable "auth_secret_version" {
 }
 
 variable "google_oauth_secret_version" {
-  description = "Positive version number of this project's immune-graph-google-oauth secret."
+  description = "Positive version number of this project's immune-routes-google-oauth secret."
   type        = string
   nullable    = false
   validation {
@@ -62,7 +62,7 @@ data "google_project" "target" {
 }
 
 locals {
-  name             = "immune-graph"
+  name             = "immune-routes"
   host_label       = "${local.name}-${data.google_project.target.number}"
   public_host      = var.environment == "production" ? "www.immuneroutes.org" : "staging.immuneroutes.org"
   service_url      = "https://${local.public_host}"
@@ -94,7 +94,7 @@ variable "image" {
   description = "Artifact Registry image by full SHA-256 digest."
   validation {
     condition     = startswith(var.image, "${local.image_repository}@") && can(regex("^sha256:[a-f0-9]{64}$", trimprefix(var.image, "${local.image_repository}@")))
-    error_message = "Deploy only this project's immune-graph image by immutable SHA-256 digest."
+    error_message = "Deploy only this project's immune-routes image by immutable SHA-256 digest."
   }
 }
 
@@ -107,10 +107,10 @@ variable "preview" {
   default = null
   validation {
     condition = var.preview == null ? true : (
-      can(regex("^immune-graph-[a-z0-9-]+$", var.preview.serving)) &&
+      can(regex("^immune-routes-[a-z0-9-]+$", var.preview.serving)) &&
       can(regex("^verify-[0-9]+-[0-9]+$", var.preview.tag))
     )
-    error_message = "Use an immune-graph service revision and a run-specific traffic tag."
+    error_message = "Use an immune-routes service revision and a run-specific traffic tag."
   }
 }
 
@@ -127,7 +127,7 @@ resource "google_cloud_run_v2_service" "app" {
   }
 
   template {
-    service_account                  = "immune-graph-runtime@${var.project_id}.iam.gserviceaccount.com"
+    service_account                  = "immune-routes-runtime@${var.project_id}.iam.gserviceaccount.com"
     timeout                          = "30s"
     max_instance_request_concurrency = 40
     containers {
@@ -153,7 +153,7 @@ resource "google_cloud_run_v2_service" "app" {
         name = "BETTER_AUTH_SECRET"
         value_source {
           secret_key_ref {
-            secret  = "immune-graph-auth-secret"
+            secret  = "immune-routes-auth-secret"
             version = var.auth_secret_version
           }
         }
@@ -163,7 +163,7 @@ resource "google_cloud_run_v2_service" "app" {
         name = "GOOGLE_OAUTH_JSON"
         value_source {
           secret_key_ref {
-            secret  = "immune-graph-google-oauth"
+            secret  = "immune-routes-google-oauth"
             version = var.google_oauth_secret_version
           }
         }
@@ -173,7 +173,7 @@ resource "google_cloud_run_v2_service" "app" {
         name = "DATABASE_URL"
         value_source {
           secret_key_ref {
-            secret  = "immune-graph-database-url"
+            secret  = "immune-routes-database-url"
             version = var.database_secret_version
           }
         }

@@ -26,7 +26,7 @@ jobs:
       name: ${{ inputs.environment }}
       url: ${{ steps.apply.outputs.url }}
     concurrency:
-      group: immune-graph-${{ inputs.environment }}
+      group: immune-routes-${{ inputs.environment }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -70,7 +70,7 @@ jobs:
           [[ "$TF_VAR_environment" == staging || "$TF_VAR_environment" == production ]] || fail 'Invalid environment.'
           [[ "$EXPECTED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Missing or invalid image digest.'
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || fail 'Checkout does not match the reviewed commit.'
-          [[ "$TF_VAR_project_id" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || fail 'Check GCP_PROJECT_ID.'
+          [[ ${#TF_VAR_project_id} -le 30 && "$TF_VAR_project_id" =~ ^immune-routes-${TF_VAR_environment}-[a-z0-9]+$ ]] || fail 'Check GCP_PROJECT_ID for the selected environment.'
           [[ "$TF_VAR_region" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || fail 'Check GCP_REGION.'
           [[ "$TF_VAR_database_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_DATABASE_SECRET_VERSION must be a positive integer.'
           [[ "$TF_VAR_auth_secret_version" =~ ^[1-9][0-9]*$ ]] || fail 'GCP_AUTH_SECRET_VERSION must be a positive integer.'
@@ -78,19 +78,19 @@ jobs:
           expected_host=www.immuneroutes.org
           if [[ "$TF_VAR_environment" == staging ]]; then expected_host=staging.immuneroutes.org; fi
           [[ "$PUBLIC_HOST" == "$expected_host" ]] || fail 'GCP_PUBLIC_HOST must match the selected environment.'
-          [[ "$STATE_BUCKET" =~ ^immune-graph-tfstate-([0-9]+)$ ]] || fail 'Check GCP_STATE_BUCKET.'
+          [[ "$STATE_BUCKET" =~ ^immune-routes-tfstate-([0-9]+)$ ]] || fail 'Check GCP_STATE_BUCKET.'
           project_number="${BASH_REMATCH[1]}"
-          [[ "$IDENTITY_PROVIDER" == "projects/$project_number/locations/global/workloadIdentityPools/immune-graph-github/providers/$TF_VAR_environment" ]] ||
+          [[ "$IDENTITY_PROVIDER" == "projects/$project_number/locations/global/workloadIdentityPools/immune-routes-github/providers/$TF_VAR_environment" ]] ||
             fail 'GCP_WORKLOAD_IDENTITY_PROVIDER must match the selected environment and project number.'
-          [[ "$DEPLOY_ACCOUNT" == "immune-graph-deploy@$TF_VAR_project_id.iam.gserviceaccount.com" ]] ||
+          [[ "$DEPLOY_ACCOUNT" == "immune-routes-deploy@$TF_VAR_project_id.iam.gserviceaccount.com" ]] ||
             fail 'GCP_DEPLOY_SERVICE_ACCOUNT must belong to the selected project.'
           registry="$TF_VAR_region-docker.pkg.dev"
-          repo="$registry/$TF_VAR_project_id/immune-graph/immune-graph"
+          repo="$registry/$TF_VAR_project_id/immune-routes/immune-routes"
           {
             echo "REGISTRY=$registry"
-            echo "CLOUD_RUN_URL=https://immune-graph-$project_number.$TF_VAR_region.run.app"
+            echo "CLOUD_RUN_URL=https://immune-routes-$project_number.$TF_VAR_region.run.app"
             echo "REPOSITORY=$repo"
-            echo "VERIFIED_REPOSITORY=$registry/$TF_VAR_project_id/immune-graph/verified"
+            echo "VERIFIED_REPOSITORY=$registry/$TF_VAR_project_id/immune-routes/verified"
             echo "IMAGE=$repo:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           } >> "$GITHUB_ENV"
 
@@ -154,11 +154,7 @@ jobs:
           if [[ "$ROLLBACK" == true ]]; then
             # Each environment has its own registry. A candidate push alone is insufficient.
             tag="$VERIFIED_REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
-            if ! skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"; then
-              # Compatibility with the original single-package verification tags.
-              tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
-              skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
-            fi
+            skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
             [[ "sha256:$(sha256sum "$DOCKER_CONFIG/verified" | cut -d' ' -f1)" == "$EXPECTED_DIGEST" ]]
             # Cleanup may have removed the candidate copy. Restore from the verified
             # package by digest (never trust a tag to stay unchanged after inspection).

@@ -39,15 +39,15 @@ override_resource {
 variables {
   projects = {
     staging = {
-      project_id                  = "immune-graph-staging-example"
-      project_number              = "111111111111"
+      project_id                  = "immune-routes-staging-abcde"
+      project_number              = "11111111111"
       region                      = "us-central1"
       auth_secret_version         = 11
       database_secret_version     = 12
       google_oauth_secret_version = 13
     }
     production = {
-      project_id                  = "immune-graph-production-example"
+      project_id                  = "immune-routes-production-abcde"
       project_number              = "222222222222"
       region                      = "us-central1"
       auth_secret_version         = 21
@@ -102,6 +102,9 @@ run "preserve_release_controls" {
   assert {
     condition = (
       length(github_actions_environment_variable.release) == 18 &&
+      github_actions_environment_variable.release["staging:GCP_STATE_BUCKET"].value == "immune-routes-tfstate-11111111111" &&
+      github_actions_environment_variable.release["staging:GCP_DEPLOY_SERVICE_ACCOUNT"].value == "immune-routes-deploy@immune-routes-staging-abcde.iam.gserviceaccount.com" &&
+      github_actions_environment_variable.release["production:GCP_WORKLOAD_IDENTITY_PROVIDER"].value == "projects/222222222222/locations/global/workloadIdentityPools/immune-routes-github/providers/production" &&
       github_actions_environment_variable.release["staging:GCP_PUBLIC_HOST"].value == "staging.immuneroutes.org" &&
       github_actions_environment_variable.release["production:GCP_PUBLIC_HOST"].value == "www.immuneroutes.org" &&
       github_actions_environment_variable.release["staging:GCP_AUTH_SECRET_VERSION"].value == "11" &&
@@ -110,4 +113,14 @@ run "preserve_release_controls" {
     )
     error_message = "Publish exactly nine non-secret environment variables per target with their own version pins."
   }
+}
+
+run "reject_oversize_project_id" {
+  command = plan
+  variables {
+    projects = merge(var.projects, {
+      production = merge(var.projects.production, { project_id = "immune-routes-production-abcdef" })
+    })
+  }
+  expect_failures = [var.projects]
 }

@@ -13,7 +13,7 @@ assert.ok(
 assert.ok(
   !publicHost ||
     loopback ||
-    /^(?:verify-\d+-\d+---)?immune-graph-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(
+    /^(?:verify-\d+-\d+---)?immune-routes-[0-9]+\.[a-z0-9-]+\.run\.app$/.test(
       url.hostname,
     ),
   "Override the browser origin only for local tests or Cloud Run bootstrap",

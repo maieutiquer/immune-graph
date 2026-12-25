@@ -60,7 +60,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     has_schema_privilege('public','CREATE') AS "canCreate", rolsuper
     FROM pg_roles WHERE rolname=current_user`);
   assert.deepEqual(permissions.rows, [
-    { role: "immune_graph_app", canCreate: false, rolsuper: false },
+    { role: "immune_routes_app", canCreate: false, rolsuper: false },
   ]);
 
   // Simulate separate signup and recovery clients.

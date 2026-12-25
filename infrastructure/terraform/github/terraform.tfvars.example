@@ -2,7 +2,7 @@
 # numbers. Update these pins in the same operation as each secret rotation.
 projects = {
   staging = {
-    project_id                  = "immune-graph-staging-example"
+    project_id                  = "immune-routes-staging-abcde"
     project_number              = "111111111111"
     region                      = "us-central1"
     auth_secret_version         = 1
@@ -10,7 +10,7 @@ projects = {
     google_oauth_secret_version = 1
   }
   production = {
-    project_id                  = "immune-graph-production-example"
+    project_id                  = "immune-routes-production-abcde"
     project_number              = "222222222222"
     region                      = "us-central1"
     auth_secret_version         = 1

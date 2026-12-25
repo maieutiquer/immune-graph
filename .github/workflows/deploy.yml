@@ -72,20 +72,20 @@ jobs:
           digest-mismatch: error
       - name: Check image identity
         run: |
-          skopeo inspect --raw oci-archive:image.tar > immune-graph
-          [[ "sha256:$(sha256sum immune-graph | cut -d' ' -f1)" == "$DIGEST" ]]
+          skopeo inspect --raw oci-archive:image.tar > immune-routes
+          [[ "sha256:$(sha256sum immune-routes | cut -d' ' -f1)" == "$DIGEST" ]]
       - name: Sign the image manifest digest
         id: provenance
         uses: actions/attest@v4.2.2
         with:
-          subject-name: immune-graph
+          subject-name: immune-routes
           subject-digest: ${{ env.DIGEST }}
           create-storage-record: false
       - name: Bind the SBOM to that same image
         id: sbom
         uses: actions/attest@v4.2.2
         with:
-          subject-name: immune-graph
+          subject-name: immune-routes
           subject-digest: ${{ env.DIGEST }}
           sbom-path: sbom.spdx.json
           create-storage-record: false
@@ -95,7 +95,7 @@ jobs:
           PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
           SBOM: ${{ steps.sbom.outputs.bundle-path }}
         run: |
-          verify=(gh attestation verify immune-graph --repo "$GITHUB_REPOSITORY"
+          verify=(gh attestation verify immune-routes --repo "$GITHUB_REPOSITORY"
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml"
             --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners)
           "${verify[@]}" --bundle "$PROVENANCE"

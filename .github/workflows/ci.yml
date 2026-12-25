@@ -99,7 +99,7 @@ jobs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
       digest: ${{ steps.build.outputs.digest }}
     env:
-      IMAGE: immune-graph:ci
+      IMAGE: immune-routes:ci
     steps:
       - *checkout
       - *node-pin

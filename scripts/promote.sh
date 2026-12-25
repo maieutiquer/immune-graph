@@ -60,7 +60,7 @@ else
     # A previous interrupted preview can leave latest != serving. Use actual traffic.
     serving=$(jq -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |
       select(length == 1) | .[0].revision | split(\"/\")[-1]" "$TF_DATA_DIR/plan.json")
-    [[ "$serving" =~ ^immune-graph-[a-z0-9-]+$ ]]
+    [[ "$serving" =~ ^immune-routes-[a-z0-9-]+$ ]]
     tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
     make_plan "-var=preview={serving=\"$serving\",tag=\"$tag\"}"
     jq -e --arg serving "$serving" --arg tag "$tag" "$change"' |

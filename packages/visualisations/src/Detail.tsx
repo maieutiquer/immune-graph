@@ -16,13 +16,13 @@ const outline =
 function Definitions() {
   return (
     <defs>
-      <radialGradient id="ig-node" cx=".49" cy=".46" r=".55">
+      <radialGradient id="ir-node" cx=".49" cy=".46" r=".55">
         <stop stopColor="#574478" />
         <stop offset=".46" stopColor="#30274c" />
         <stop offset=".85" stopColor="#193249" />
         <stop offset="1" stopColor="#43677e" />
       </radialGradient>
-      <radialGradient id="ig-follicle" cx=".42" cy=".38" r=".67">
+      <radialGradient id="ir-follicle" cx=".42" cy=".38" r=".67">
         <stop stopColor="#328e92" />
         <stop offset=".65" stopColor="#1c596c" />
         <stop offset="1" stopColor="#102d42" />
@@ -34,16 +34,16 @@ function Definitions() {
         ] as const
       ).map(([id, color, shadow]) => (
         <g key={id}>
-          <radialGradient id={`ig-${id}-body`} cx=".98" cy=".53" r=".88">
+          <radialGradient id={`ir-${id}-body`} cx=".98" cy=".53" r=".88">
             <stop stopColor={color} stopOpacity=".22" />
             <stop offset=".45" stopColor={shadow} stopOpacity=".52" />
             <stop offset="1" stopColor={shadow} stopOpacity=".12" />
           </radialGradient>
-          <radialGradient id={`ig-${id}-halo`}>
+          <radialGradient id={`ir-${id}-halo`}>
             <stop stopColor={color} stopOpacity=".23" />
             <stop offset="1" stopColor={color} stopOpacity="0" />
           </radialGradient>
-          <g id={`ig-${id}-lipid`} stroke={color}>
+          <g id={`ir-${id}-lipid`} stroke={color}>
             <path
               d="M-12 -1.7L-6 -2L0 -1 M-12 1.7L-6 1L0 2M12 -1.7L6 -2L1 -1M12 1.7L6 2L1 1"
               opacity=".58"
@@ -55,24 +55,24 @@ function Definitions() {
           </g>
         </g>
       ))}
-      <linearGradient id="ig-fade" x2="0" y2="1">
+      <linearGradient id="ir-fade" x2="0" y2="1">
         <stop stopColor="white" stopOpacity="0" />
         <stop offset=".2" stopColor="white" />
         <stop offset=".8" stopColor="white" />
         <stop offset="1" stopColor="white" stopOpacity="0" />
       </linearGradient>
       <mask
-        id="ig-membrane-mask"
+        id="ir-membrane-mask"
         maskUnits="userSpaceOnUse"
         x="0"
         y="0"
         width="840"
         height="560"
       >
-        <rect width="840" height="560" fill="url(#ig-fade)" />
+        <rect width="840" height="560" fill="url(#ir-fade)" />
       </mask>
       <pattern
-        id="ig-tissue"
+        id="ir-tissue"
         patternUnits="userSpaceOnUse"
         width="35"
         height="29"
@@ -133,7 +133,7 @@ function Label({
   inspect: DetailProps["inspect"];
 }) {
   return (
-    <g className="ig-callout" {...control(id, text, inspect)}>
+    <g className="ir-callout" {...control(id, text, inspect)}>
       {line && (
         <path
           d={line}
@@ -178,7 +178,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           cy="279"
           rx="354"
           ry="265"
-          fill="url(#ig-b-halo)"
+          fill="url(#ir-b-halo)"
           opacity=".55"
         />
         <path d={outline} stroke="#50788b" strokeWidth="20" fill="#0e2336" />
@@ -186,18 +186,18 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           d={outline}
           stroke="#142635"
           strokeWidth="16"
-          fill="url(#ig-node)"
+          fill="url(#ir-node)"
         />
         <path
           d={outline}
           stroke="#aed2ec"
           strokeWidth="1.5"
-          fill="url(#ig-tissue)"
+          fill="url(#ir-tissue)"
           opacity=".78"
         />
         <path
           d="M543 165C588 229 463 237 513 352C551 439 358 434 329 321C309 255 364 252 411 232C467 207 492 101 543 165"
-          fill="url(#ig-t-halo)"
+          fill="url(#ir-t-halo)"
         />
         <g {...artworkTarget("location", inspect)}>
           {(
@@ -216,12 +216,12 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
               <ellipse
                 rx={rx}
                 ry={ry}
-                fill="url(#ig-follicle)"
+                fill="url(#ir-follicle)"
                 stroke={aqua}
                 strokeOpacity=".55"
                 strokeWidth="1.5"
               />
-              <ellipse rx={rx - 3} ry={ry - 3} fill="url(#ig-tissue)" />
+              <ellipse rx={rx - 3} ry={ry - 3} fill="url(#ir-tissue)" />
               <path
                 d={`M${-rx + 7} -5A${rx - 7} ${ry - 7} 0 0 1 4 ${-ry + 7}`}
                 fill="none"
@@ -257,7 +257,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           ["tcell", "Helper T cell", 396, 214],
         ] as const
       ).map(([id, label, x, y]) => (
-        <g key={id} className="ig-cell" {...control(id, label, inspect)}>
+        <g key={id} className="ir-cell" {...control(id, label, inspect)}>
           <title>{label}</title>
           <Artwork name={id} size={44} x={x} y={y} />
           <circle cx={x + 22} cy={y + 22} r="22" fill="transparent" />
@@ -311,12 +311,12 @@ function Membrane({ type, edge }: { type: "b" | "t"; edge: number }) {
   const x = type === "b" ? edge : 840 - edge;
   return (
     <g
-      mask="url(#ig-membrane-mask)"
+      mask="url(#ir-membrane-mask)"
       transform={type === "t" ? "translate(840 0) scale(-1 1)" : undefined}
     >
       <path
         d={`M0 0H${x - 112}Q${x + 112} 280 ${x - 112} 560H0Z`}
-        fill={`url(#ig-${type}-body)`}
+        fill={`url(#ir-${type}-body)`}
       />
       <path
         d={`M${x - 112} 0Q${x + 112} 280 ${x - 112} 560`}
@@ -331,7 +331,7 @@ function Membrane({ type, edge }: { type: "b" | "t"; edge: number }) {
         return (
           <use
             key={i}
-            href={`#ig-${type}-lipid`}
+            href={`#ir-${type}-lipid`}
             transform={`translate(${(x - (y * y) / 700).toFixed(2)} ${280 + y}) rotate(${angle.toFixed(2)})`}
           />
         );
@@ -484,7 +484,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
             cx="227"
             cy="270"
             r="122"
-            fill="url(#ig-b-halo)"
+            fill="url(#ir-b-halo)"
             stroke={aqua}
             strokeWidth="1.5"
             strokeOpacity=".66"
@@ -600,10 +600,10 @@ export default function Detail({ view, step, inspect }: DetailProps) {
         {description} Schematic, not to scale. Select a label to inspect it.
       </desc>
       <style>{`
-        .ig-callout, .ig-cell { outline: none; }
-        .ig-cell:is(:hover, :focus-visible) > circle { stroke: #eef4ff; stroke-width: 3; }
-        .ig-callout:is(:hover, :focus-visible) rect { stroke: #eef4ff; stroke-width: 2.5; stroke-opacity: 1; fill: #203350; }
-        .ig-callout:is(:hover, :focus-visible) path { stroke-width: 3; }
+        .ir-callout, .ir-cell { outline: none; }
+        .ir-cell:is(:hover, :focus-visible) > circle { stroke: #eef4ff; stroke-width: 3; }
+        .ir-callout:is(:hover, :focus-visible) rect { stroke: #eef4ff; stroke-width: 2.5; stroke-opacity: 1; fill: #203350; }
+        .ir-callout:is(:hover, :focus-visible) path { stroke-width: 3; }
       `}</style>
       <Definitions />
       <Scene inspect={inspect} />

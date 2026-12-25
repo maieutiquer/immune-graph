@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 // Isolate provider and backend metadata from any initialized live working copy.
 const root = "infrastructure/terraform";
-const data = mkdtempSync(join(tmpdir(), "immune-graph-tf-"));
+const data = mkdtempSync(join(tmpdir(), "immune-routes-tf-"));
 try {
   let workspace = "default";
   function terraform(dir, ...args) {

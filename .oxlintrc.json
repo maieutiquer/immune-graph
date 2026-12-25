@@ -73,7 +73,7 @@
       "rules": {
         "turbo/no-undeclared-env-vars": [
           "error",
-          { "allowList": ["^IG_APP_PASSWORD$"] }
+          { "allowList": ["^IR_APP_PASSWORD$"] }
         ]
       }
     },

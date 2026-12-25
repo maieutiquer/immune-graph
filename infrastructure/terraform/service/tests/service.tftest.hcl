@@ -11,7 +11,7 @@ variables {
   auth_secret_version         = "13"
   google_oauth_secret_version = "17"
   project_id                  = "atlas-example"
-  image                       = "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  image                       = "europe-west4-docker.pkg.dev/atlas-example/immune-routes/immune-routes@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 }
 
 run "bounded_public_service" {
@@ -32,9 +32,9 @@ run "bounded_public_service" {
       for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
       env.name => env.value_source[0].secret_key_ref[0] if env.value == null
       } == {
-      DATABASE_URL       = { secret = "immune-graph-database-url", version = "7" }
-      BETTER_AUTH_SECRET = { secret = "immune-graph-auth-secret", version = "13" }
-      GOOGLE_OAUTH_JSON  = { secret = "immune-graph-google-oauth", version = "17" }
+      DATABASE_URL       = { secret = "immune-routes-database-url", version = "7" }
+      BETTER_AUTH_SECRET = { secret = "immune-routes-auth-secret", version = "13" }
+      GOOGLE_OAUTH_JSON  = { secret = "immune-routes-google-oauth", version = "17" }
     }
     error_message = "Each secret must reference its own pinned version."
   }
@@ -43,14 +43,14 @@ run "bounded_public_service" {
     error_message = "The public service should scale to zero and limit active instances."
   }
   assert {
-    condition     = google_cloud_run_v2_service.app.template[0].service_account == "immune-graph-runtime@atlas-example.iam.gserviceaccount.com" && google_cloud_run_v2_service.app.template[0].containers[0].resources[0].cpu_idle
+    condition     = google_cloud_run_v2_service.app.template[0].service_account == "immune-routes-runtime@atlas-example.iam.gserviceaccount.com" && google_cloud_run_v2_service.app.template[0].containers[0].resources[0].cpu_idle
     error_message = "Use the unprivileged runtime identity with request-based CPU."
   }
   assert {
     condition = (
       output.public_host == "www.immuneroutes.org" &&
       output.service_url == "https://www.immuneroutes.org" &&
-      output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
+      output.cloud_run_url == "https://immune-routes-123456789012.europe-west4.run.app" &&
       google_cloud_run_v2_service.app.template[0].containers[0].ports[0].container_port == 8080 &&
       google_cloud_run_v2_service.app.template[0].containers[0].startup_probe[0].http_get[0].path == "/health"
     )
@@ -67,13 +67,13 @@ run "staging_service" {
   variables {
     project_id  = "atlas-staging"
     environment = "staging"
-    image       = "europe-west4-docker.pkg.dev/atlas-staging/immune-graph/immune-graph@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    image       = "europe-west4-docker.pkg.dev/atlas-staging/immune-routes/immune-routes@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
   assert {
     condition = (
-      google_cloud_run_v2_service.app.name == "immune-graph" &&
-      google_cloud_run_v2_service.app.template[0].service_account == "immune-graph-runtime@atlas-staging.iam.gserviceaccount.com" &&
-      output.cloud_run_url == "https://immune-graph-222222222222.europe-west4.run.app" &&
+      google_cloud_run_v2_service.app.name == "immune-routes" &&
+      google_cloud_run_v2_service.app.template[0].service_account == "immune-routes-runtime@atlas-staging.iam.gserviceaccount.com" &&
+      output.cloud_run_url == "https://immune-routes-222222222222.europe-west4.run.app" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "PASSKEYS_ENABLED"]) == "true" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "BETTER_AUTH_URL"]) == "https://staging.immuneroutes.org" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "APP_ENV"]) == "staging"
@@ -141,7 +141,7 @@ run "reject_zero_google_oauth_version" {
 run "reject_tag" {
   command = plan
   variables {
-    image = "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph:latest"
+    image = "europe-west4-docker.pkg.dev/atlas-example/immune-routes/immune-routes:latest"
   }
   expect_failures = [var.image]
 }
@@ -149,7 +149,7 @@ run "reject_tag" {
 run "reject_untrusted_repository" {
   command = plan
   variables {
-    image = "europe-west4-docker.pkg.dev/other-project/immune-graph/immune-graph@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    image = "europe-west4-docker.pkg.dev/other-project/immune-routes/immune-routes@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
   expect_failures = [var.image]
 }
@@ -157,7 +157,7 @@ run "reject_untrusted_repository" {
 run "verify_without_public_traffic" {
   command = plan
   variables {
-    preview = { serving = "immune-graph-00003-abc", tag = "verify-123-1" }
+    preview = { serving = "immune-routes-00003-abc", tag = "verify-123-1" }
   }
   assert {
     condition = (

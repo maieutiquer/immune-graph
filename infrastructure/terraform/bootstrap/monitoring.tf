@@ -15,7 +15,7 @@ locals {
 resource "google_logging_project_exclusion" "oauth_callback" {
   depends_on  = [google_project_service.api["logging.googleapis.com"]]
   project     = var.project_id
-  name        = "immune-graph-oauth-callback"
+  name        = "immune-routes-oauth-callback"
   description = "Exclude Google OAuth callback access logs containing authorization codes or state."
   disabled    = false
   filter = trimspace(<<-FILTER

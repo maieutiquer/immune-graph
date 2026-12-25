@@ -28,7 +28,7 @@ function configure(environment: string, settings: object) {
   process.env.APP_ENV = environment;
   process.env.BETTER_AUTH_URL = baseURL;
   process.env.BETTER_AUTH_SECRET = JSON.stringify(settings);
-  process.env.DATABASE_URL = `postgresql://immune_graph_${environment}:${secret}@test-pooler.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require`;
+  process.env.DATABASE_URL = `postgresql://immune_routes_${environment}:${secret}@test-pooler.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require`;
   process.env.GOOGLE_OAUTH_JSON = JSON.stringify({
     web: {
       client_id: "test.apps.googleusercontent.com",
@@ -193,7 +193,7 @@ for (const target of ["staging", "production"]) {
       for (const host of [
         otherOrigin,
         "https://immuneroutes.org",
-        "https://immune-graph-123.us-central1.run.app",
+        "https://immune-routes-123.us-central1.run.app",
       ]) {
         process.env.BETTER_AUTH_URL = host;
         assert.throws(() => createServices(), /hosted account configuration/);
