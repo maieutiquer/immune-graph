@@ -117,7 +117,10 @@ await test("verification and recovery codes are single use, and resetting revoke
 
   await post(
     "sign-up/email",
-    { name: "Atlas Test", password: "immune-routes12345" },
+    {
+      name: "Atlas Test",
+      password: "immune-routes" + randomInt(10000, 100000),
+    },
     422,
   );
   assert.equal(code, undefined);
