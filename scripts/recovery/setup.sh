@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 target=${1:-}
 case "$target" in staging|production) ;; *) exit 2 ;; esac
-[[ $(uname -s) == Darwin && -z ${CI:-} ]]
+[[ $(uname -s) == Darwin && -z ${CI:-} ]] || exit 1
 root="$HOME/Library/Application Support/Immune Graph/Recovery"
 dir="$root/$target"
 label="org.immuneroutes.recovery.$target"
@@ -14,7 +14,7 @@ plist="$HOME/Library/LaunchAgents/$label.plist"
 install_tools() {
   local img
   img=$(IG_POSTGRES_PASSWORD=unused docker compose config --images db)
-  [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
+  [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]] || exit 1
   node scripts/recovery/template.mjs "$img" </dev/null > "$root/.template.dump.new"
   /usr/bin/swiftc scripts/recovery/icloud.swift -o "$root/.icloud.new"
   install -m 700 scripts/recovery/backup.sh "$root/.backup.sh.new"
@@ -27,22 +27,22 @@ install_tools() {
 
 case "${2:-}" in
   enable-icloud)
-    [[ -s "$dir/reader.age" ]]
+    [[ -s "$dir/reader.age" ]] || exit 1
     install_tools
     touch "$dir/icloud.enabled"
     /bin/bash "$root/backup.sh" "$target" daily
     ;;
   update-tools)
-    [[ -x "$root/age" && -x "$root/age-keygen" && -s "$dir/reader.age" ]]
+    [[ -x "$root/age" && -x "$root/age-keygen" && -s "$dir/reader.age" ]] || exit 1
     install_tools
     ;;
   prepare)
-    [[ ! -t 0 ]]
+    [[ ! -t 0 ]] || exit 1
     mkdir -p "$dir"
     install_tools
     install -m 700 "$(command -v age)" "$(command -v age-keygen)" "$root/"
     if [[ ! -e "$dir/identity.txt" ]]; then
-      [[ ! -e "$dir/reader.age" ]]
+      [[ ! -e "$dir/reader.age" ]] || exit 1
       "$root/age-keygen" -o "$dir/identity.txt" 2>/dev/null
     fi
     recipient=$("$root/age-keygen" -y "$dir/identity.txt")
@@ -50,7 +50,7 @@ case "${2:-}" in
       node apps/web/scripts/backup-role.ts "$target" "$recipient" grant-passkeys >/dev/null
     else
       node apps/web/scripts/backup-role.ts "$target" "$recipient" create > "$dir/.reader.tmp"
-      [[ -s "$dir/.reader.tmp" ]]
+      [[ -s "$dir/.reader.tmp" ]] || exit 1
       mv "$dir/.reader.tmp" "$dir/reader.age"
     fi
     ;;

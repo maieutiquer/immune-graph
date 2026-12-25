@@ -1,7 +1,7 @@
 import type { Entry } from "@repo/knowledge-base";
 import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
 import { Check, ChevronRight, Copy, MapPin, Waypoints, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { type AtlasState, linkState } from "./journey";
 
@@ -21,11 +21,24 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
+    const opener = document.activeElement;
     dialog.showModal();
     dialog.querySelector("input")?.focus();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      // React may detach the focused control during this commit. Don't
+      // steal focus if a replacement dialog or another control took it.
+      queueMicrotask(() => {
+        if (
+          document.activeElement === document.body &&
+          opener instanceof HTMLElement &&
+          opener.isConnected
+        )
+          opener.focus({ preventScroll: true });
+      });
+    };
   }, []);
   return (
     <dialog

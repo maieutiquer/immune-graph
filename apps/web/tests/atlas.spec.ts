@@ -84,11 +84,37 @@ test("Escape and backdrop clicks dismiss a dialog without losing the step", asyn
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+  await expect(share).toBeFocused();
   await share.click();
   await expect(dialog).toBeVisible();
   await page.mouse.click(2, 2);
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\?step=3$/);
+});
+
+test("search treats spaces, hyphens and en dashes alike and restores keyboard focus", async ({
+  page,
+}) => {
+  await page.goto("/?step=3");
+  const search = page.getByRole("button", { name: "Search atlas" });
+  await search.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("searchbox");
+  await expect(input).toBeFocused();
+  for (const [query, title] of [
+    [" MHC-II ", "MHC II"],
+    ["T  cell zone", "T–B border"],
+    ["T–cell receptor", "T-cell receptor"],
+  ]) {
+    await input.fill(query);
+    await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+  }
+  // Chrome consumes Escape to clear a non-empty native search input first.
+  await input.clear();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(search).toBeFocused();
+  await expect(page).toHaveURL("/?step=3");
 });
 
 test("a shared anatomy view restores the current step on reload", async ({
@@ -283,6 +309,29 @@ test("the network, library and capture scene share working SVG symbols", async (
   await capture.getByRole("button", { name: "Protein antigen" }).click();
   await expect(page).toHaveURL(/[?&]topic=antigen\b/);
   expect(rasterRequests).toEqual([]);
+});
+
+test("a failed quiz request keeps the answer and current view for retry", async ({
+  page,
+}) => {
+  const view = "/?step=5&view=anatomy";
+  await page.goto(view);
+  const answer = page.getByRole("radio", { name: answers[1] });
+  await answer.check();
+  await page.route(
+    (url) => url.pathname === "/_.data",
+    (route) => route.abort("failed"),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "couldn’t check your answer",
+  );
+  await expect(answer).toBeChecked();
+  await expect(page).toHaveURL(view);
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("status")).toContainText("Correct!");
+  await expect(page).toHaveURL(view);
 });
 
 test("feedback allows retry and an unanswered quiz is restored on restart", async ({

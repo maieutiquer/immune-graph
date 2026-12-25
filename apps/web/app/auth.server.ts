@@ -119,8 +119,10 @@ function mailPlugin(
           subject: subjectPrefix + purpose + " · Immune Graph",
           text: `${purpose} using this code: ${otp}\n\nThe code expires in 5 minutes. Never share it with anyone. If you did not request this, ignore this email.`,
         }),
-      });
-      if (!result.ok) throw new Error("Account email delivery failed");
+      }).catch(() => undefined);
+      // Better Auth catches background errors. Report at dispatch without
+      // logging the provider response or revealing which addresses exist.
+      if (!result?.ok) reportIncident("email_delivery_error");
     },
   });
 }

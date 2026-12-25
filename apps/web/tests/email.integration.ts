@@ -173,6 +173,32 @@ await test("verification and recovery codes are single use, and resetting revoke
     "SELECT 1 FROM session WHERE COALESCE(\"ipAddress\", '') <> ''",
   );
   assert.equal(tracked.rowCount, 0);
+
+  await t.test(
+    "a failed signup email and a duplicate signup look the same",
+    async (t) => {
+      const data = {
+        email: randomUUID() + "@example.org",
+        name: "Sam",
+        password,
+      };
+      const incidents = t.mock.method(console, "error", () => {});
+      const send = t.mock.method(
+        globalThis,
+        "fetch",
+        async () => new Response("private provider error", { status: 503 }),
+      );
+      // Both calls must return only { ok: true }, with no session cookie.
+      for (let i = 0; i < 2; i++)
+        assert.equal(await post("sign-up/email", data, 200), "");
+      assert.equal(send.mock.callCount(), 1);
+      assert.equal(incidents.mock.callCount(), 1);
+      assert.equal(
+        JSON.parse(incidents.mock.calls[0].arguments[0]).event,
+        "email_delivery_error",
+      );
+    },
+  );
 });
 
 await test("auth throttles use shared atomic, private counters across instances", async (t) => {
@@ -308,4 +334,53 @@ await test("new OAuth and passkey challenges share a budget without blocking com
   for (let i = 0; i < 31; i++) await attempt("sign-out", 140);
   assert.equal(warnings.mock.callCount(), 3);
   assert.equal(incidents.mock.callCount(), 1);
+});
+
+await test("Google identity works without retaining OAuth tokens", async (t) => {
+  assert.equal(process.env.APP_ENV, "local");
+  assert.equal(process.env.TEST_DATABASE, "1");
+  const { auth, pool } = createServices();
+  t.after(() => pool.end());
+  const { internalAdapter } = await auth.$context;
+  const tokens = () => ({
+    accessToken: randomUUID(),
+    refreshToken: randomUUID(),
+    idToken: randomUUID(),
+    accessTokenExpiresAt: new Date(),
+    refreshTokenExpiresAt: new Date(),
+  });
+  const accountId = randomUUID();
+  const { user, account } = await internalAdapter.createOAuthUser(
+    { name: "Test", email: randomUUID() + "@example.org", emailVerified: true },
+    { providerId: "google", accountId, ...tokens() },
+  );
+  const check = async () => {
+    const row = await pool.query(
+      `SELECT "userId" FROM account WHERE "providerId"='google' AND "accountId"=$1
+      AND "accessToken" IS NULL AND "refreshToken" IS NULL AND "idToken" IS NULL
+      AND "accessTokenExpiresAt" IS NULL AND "refreshTokenExpiresAt" IS NULL`,
+      [accountId],
+    );
+    assert.deepEqual(row.rows, [{ userId: user.id }]);
+  };
+  await check();
+  await internalAdapter.updateAccount(account.id, {
+    providerId: "google",
+    ...tokens(),
+  });
+  await check();
+  await internalAdapter.createSession(user.id);
+  await pool.query(
+    `INSERT INTO passkey (id,"userId","publicKey","credentialID",counter,"deviceType","backedUp")
+     VALUES ($1,$2,'test',$3,0,'singleDevice',false)`,
+    [randomUUID(), user.id, randomUUID()],
+  );
+  await pool.query('DELETE FROM "user" WHERE id=$1', [user.id]);
+  for (const table of ["session", "account", "passkey"]) {
+    const rows = await pool.query(
+      `SELECT 1 FROM "${table}" WHERE "userId"=$1`,
+      [user.id],
+    );
+    assert.equal(rows.rowCount, 0);
+  }
 });

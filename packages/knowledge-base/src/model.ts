@@ -1,3 +1,10 @@
+export function normalizeLabel(label: string) {
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[-–\s]+/g, " ");
+}
+
 export type Entry = {
   title: string;
   kind: string;

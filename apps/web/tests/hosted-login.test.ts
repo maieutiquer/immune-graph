@@ -111,9 +111,17 @@ for (const target of ["staging", "production"]) {
         (await callback("/?step=3")).headers.getSetCookie(),
         cookies,
       );
+      response = Response.redirect(
+        baseURL +
+          "/?step=3&topic=bcr&answer=1&scene=2&error=denied&error_description=private#secret",
+      );
+      await callback("/?step=3&scene=2&topic=bcr&error=login");
+      response = Response.redirect(baseURL + "/?step=3&answer=2&email=private");
+      await callback("/?step=3");
       for (response of [
         Response.redirect(baseURL + "/?error=denied&error_description=private"),
         Response.redirect("https://unrelated.invalid"),
+        Response.redirect(baseURL + "/api/account"),
         Response.json(null, { status: 400 }),
       ])
         await callback("/?error=login");
@@ -234,9 +242,65 @@ for (const target of ["staging", "production"]) {
   );
 }
 
+await test("rejected and timed-out deliveries report only a fixed incident", async (t) => {
+  configure("production", {
+    secret,
+    from: "login@example.org",
+    resendKey: "re_private",
+  });
+  const { auth, pool } = createServices();
+  t.after(() => pool.end());
+  t.mock.method(pool, "query", async () => ({ rowCount: 1 }));
+  const plugin = auth.options.plugins.find((p) => p.id === "email-otp");
+  assert.ok(plugin);
+  const incidents = t.mock.method(console, "error", () => {});
+  const send = t.mock.method(globalThis, "fetch", async () => {
+    throw new DOMException("private provider message", "TimeoutError");
+  });
+  for (const type of ["email-verification", "forget-password"] as const) {
+    await plugin.options.sendVerificationOTP({
+      email: "private@example.org",
+      otp: "123456",
+      type,
+    });
+    send.mock.mockImplementation(
+      async () => new Response("private provider body", { status: 403 }),
+    );
+  }
+  assert.equal(incidents.mock.callCount(), 2);
+  for (const call of incidents.mock.calls) {
+    assert.equal(call.arguments.length, 1);
+    assert.deepEqual(JSON.parse(call.arguments[0]), {
+      severity: "ERROR",
+      "@type":
+        "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
+      event: "email_delivery_error",
+      message: "Account email delivery failed",
+    });
+  }
+});
+
 await test("Google-only mode blocks all credential and code requests before database access", async () => {
   const baseURL = production;
   configure("production", { secret });
+  const social = new Request(baseURL + "/api/auth/sign-in/social", {
+    method: "POST",
+    headers: { origin: baseURL, "content-type": "application/json" },
+    body: JSON.stringify({
+      provider: "google",
+      disableRedirect: true,
+      scopes: ["extra"],
+    }),
+  });
+  assert.equal(
+    (
+      await action({
+        request: social,
+        params: { "*": "sign-in/social" },
+      } as Parameters<typeof action>[0])
+    ).status,
+    400,
+  );
   for (const path of [
     "sign-up/email",
     "sign-in/email",

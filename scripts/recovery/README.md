@@ -2,6 +2,8 @@
 
 After changing migrations, grants or recovery tools, run `bash scripts/recovery/setup.sh staging update-tools` from the trusted workspace root on the operator Mac with dependencies installed and Docker running. Both jobs share the installed tools. Setup provisions an empty disposable PostgreSQL 19 database using the local migration command and saves its schema, grants and Drizzle history in `template.dump`. Scheduled jobs run independently of the checkout.
 
+A completed export that fails verification stays local in `unverified.dump.age`. The hourly job retries it that UTC day and replaces it on the next successful export. It never counts as a verified copy. After 36 hours without a recent verified backup, a failed scheduled run logs a warning and requests a Mac notification at most once per day per environment. Notifications depend on macOS permissions and the Mac being awake and signed in.
+
 ## Verify an archive offline
 
 Use the matching environment and identity. The drill runs in a network-isolated container with temporary memory-backed storage and discards the restored database.
