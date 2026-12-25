@@ -82,6 +82,12 @@ case "$1" in
     elif $case == "wrong-account" then .resource_changes[0].change.after.template[0].service_account = "other"
     elif $case == "extra" then .resource_changes += [{mode:"managed",change:{actions:["create"]}}]
     elif $case == "drift" then .resource_drift = [$service + {change:{before:$app,after:($app | .traffic=[])}}]
+    elif ($case == "reordered" or $case == "changed-value") and $current == "preview" then
+      .resource_changes[0].change |= (
+        .before.template[0].containers[0].build_info = [{}] |
+        .before.template[0].containers[0].env = [{name:"A",value:"1"},{name:"B",value:"2"}] |
+        .after.template[0].containers[0].env = (.before.template[0].containers[0].env | reverse) |
+        if $case == "changed-value" then .after.template[0].containers[0].env[0].value = "3" else . end)
     elif $case == "retagged" and $current == "preview" then .resource_changes[0].change.before.traffic_statuses[1].revision = "immune-routes-other"
     else . end end' ;;
   *) exit 1 ;;
@@ -112,6 +118,8 @@ for failure in wrong-image wrong-project wrong-account extra drift stale create;
 check create pass "apply-final provider" true
 check no-op pass "provider public"
 check fail-preview fail "apply-preview preview"
+check changed-value fail "apply-preview preview"
+check reordered pass "apply-preview preview apply-final provider public"
 check retagged fail "apply-preview preview"
 check fail-provider fail "apply-preview preview apply-final provider"
 check fail-public fail "apply-preview preview apply-final provider public"
