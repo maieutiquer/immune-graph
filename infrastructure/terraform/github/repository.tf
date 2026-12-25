@@ -14,11 +14,12 @@ resource "github_repository" "app" {
   has_issues             = true
   has_projects           = true
   has_wiki               = true
-  allow_merge_commit     = true
-  allow_squash_merge     = true
+  allow_merge_commit     = false
+  allow_squash_merge     = false
   allow_rebase_merge     = true
-  allow_auto_merge       = false
-  delete_branch_on_merge = false
+  allow_auto_merge       = true
+  allow_update_branch    = true
+  delete_branch_on_merge = true
 
   security_and_analysis {
     secret_scanning {
@@ -101,13 +102,14 @@ resource "github_repository_ruleset" "main" {
   }
 
   rules {
-    deletion         = true
-    non_fast_forward = true
+    deletion                = true
+    non_fast_forward        = true
+    required_linear_history = true
 
     # Solo maintainer. Keep PRs mandatory without requiring a second person.
     # Provider 6.13 does not model require_extra_approval_for_unattributed_changes.
     pull_request {
-      allowed_merge_methods             = ["merge", "squash", "rebase"]
+      allowed_merge_methods             = ["rebase"]
       dismiss_stale_reviews_on_push     = true
       required_approving_review_count   = 0
       required_review_thread_resolution = true

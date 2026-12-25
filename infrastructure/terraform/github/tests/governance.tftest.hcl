@@ -62,6 +62,20 @@ run "preserve_release_controls" {
 
   assert {
     condition = (
+      !github_repository.app.allow_merge_commit &&
+      !github_repository.app.allow_squash_merge &&
+      github_repository.app.allow_rebase_merge &&
+      github_repository.app.allow_auto_merge &&
+      github_repository.app.allow_update_branch &&
+      github_repository.app.delete_branch_on_merge &&
+      github_repository_ruleset.main.rules[0].required_linear_history &&
+      toset(github_repository_ruleset.main.rules[0].pull_request[0].allowed_merge_methods) == toset(["rebase"])
+    )
+    error_message = "Require rebase-only merges and linear history on main. Keep auto-merge, branch update suggestions and branch cleanup enabled."
+  }
+
+  assert {
+    condition = (
       github_repository.app.visibility == "public" &&
       github_repository.app.security_and_analysis[0].secret_scanning[0].status == "enabled" &&
       github_repository.app.security_and_analysis[0].secret_scanning_push_protection[0].status == "enabled" &&
