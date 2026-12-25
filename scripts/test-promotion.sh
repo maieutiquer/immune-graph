@@ -97,7 +97,7 @@ chmod +x gh terraform node
 export PATH="$work:$PATH"
 check() {
   export CASE="$1" BOOTSTRAP="${4:-false}" ROLLBACK=false
-  if [[ "$CASE" == legacy ]]; then export ROLLBACK=true; fi
+  if [[ "$CASE" == legacy || "$CASE" == rollback ]]; then export ROLLBACK=true; fi
   : > "$LOG"
   : > "$GITHUB_OUTPUT"
   if [[ "$CASE" == no-op ]]; then echo final; else echo old; fi > current
@@ -124,6 +124,7 @@ check retagged fail "apply-preview preview"
 check fail-provider fail "apply-preview preview apply-final provider"
 check fail-public fail "apply-preview preview apply-final provider public"
 check update pass "apply-preview preview apply-final provider public"
-TF_VAR_image=example@sha256:931bfc46df60ce8201d657f0d37e8bc953d2b89cc1b021a610034e1c0ab539cd
+check rollback pass "apply-preview preview apply-final provider public"
+TF_VAR_image=example@sha256:8fa6ab4c21c3306769e7edef082d8cf6242fa44f9635f55e140df6848a8ad787
 check legacy pass "apply-preview preview apply-final provider public"
 check update pass "apply-preview preview apply-final provider public"

@@ -1,9 +1,6 @@
 name: Release image
 on:
   workflow_call:
-    outputs:
-      revision:
-        value: ${{ jobs.release.outputs.revision }}
     inputs:
       bootstrap:
         type: boolean
@@ -24,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# Hold the environment lock through HTTP, browser and rollback-tag checks.
+concurrency:
+  group: immune-routes-${{ inputs.environment }}
+  cancel-in-progress: false
+
 jobs:
   release:
     outputs:
@@ -33,10 +35,7 @@ jobs:
     environment:
       name: ${{ inputs.environment }}
       url: ${{ steps.apply.outputs.url }}
-    concurrency:
-      group: immune-routes-${{ inputs.environment }}
-      cancel-in-progress: false
-    permissions:
+    permissions: &publisher
       contents: read
       actions: read
       id-token: write
@@ -45,7 +44,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
+    env: &target
       PUBLIC_HOST: ${{ vars.GCP_PUBLIC_HOST }}
       TF_VAR_environment: ${{ inputs.environment }}
       TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
@@ -61,7 +60,8 @@ jobs:
       BOOTSTRAP: ${{ inputs.bootstrap }}
       ROLLBACK: ${{ inputs.rollback }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - &checkout
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -73,7 +73,8 @@ jobs:
       - name: Install digest-pinned Terraform
         run: bash scripts/ci-terraform.sh
 
-      - name: Select a project-local image
+      - &select-image
+        name: Select a project-local image
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [[ "$TF_VAR_environment" == staging || "$TF_VAR_environment" == production ]] || fail 'Invalid environment.'
@@ -111,7 +112,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/environments/production" |
             jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length) > 0)'
 
-      - name: Retrieve the immutable artifact from this workflow run
+      - &download
+        name: Retrieve the immutable artifact from this workflow run
         if: "!inputs.rollback"
         uses: actions/download-artifact@v8.0.2
         with:
@@ -120,14 +122,16 @@ jobs:
           path: ${{ runner.temp }}/candidate
           digest-mismatch: error
 
-      - name: Check the manifest before cloud authentication
+      - &check-manifest
+        name: Check the manifest before cloud authentication
         if: "!inputs.rollback"
         run: |
           archive="$RUNNER_TEMP/candidate/image.tar"
           actual=$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)
           [[ "sha256:$actual" == "$EXPECTED_DIGEST" ]]
 
-      - name: Reject stale approvals and reruns before cloud authentication
+      - &check-main
+        name: Reject stale approvals and reruns before cloud authentication
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -137,7 +141,8 @@ jobs:
             exit 1
           fi
 
-      - name: Obtain a short-lived access token with GitHub OIDC
+      - &authenticate
+        name: Obtain a short-lived access token with GitHub OIDC
         id: google
         uses: google-github-actions/auth@v3.1.0
         with:
@@ -204,11 +209,11 @@ jobs:
           GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: bash "$GITHUB_WORKSPACE/scripts/promote.sh"
 
-      - name: Mark this digest eligible for rollback in this environment
-        if: "!inputs.rollback && !inputs.bootstrap"
+      - name: Mark this digest eligible for production rollback
+        if: inputs.environment == 'production' && !inputs.rollback && !inputs.bootstrap
         env:
           ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: |
+        run: &mark-verified |
           DOCKER_CONFIG=$(mktemp -d)
           export DOCKER_CONFIG
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
@@ -219,3 +224,50 @@ jobs:
           skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
             --digestfile "$DOCKER_CONFIG/digest" "oci-archive:$RUNNER_TEMP/candidate/image.tar" "docker://$tag"
           [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]
+
+  browser:
+    name: Verify the public staging revision in Chrome
+    needs: release
+    if: inputs.environment == 'staging' && !inputs.rollback && !inputs.bootstrap
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/node-version.sh > .ci-node-version
+      - uses: pnpm/setup@v3.2.0
+        with:
+          node-version-file: .ci-node-version
+          require-lockfile: true
+      - name: Confirm hydration and navigation without cloud or account credentials
+        env:
+          REVISION: ${{ needs.release.outputs.revision }}
+        run: node apps/web/scripts/check-staging.ts "$REVISION"
+
+  verify-staging:
+    name: Mark the browser-tested staging digest eligible for rollback
+    needs: [release, browser]
+    if: inputs.environment == 'staging' && !inputs.rollback && !inputs.bootstrap
+    environment: staging
+    permissions: *publisher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env: *target
+    steps:
+      # Start a clean runner. Only trust the original immutable workflow artifact.
+      - *checkout
+      - *select-image
+      - *download
+      - *check-manifest
+      - *check-main
+      - *authenticate
+      - name: Retain the verified digest
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: *mark-verified
