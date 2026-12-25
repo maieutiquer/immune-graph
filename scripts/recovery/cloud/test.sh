@@ -47,6 +47,7 @@ curl() {
 }
 export -f psql pg_dump curl
 for CASE in partial duplicate mismatch; do
+  rm -f attempted
   export CASE
   if bash /recovery/upload.sh > result; then exit 1; fi
   [[ ! -s result ]]
