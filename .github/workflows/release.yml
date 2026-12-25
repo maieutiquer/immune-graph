@@ -21,11 +21,6 @@ on:
 permissions:
   contents: read
 
-# Hold the environment lock through HTTP, browser and rollback-tag checks.
-concurrency:
-  group: immune-routes-${{ inputs.environment }}
-  cancel-in-progress: false
-
 jobs:
   release:
     outputs:

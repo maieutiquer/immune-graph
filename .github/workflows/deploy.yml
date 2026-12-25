@@ -129,6 +129,10 @@ jobs:
   staging:
     needs: [checks, attest]
     if: inputs.rollback_digest == ''
+    # The caller locks the full release through browser verification and tagging.
+    concurrency:
+      group: immune-routes-staging
+      cancel-in-progress: false
     permissions: &deploy
       contents: read
       actions: read
@@ -143,6 +147,9 @@ jobs:
   production:
     needs: [checks, staging]
     if: inputs.bootstrap_environment != 'staging'
+    concurrency:
+      group: immune-routes-production
+      cancel-in-progress: false
     permissions: *deploy
     uses: ./.github/workflows/release.yml
     with:
@@ -155,6 +162,9 @@ jobs:
     # A broken build at HEAD must not prevent recovery of a previously tested image.
     needs: review
     if: inputs.rollback_digest != ''
+    concurrency:
+      group: immune-routes-${{ inputs.rollback_environment }}
+      cancel-in-progress: false
     permissions: *deploy
     uses: ./.github/workflows/release.yml
     with:
