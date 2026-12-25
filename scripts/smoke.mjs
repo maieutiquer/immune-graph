@@ -44,6 +44,8 @@ while (true) {
     assert.equal(result.status, "ok");
     if (expectedRevision) {
       assert.match(health.headers.get("cache-control") ?? "", /\bno-store\b/);
+      if (process.env.IMAGE_SOURCE && process.env.ROLLBACK === "false")
+        assert.equal(result.source, process.env.IMAGE_SOURCE);
       assert.equal(
         result.revision,
         expectedRevision === "legacy" ? undefined : expectedRevision,
@@ -80,7 +82,10 @@ if (!proxyHost) {
   );
   assert.equal((await ready.json()).status, "ready");
 }
-const page = await get("/?step=4&view=anatomy");
+// Retained images must satisfy the stable document and action contracts.
+// Only apply this checkout’s editorial expectations to the matching release.
+const rollback = process.env.ROLLBACK === "true" && !loopback;
+const page = await get(rollback ? "/" : "/?step=4&view=anatomy");
 assert.equal(page.status, 200);
 if (proxyHost || !loopback) {
   assert.match(
@@ -99,8 +104,14 @@ if (proxyHost || !loopback) {
   );
 }
 const html = await page.text();
-assert.match(html, /Recognise the pair/);
-assert.match(html, /T-cell zone/);
+if (rollback) {
+  assert.match(page.headers.get("content-type") ?? "", /^text\/html/);
+  assert.match(html, /<main\b/);
+  assert.match(html, /"\/assets\/[\w.-]+\.js"/);
+} else {
+  assert.match(html, /Recognise the pair/);
+  assert.match(html, /T-cell zone/);
+}
 const asset = await get("/mark.svg");
 assert.equal(asset.status, 200);
 assert.match(asset.headers.get("content-type") ?? "", /^image\/svg\+xml/);
@@ -151,7 +162,7 @@ assert.equal(
 );
 const result = await response.text();
 assert.match(result, /"correct"/);
-assert.match(result, /MHC II/);
+if (!rollback) assert.match(result, /MHC II/);
 if (loopback) {
   const foreign = "unrelated.invalid";
   const invalidOrigins = ["https://" + foreign];

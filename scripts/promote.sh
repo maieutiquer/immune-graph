@@ -147,6 +147,29 @@ fi
   echo "::error::An initial service creation requires an explicit bootstrap request."
   exit 1
 }
+if [[ "$ROLLBACK" == false ]]; then
+  [[ "$REHEARSED_REVISION" =~ ^immune-routes-[a-z0-9-]+$ ]] || exit 1
+  jq -e --arg rehearsed "$REHEARSED_REVISION" "$change"' |
+    .before.traffic_statuses | map(select(.percent == 100)) |
+    length == 1 and (.[0].revision | split("/")[-1]) == $rehearsed' "$TF_DATA_DIR/plan.json" >/dev/null || {
+      echo "::error::Serving revision changed since rehearsal. Restart Deploy."
+      exit 1
+    }
+  if [[ -n "${INFERRED_SOURCE:-}" ]]; then
+    # The template identifies the serving image only when latest is serving.
+    # A previous interrupted preview or legacy rollback needs an explicit record.
+    previous=$(jq -er --arg serving "$REHEARSED_REVISION" "$change"' | .before |
+      select((.latest_ready_revision | split("/")[-1]) == $serving and
+             (.latest_created_revision | split("/")[-1]) == $serving) |
+      .template[0].containers[0].image | split("@")[-1]' "$TF_DATA_DIR/plan.json")
+    [[ "$previous" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+    printf '%s' "$GOOGLE_OAUTH_ACCESS_TOKEN" |
+      DOCKER_CONFIG="$TF_DATA_DIR" docker login -u oauth2accesstoken --password-stdin "$REGISTRY"
+    skopeo inspect --raw --authfile "$TF_DATA_DIR/config.json" "docker://$VERIFIED_REPOSITORY@$previous" > "$TF_DATA_DIR/immune-routes"
+    rm -f "$TF_DATA_DIR/config.json"
+    EXPECTED_DIGEST=$previous bash "$GITHUB_WORKSPACE/scripts/verify-release.sh" "$TF_DATA_DIR/immune-routes" "$INFERRED_SOURCE"
+  fi
+fi
 if [[ "$actions" == update ]]; then
   # An interrupted preview can leave latest != serving. Use actual traffic.
   serving=$(jq -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |

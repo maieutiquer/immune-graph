@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the real promotion decisions with disposable plans and no credentials.
 set -euo pipefail
+bash scripts/test-release.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GITHUB_WORKSPACE="$PWD" GITHUB_REPOSITORY=example/app GITHUB_SHA=reviewed
@@ -91,6 +92,13 @@ case "$1" in
       resource_changes:[$service + {change:{before:$app,after:$app,
         actions:[if $case == "create" then "create" elif $case == "no-op" then "no-op" else "update" end]}}]
     } |
+    if ($case == "inferred" or $case == "mismatch") and $current == "old" then
+      .resource_changes[0].change.before |= (
+        .latest_created_revision = "immune-routes-old" |
+        .latest_ready_revision = "immune-routes-old" |
+        .template[0].containers[0].image = ("example@" + $ENV.PRIOR_DIGEST)
+      )
+    else . end |
     if $case == "wrong-image" then .resource_changes[0].change.after.template[0].containers[0].image = "other"
     elif $case == "wrong-project" then .resource_changes[0].change.after.project = "other"
     elif $case == "wrong-account" then .resource_changes[0].change.after.template[0].service_account = "other"
@@ -109,9 +117,38 @@ esac
 TF
 chmod +x gh terraform node curl
 export PATH="$work:$PATH"
+# Exercise the pre-marker attestation path against a synthetic registry.
+mkdir legacy
+cat > legacy/gh <<'GH'
+#!/usr/bin/env bash
+if [[ "$1" == attestation ]]; then
+  [[ "$*" == *"--source-digest $INFERRED_SOURCE"* ]] || exit 1
+  [[ "$CASE" == inferred ]] || exit 1
+  printf '[{"verificationResult":{"signature":{"certificate":{"sourceRepositoryDigest":"%s"}}}}]\n' "$INFERRED_SOURCE"
+else
+  exec ./gh "$@"
+fi
+GH
+cat > legacy/docker <<'DOCKER'
+#!/usr/bin/env bash
+[[ "$1" == login && "$DOCKER_CONFIG" == "$TF_DATA_DIR" ]] || exit 1
+grep -qx dummy
+DOCKER
+cat > legacy/skopeo <<'SKOPEO'
+#!/usr/bin/env bash
+[[ "$1" == inspect && "$*" == *"docker://$VERIFIED_REPOSITORY@$PRIOR_DIGEST" ]] || exit 1
+printf 'prior'
+SKOPEO
+chmod +x legacy/*
+PRIOR_DIGEST="sha256:$(printf 'prior' | shasum -a 256 | cut -d' ' -f1)"
+export PRIOR_DIGEST REGISTRY=example.invalid VERIFIED_REPOSITORY=example.invalid/verified
+export PATH="$work/legacy:$PATH"
 check() {
   export CASE="$1" BOOTSTRAP="${4:-false}" ROLLBACK=false
   if [[ "$CASE" == legacy || "$CASE" == rollback ]]; then export ROLLBACK=true; fi
+  export REHEARSED_REVISION=immune-routes-old
+  if [[ "$CASE" == no-op ]]; then REHEARSED_REVISION=immune-routes-new; fi
+  if [[ "$CASE" == superseded ]]; then REHEARSED_REVISION=immune-routes-superseded; fi
   : > "$LOG"
   : > "$GITHUB_STEP_SUMMARY"
   : > "$GITHUB_OUTPUT"
@@ -137,8 +174,10 @@ check() {
     test ! -s "$GITHUB_OUTPUT"
   fi
 }
-for failure in wrong-image wrong-project wrong-account extra drift stale create; do check "$failure" fail ""; done
+for failure in wrong-image wrong-project wrong-account extra drift stale create superseded; do check "$failure" fail ""; done
 check create pass "apply-final provider" true
+INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check inferred pass "apply-preview preview apply-final provider public"
+INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check mismatch fail ""
 check no-op pass "provider public"
 check fail-preview fail "apply-preview preview apply-cleanup"
 check broken-plan fail "apply-preview preview apply-cleanup"
