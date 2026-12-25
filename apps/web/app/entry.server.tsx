@@ -10,22 +10,39 @@ import {
 import {
   type EntryContext,
   type HandleErrorFunction,
+  isRouteErrorResponse,
   ServerRouter,
 } from "react-router";
 
+import { closeServices } from "./auth.server";
+import { hostedOrigin } from "./origin.server";
 import { redirectApexDocument } from "./redirect.server";
-import { reportIncident } from "./report.server";
-import { setResponseHeaders } from "./response-headers.server";
+import { reportIncident, withRequest } from "./report.server";
+import {
+  setBaselineHeaders,
+  setResponseHeaders,
+} from "./response-headers.server";
+
+// The HTTP listener uses the same service pool and request context as the routes.
+// fallow-ignore-next-line unused-export -- server.mjs consumes this through the generated build.
+export const httpRuntime = {
+  closeServices,
+  reportIncident,
+  withRequest,
+  setBaselineHeaders,
+};
 
 export const streamTimeout = 5_000;
 
 function report(error: unknown, request: Request) {
   if (request.signal.aborted) return;
+  // A missing public URL is not a service incident.
+  if (isRouteErrorResponse(error) && error.status === 404) return;
   if (import.meta.env.DEV) {
     console.error(error);
     return;
   }
-  reportIncident("atlas_error");
+  reportIncident("atlas_error", "atlas", error);
 }
 
 export const handleError: HandleErrorFunction = (error, { request }) =>
@@ -47,13 +64,16 @@ export default function handleRequest(
       [
         "default-src 'self'",
         "script-src 'self' 'nonce-" + nonce + "'",
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self'",
         "img-src 'self' data:",
         "font-src 'self' data:",
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
+        ...(hostedOrigin(process.env.APP_ENV)
+          ? ["upgrade-insecure-requests"]
+          : []),
       ].join("; "),
     );
     setResponseHeaders(responseHeaders, "html");

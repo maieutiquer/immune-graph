@@ -257,6 +257,18 @@ main:before {
   width: 16px;
   color: #8da1b8;
 }
+.error-view {
+  max-width: 38rem;
+  margin: 15vh auto;
+  padding: 1.5rem;
+}
+.ir-definitions {
+  position: absolute;
+}
+.viewport.zoomed {
+  cursor: grab;
+  touch-action: none;
+}
 .viewport {
   position: absolute;
   inset: calc(var(--inset) + 52px) 0 calc(var(--inset) + 47px);
@@ -275,6 +287,24 @@ main:before {
   display: block;
   position: absolute;
   inset: 0;
+}
+
+.ir-callout,
+.ir-cell {
+  outline: none;
+}
+.ir-cell:is(:hover, :focus-visible) > circle {
+  stroke: #eef4ff;
+  stroke-width: 3;
+}
+.ir-callout:is(:hover, :focus-visible) rect {
+  stroke: #eef4ff;
+  stroke-width: 2.5;
+  stroke-opacity: 1;
+  fill: #203350;
+}
+.ir-callout:is(:hover, :focus-visible) path {
+  stroke-width: 3;
 }
 .network {
   overflow: visible;

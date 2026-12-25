@@ -1,15 +1,90 @@
-// react-router-serve reads the server build at startup. Override only its HTTPS
-// action allowlist so the same immutable build can run in either environment.
+import { createServer } from "node:http";
+
+import { createRequestHandler } from "@react-router/express";
+import compression from "compression";
+import express from "express";
+import onHeaders from "on-headers";
+
 import { hostedOrigin } from "./app/origin.server.ts";
 
-// fallow-ignore-next-line unresolved-import -- React Router emits this module after lint on a clean build.
-export * from "./build/server/index.js";
-
-const origin = hostedOrigin(process.env.APP_ENV);
-if (
-  process.env.APP_ENV !== "local" &&
-  (!origin || origin !== process.env.BETTER_AUTH_URL)
-)
+const { APP_ENV, BETTER_AUTH_URL, HOST, PORT } = process.env;
+const origin = hostedOrigin(APP_ENV);
+if (APP_ENV !== "local" && (!origin || origin !== BETTER_AUTH_URL))
   throw new Error("Check APP_ENV and BETTER_AUTH_URL");
 
-export const allowedActionOrigins = origin ? [new URL(origin).host] : [];
+// Use the same immutable build in both environments. Only the configured
+// HTTPS origin can submit actions, regardless of Host or proxy headers.
+// fallow-ignore-next-line unresolved-import -- React Router emits this module after lint on a clean build.
+const build = await import("./build/server/index.js");
+const { closeServices, reportIncident, setBaselineHeaders, withRequest } =
+  build.entry.module.httpRuntime;
+const publicHost = origin && new URL(origin).host;
+const app = express();
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  // The adapter appends route headers. Set the common policy exactly once
+  // on the wire, including for static responses and early failures.
+  onHeaders(res, () => {
+    setBaselineHeaders(res);
+    if (APP_ENV !== "production" || req.hostname !== publicHost)
+      res.set("X-Robots-Tag", "noindex");
+  });
+  next();
+});
+app.use(compression());
+app.use(
+  "/assets",
+  express.static("build/client/assets", {
+    immutable: true,
+    maxAge: "1y",
+    redirect: false,
+  }),
+);
+app.use(express.static("build/client", { redirect: false }));
+
+// Cloud Run already creates request logs. Don't duplicate URLs (including
+// OAuth codes and state) in the container's stdout or error handler.
+app.use((req, res, next) =>
+  withRequest(req.get("X-Cloud-Trace-Context"), (id) => {
+    res.set("X-Request-ID", id);
+    next();
+  }),
+);
+app.use(
+  createRequestHandler({
+    build: {
+      ...build,
+      allowedActionOrigins: publicHost ? [publicHost] : [],
+    },
+    mode: "production",
+  }),
+);
+app.use((error, _req, res, _next) => {
+  reportIncident("atlas_error", "http", error);
+  if (res.headersSent) res.destroy();
+  else res.set("Cache-Control", "no-store").status(500).end();
+});
+
+const server = createServer(
+  {
+    headersTimeout: 10_000,
+    requestTimeout: 30_000,
+    keepAliveTimeout: 5_000,
+  },
+  app,
+);
+const port = Number(PORT ?? 3000);
+server.listen(port, HOST ?? "127.0.0.1", () => {
+  console.log("Listening at http://" + (HOST ?? "127.0.0.1") + ":" + port);
+});
+function shutdown() {
+  setTimeout(() => process.exit(1), 9000).unref();
+  server.close(() => {
+    closeServices().catch((error) => {
+      reportIncident("auth_service_error", "database", error);
+      process.exitCode = 1;
+    });
+  });
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

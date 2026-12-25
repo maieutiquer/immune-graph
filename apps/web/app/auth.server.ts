@@ -170,7 +170,9 @@ export function createServices(testMail?: Mail) {
     query_timeout: 10000,
     enableChannelBinding: !local,
   });
-  pool.on("error", () => console.error("Idle database connection closed"));
+  pool.on("error", (error) =>
+    reportIncident("auth_service_error", "database", error),
+  );
   const db = drizzle({ client: pool, relations, paramsInErrors: false });
   const passwordLogin = local || Boolean(mail);
   const { guard, reserveDelivery } = createAuthGuard(
@@ -263,13 +265,20 @@ export function getServices() {
   return (services ??= createServices());
 }
 
+export async function closeServices() {
+  await services?.pool.end();
+}
+
 export { reply };
 
 export function isSameOrigin(request: Request, baseURL: string) {
   return request.headers.get("Origin") === baseURL;
 }
 
-export function unavailable() {
-  reportIncident("auth_service_error");
+export function unavailable(
+  route: "account" | "auth" | "passkey",
+  error?: unknown,
+) {
+  reportIncident("auth_service_error", route, error);
   return reply(null, 503);
 }

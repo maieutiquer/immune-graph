@@ -43,4 +43,4 @@ COPY --from=build /app/apps/web/app/origin.server.ts ./app/
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/node"]
-CMD ["./node_modules/@react-router/serve/bin.cjs", "./server.mjs"]
+CMD ["./server.mjs"]

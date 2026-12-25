@@ -69,6 +69,15 @@
       }
     },
     {
+      "files": ["apps/web/server.mjs"],
+      "rules": {
+        "turbo/no-undeclared-env-vars": [
+          "error",
+          { "allowList": ["^(HOST|PORT)$"] }
+        ]
+      }
+    },
+    {
       "files": ["apps/web/scripts/migrate.ts"],
       "rules": {
         "turbo/no-undeclared-env-vars": [

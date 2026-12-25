@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { get } from "node:http";
+
+// Exercise the complete listener, including middleware that unit tests of
+// route handlers can't see. Send synthetic secrets only to the local image.
+export async function testResponses(origin, host, name) {
+  const marker = randomUUID();
+  const request = async (path, status) => {
+    const response = await fetch(origin + path, {
+      signal: AbortSignal.timeout(15000),
+      redirect: "manual",
+    });
+    assert.equal(response.status, status, path);
+    const { headers } = response;
+    assert.equal(
+      headers.get("strict-transport-security"),
+      host ? "max-age=31536000" : null,
+    );
+    assert.equal(headers.get("x-content-type-options"), "nosniff");
+    assert.equal(headers.get("x-frame-options"), "DENY");
+    assert.equal(headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.equal(
+      headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
+    assert.equal(headers.get("x-robots-tag"), "noindex");
+    assert.equal(headers.has("x-powered-by"), false);
+    return response;
+  };
+
+  const page = await request("/?view=anatomy&token=" + marker, 200);
+  const csp = page.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /script-src 'self' 'nonce-[A-Za-z0-9+/]+'/);
+  assert.match(csp, /style-src 'self';/);
+  assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.equal(csp.includes("upgrade-insecure-requests"), Boolean(host));
+  assert.equal(
+    page.headers.get("referrer-policy"),
+    "strict-origin-when-cross-origin",
+  );
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const html = await page.text();
+  assert.doesNotMatch(html, /<style\b|\sstyle=/);
+  const asset = /"(\/assets\/[\w.-]+\.js)"/.exec(html)?.[1];
+  assert.ok(asset);
+  const bundle = await request(asset, 200);
+  assert.match(
+    bundle.headers.get("cache-control") ?? "",
+    /max-age=31536000, immutable/,
+  );
+  await bundle.body?.cancel();
+  const missing = await request("/missing", 404);
+  await missing.body?.cancel();
+  for (const [path, status] of [
+    ["/mark.svg", 200],
+    ["/health", 200],
+    ["/api/auth/unknown", 404],
+  ]) {
+    const response = await request(path, status);
+    await response.body?.cancel();
+  }
+  // Simulated hosted instances have no credentials, so readiness must fail.
+  const ready = await request("/readyz", host ? 503 : 200);
+  assert.equal(ready.headers.get("cache-control"), "private, no-store");
+  assert.equal(ready.headers.get("referrer-policy"), "no-referrer");
+  await ready.body?.cancel();
+  if (host) {
+    const canonical = await new Promise((resolve, reject) => {
+      get(
+        origin + "/",
+        { headers: { Host: host }, signal: AbortSignal.timeout(15000) },
+        resolve,
+      ).on("error", reject);
+    });
+    canonical.resume();
+    assert.equal(canonical.statusCode, 200);
+    assert.equal(
+      canonical.headers["x-robots-tag"],
+      host.startsWith("www.") ? undefined : "noindex",
+    );
+    const callback = await request(
+      "/api/auth/callback/google?code=" + marker,
+      302,
+    );
+    await callback.body?.cancel();
+  }
+  const logs = spawnSync("docker", ["logs", name], { encoding: "utf8" });
+  assert.equal(logs.status, 0);
+  const missingId = missing.headers.get("x-request-id");
+  assert.ok(
+    missingId && !logs.stderr.includes(missingId),
+    "404 triggered an incident",
+  );
+  assert.ok(
+    !logs.stdout.includes(marker) && !logs.stderr.includes(marker),
+    "The application logged query parameters",
+  );
+  if (host) {
+    const id = ready.headers.get("x-request-id");
+    assert.ok(
+      id && logs.stderr.includes(id),
+      "Missing readiness incident correlation",
+    );
+  }
+}
