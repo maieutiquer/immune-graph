@@ -31,6 +31,8 @@ jobs:
 
       # Regular point releases can also contain security fixes.
       - run: node scripts/runtime-inventory.mjs
+        # A domain rollout must not mask upstream security releases.
+        if: "!cancelled()"
 
   probe:
     name: Check ${{ matrix.host }}
