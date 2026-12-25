@@ -62,6 +62,8 @@ On 25 December 2026, Gmail reported SPF, DKIM and DMARC passes on one delivered 
 
 ## Account data and recovery
 
+Use the [operator runbook](./docs/operations.md) for incident triage, credential rotation, recovery rehearsals and private Terraform state.
+
 - [Better Auth](./apps/web/app/auth.server.ts) keeps session credentials in HttpOnly cookies. Hosted password flows require verification and store hashed one-time codes. Passkey management requires a recent session. Account-bound actions check the session that opened the dialog. New account writes discard unused Google tokens. These changes do not retroactively erase older backups.
 - [Rate limits](./apps/web/app/auth-guard.server.ts) use shared database counters and keyed identifiers. The app bounds requests before decoding them, including streamed bodies. Limits are 1 KiB for the quiz, 8 KiB for account JSON and 64 KiB for passkey submissions. [Browser regressions](./apps/web/tests) exercise cancellation, account switching, privacy, navigation and keyboard use.
 - [Neon](./infrastructure/terraform/neon) uses separate PostgreSQL 19 Free projects in Ohio, each with a six-hour restore window. The runtime connects through a TLS-verified pooler with channel binding. Owner access is reserved for provisioning and migrations. [Readiness](./apps/web/app/database-ready.server.ts) checks schema and effective grants, including update access only to the passkey counter.
