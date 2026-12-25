@@ -119,3 +119,11 @@ output "workload_identity_provider" {
 output "deploy_service_account" {
   value = one(google_service_account.deploy[*].email)
 }
+
+# Remove only the automatic project Editor grant. Keep the identity itself
+# and any unrelated memberships intact, including other Editor principals.
+resource "google_project_iam_member_remove" "default_compute_editor" {
+  project = var.project_id
+  role    = "roles/editor"
+  member  = "serviceAccount:${data.google_project.target.number}-compute@developer.gserviceaccount.com"
+}

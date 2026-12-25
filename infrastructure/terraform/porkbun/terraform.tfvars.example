@@ -16,6 +16,7 @@ record_ids = {
   dkim_staging     = ""
   google           = ""
   dmarc            = ""
+  spf              = ""
   rsend_production = ""
   rsend_staging    = ""
 }

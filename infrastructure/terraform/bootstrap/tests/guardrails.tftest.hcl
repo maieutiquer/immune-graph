@@ -16,6 +16,14 @@ variables {
 
 run "restricted_deployment" {
   command = plan
+  assert {
+    condition = (
+      google_project_iam_member_remove.default_compute_editor.project == var.project_id &&
+      google_project_iam_member_remove.default_compute_editor.role == "roles/editor" &&
+      google_project_iam_member_remove.default_compute_editor.member == "serviceAccount:123456789012-compute@developer.gserviceaccount.com"
+    )
+    error_message = "Remove only the default Compute account's project-wide Editor grant."
+  }
   override_resource {
     target          = google_service_account.deploy[0]
     override_during = plan
