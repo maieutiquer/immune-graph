@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+check() {
+  local expected=$1 change=$2 result
+  local plan
+  plan=$(jq -n '
+    {template: [{containers: [{
+      image: "original", env: [{name:"A",value:"private"}, {name:"B",value:"2"}]
+    }]}], traffic: [{percent:100}]} as $service
+    | {resource_drift:[{type:"google_cloud_run_v2_service",
+        change: {actions:["update"], before:$service, after:$service}}]}
+    | .resource_drift[0].change |= ('"$change"')')
+  if result=$(jq -ef scripts/cloud-run-drift.jq <<<"$plan" 2>&1); then
+    [[ "$expected" == pass ]]
+  else
+    [[ "$expected" != pass && "$result" == *"Cloud Run drift in $expected"* && "$result" != *private* ]]
+  fi
+}
+
+check pass '.after.template[0].containers[0].env |= reverse'
+check pass '.after.template[0].containers[0].build_info = []'
+check pass '.after.latest_ready_revision = "new"'
+check template.containers.env.value '.after.template[0].containers[0].env[0].value = "changed"'
+check template.containers.image '.after.template[0].containers[0].image = "other"'
+check traffic.percent '.after.traffic[0].percent = 0'
+check scaling '.after.scaling = [{max_instance_count:10}]'
+check ingress '.after.ingress = "other"'
+check invoker_iam_disabled '.after.invoker_iam_disabled = true'
+check "service deleted" '.actions = ["delete"] | .after = null'
+check template.containers.env.value_source.secret_key_ref.version '
+  .before.template[0].containers[0].env = [{name:"KEY",value_source:[{secret_key_ref:[{version:"1"}]}]}]
+  | .after = .before
+  | .after.template[0].containers[0].env[0].value_source[0].secret_key_ref[0].version = "2"'

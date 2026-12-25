@@ -1,0 +1,26 @@
+# Compare configuration only. The Google provider models env as a set
+# and build_info as read-only metadata attached to the container image.
+def config:
+  {ingress, invoker_iam_disabled, scaling, template, traffic}
+  | del(.template[]?.containers[]?.build_info)
+  | (.template[]?.containers[]?.env | arrays) |= sort;
+
+# Report schema paths only. Never print environment values or map keys.
+def differences($a; $b):
+  if $a == $b then empty
+  elif ($a | type) == "object" and ($b | type) == "object" then
+    (($a + $b) | keys[]) as $key
+    | if $key == "limits" or $key == "labels" or $key == "annotations"
+      then select($a[$key] != $b[$key]) | [$key]
+      elif ($a | has($key)) != ($b | has($key)) then [$key]
+      else [$key] + differences($a[$key]; $b[$key]) end
+  elif ($a | type) == "array" and ($b | type) == "array" and ($a | length) == ($b | length) then
+    range($a | length) as $i | differences($a[$i]; $b[$i])
+  else [] end;
+
+[.resource_drift[]? | select(.type == "google_cloud_run_v2_service") | .change
+ | if .actions == ["delete"] then "service deleted"
+   else differences(.before | config; .after | config) | join(".") end]
+| unique
+| if length == 0 then true
+  else error("Cloud Run drift in " + join(", ")) end
