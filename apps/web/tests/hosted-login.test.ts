@@ -25,6 +25,50 @@ function configure(environment: string, settings: object) {
 }
 
 for (const target of ["staging", "production"]) {
+  await test(target + " account email subjects", async (t) => {
+    configure(target, {
+      secret,
+      resendKey: "re_" + randomBytes(16).toString("hex"),
+      from: "login@example.org",
+    });
+    const { auth, pool } = createServices();
+    t.after(() => pool.end());
+    // Stub the mail budget and delivery. Never contact Neon or Resend.
+    t.mock.method(pool, "query", async () => ({ rowCount: 1 }));
+    const subjects: string[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        assert.equal(request.url, "https://api.resend.com/emails");
+        subjects.push((await request.json()).subject);
+        return Response.json({ id: "test" });
+      },
+    );
+    const plugin = auth.options.plugins.find((p) => p.id === "email-otp");
+    assert.ok(plugin);
+    for (const type of ["email-verification", "forget-password"] as const)
+      await plugin.options.sendVerificationOTP({
+        email: "test@example.org",
+        otp: "123456",
+        type,
+      });
+
+    assert.deepEqual(
+      subjects,
+      target === "staging"
+        ? [
+            "[Staging] Verify your email · Immune Graph",
+            "[Staging] Reset your password · Immune Graph",
+          ]
+        : [
+            "Verify your email · Immune Graph",
+            "Reset your password · Immune Graph",
+          ],
+    );
+  });
+
   await test(
     target + " rejects other origins and mismatched Google clients",
     () => {

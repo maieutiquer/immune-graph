@@ -85,8 +85,10 @@ function hostedCredentials(raw: string | undefined) {
 
 function mailPlugin(
   mail: Mail,
+  environment: string,
   reserveDelivery: ReturnType<typeof createAuthGuard>["reserveDelivery"],
 ) {
+  const subjectPrefix = environment === "staging" ? "[Staging] " : "";
   return emailOTP({
     storeOTP: "hashed",
     allowedAttempts: 3,
@@ -111,7 +113,7 @@ function mailPlugin(
         body: JSON.stringify({
           from: `Immune Graph <${mail.from}>`,
           to: [email],
-          subject: purpose + " · Immune Graph",
+          subject: subjectPrefix + purpose + " · Immune Graph",
           text: `${purpose} using this code: ${otp}\n\nThe code expires in 5 minutes. Never share it with anyone. If you did not request this, ignore this email.`,
         }),
       });
@@ -186,7 +188,7 @@ export function createServices(testMail?: Mail) {
       transaction: true,
     }),
     plugins: [
-      ...(mail ? [mailPlugin(mail, reserveDelivery)] : []),
+      ...(mail ? [mailPlugin(mail, environment, reserveDelivery)] : []),
       ...(passkeys ? [passkeyPlugin(baseURL)] : []),
     ],
     session: { freshAge: 300 },
