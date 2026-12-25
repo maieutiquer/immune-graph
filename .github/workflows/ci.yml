@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          # Include the PR merge commit's parents for the upgrade rehearsal.
+          # Compare the tested merge commit with its actual base parent.
           fetch-depth: 2
       - name: Check every workflow against its upstream lock
         env:
@@ -77,9 +77,9 @@ jobs:
       - run: pnpm run test:email
       - name: Rehearse database upgrade and application rollback
         if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: pnpm run test:upgrade "$BASE_SHA"
+        run: |
+          base_sha=$(git rev-parse --verify HEAD^1)
+          pnpm run test:upgrade "$base_sha"
       - run: pnpm run test:recovery
       - run: bash scripts/test-promotion.sh
 
