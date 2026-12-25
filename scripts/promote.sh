@@ -123,7 +123,13 @@ smoke() {
     expected=legacy
     echo "::warning::Legacy rollback. Only the control plane can attest the serving revision."
   fi
-  env -u GOOGLE_OAUTH_ACCESS_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/scripts/smoke.mjs" "$2" "${3:-}" "$expected"
+  # Request a fresh, audience-bound token for each smoke check. Keep the
+  # workflow's OIDC request credential out of the smoke process.
+  local token
+  token=$(bash "$GITHUB_WORKSPACE/scripts/readiness-token.sh" "$PUBLIC_HOST")
+  echo "::add-mask::$token"
+  READINESS_TOKEN="$token" env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+    -u GOOGLE_OAUTH_ACCESS_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/scripts/smoke.mjs" "$2" "${3:-}" "$expected"
 }
 
 make_plan

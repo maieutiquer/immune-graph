@@ -59,7 +59,20 @@ while (true) {
 // Simulated hosted containers are deliberately given no credentials.
 // Always check readiness for the local test database and live deployments.
 if (!proxyHost) {
-  const ready = await get("/readyz");
+  const token = process.env.READINESS_TOKEN;
+  if (!loopback) {
+    assert.ok(
+      token,
+      "Hosted readiness requires the Availability or Deploy workflow",
+    );
+    assert.ok(
+      origin === "https://staging.immuneroutes.org" ||
+        origin === "https://www.immuneroutes.org",
+    );
+  }
+  const ready = await get("/readyz", {
+    headers: !loopback && token ? { "X-Readiness-Token": token } : {},
+  });
   assert.equal(
     ready.status,
     200,

@@ -149,11 +149,12 @@ export async function testResponses(origin, host, name) {
     );
     await response.body?.cancel();
   }
-  // Simulated hosted instances have no credentials, so readiness must fail.
-  const ready = await request("/readyz", host ? 503 : 200);
+  // Anonymous traffic cannot wake a hosted database.
+  const ready = await request("/readyz", host ? 403 : 200);
   assert.equal(ready.headers.get("cache-control"), "private, no-store");
   assert.equal(ready.headers.get("referrer-policy"), "no-referrer");
   await ready.body?.cancel();
+  let callbackId;
   if (host) {
     const canonical = await new Promise((resolve, reject) => {
       get(
@@ -176,6 +177,7 @@ export async function testResponses(origin, host, name) {
       "/api/auth/callback/google?code=" + marker,
       302,
     );
+    callbackId = callback.headers.get("x-request-id");
     await callback.body?.cancel();
   }
   const logs = spawnSync("docker", ["logs", name], { encoding: "utf8" });
@@ -190,10 +192,12 @@ export async function testResponses(origin, host, name) {
     "The application logged query parameters",
   );
   if (host) {
-    const id = ready.headers.get("x-request-id");
+    const rejected = ready.headers.get("x-request-id");
+    assert.ok(rejected && !logs.stderr.includes(rejected));
+    const id = callbackId;
     assert.ok(
       id && logs.stderr.includes(id),
-      "Missing readiness incident correlation",
+      "Missing callback incident correlation",
     );
   }
 }
