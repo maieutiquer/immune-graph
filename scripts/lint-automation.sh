@@ -39,3 +39,4 @@ run_linter() {
 run_linter "$actionlint" "${workflows[@]}"
 run_linter "$shellcheck" "${scripts[@]}"
 run_linter "$zizmor" --offline --min-severity medium .github/workflows
+bash scripts/check-secrets.sh

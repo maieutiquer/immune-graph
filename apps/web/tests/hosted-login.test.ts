@@ -29,7 +29,8 @@ function configure(environment: string, settings: object) {
   process.env.APP_ENV = environment;
   process.env.BETTER_AUTH_URL = baseURL;
   process.env.BETTER_AUTH_SECRET = JSON.stringify(settings);
-  process.env.DATABASE_URL = `postgresql://immune_routes_${environment}:${secret}@test-pooler.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require`;
+  const host = "test-pooler.us-east-2.aws.neon.tech";
+  process.env.DATABASE_URL = `postgresql://immune_routes_${environment}:${secret}@${host}/neondb?sslmode=verify-full&channel_binding=require`;
   process.env.GOOGLE_OAUTH_JSON = JSON.stringify({
     web: {
       client_id: "test.apps.googleusercontent.com",

@@ -1,0 +1,24 @@
+title = "Immune Routes tracked sources"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ir-recovery"
+description = "Recovery identity"
+regex = '''AGE-SECRET-KEY-1[0-9A-Z]{50,}'''
+
+[[rules]]
+id = "ir-database"
+description = "Hosted Postgres credential"
+regex = '''(?i)postgres(?:ql)?://[^\s:/@]+:[^\s@]+@[a-z0-9.-]+\.neon\.tech\b'''
+
+[[rules]]
+id = "ir-dns"
+description = "DNS API credential"
+regex = '''\b(?:pk1|sk1)_[a-zA-Z0-9_-]{32,}'''
+
+[[rules]]
+id = "ir-auth"
+description = "Session signing secret"
+regex = '''(?i)\bBETTER_AUTH_SECRET["']?\s*[:=]\s*["']?[0-9a-f]{64}\b'''
