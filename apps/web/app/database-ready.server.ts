@@ -8,7 +8,9 @@ const requiredGrants = JSON.stringify(tablePolicies);
 
 const requiredColumns = JSON.stringify(
   Object.values(schema).flatMap((table) =>
-    Object.values(getColumns(table)).map((column) => ({
+    Object.values<{ name: string; getSQLType(): string }>(
+      getColumns(table),
+    ).map((column) => ({
       tbl: getTableName(table),
       col: column.name,
       typ: column.getSQLType(),
@@ -19,7 +21,7 @@ const requiredColumns = JSON.stringify(
 // Migrations check the target role as the owner. Readiness checks the connected
 // role without reading account data or making any test writes.
 export async function databaseReady(client: Client | Pool, role?: string) {
-  const result = await client.query(
+  const result = await client.query<{ valid: boolean }>(
     `
     SELECT current_setting('server_version_num')::integer / 10000 = 19
       AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb

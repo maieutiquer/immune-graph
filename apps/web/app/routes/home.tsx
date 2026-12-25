@@ -29,6 +29,7 @@ import {
 } from "react-router";
 
 import { Account } from "../Account";
+import { isRecord } from "../account-data.ts";
 import { Canvas } from "../Canvas";
 import { requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
@@ -181,6 +182,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const historyState: unknown = location.state;
   const state = readState(params, catalog);
   const { step, view, topic } = state;
   const current = journeyStep(step);
@@ -510,7 +512,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         <Dialog
           title="Evidence"
           close={() =>
-            location.state?.openedEvidence
+            isRecord(historyState) && historyState.openedEvidence === true
               ? void navigate(-1)
               : change({ evidence: false }, true)
           }

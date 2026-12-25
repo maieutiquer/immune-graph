@@ -1,6 +1,7 @@
 import { getAuthenticatorName } from "@better-auth/passkey";
 import { eq } from "drizzle-orm";
 
+import { isRecord } from "./account-data.ts";
 import { readAuthBody } from "./auth-guard.server.ts";
 import {
   getServices,
@@ -82,13 +83,24 @@ export async function handlePasskey(request: Request, path: string) {
     // Never return the raw authentication session or credential records.
     let data: unknown = { ok: true };
     if (listing) {
-      const keys: { id: string; createdAt: string; aaguid?: string }[] =
-        await response.json();
-      data = keys.map(({ id, createdAt, aaguid }) => ({
-        id,
-        createdAt,
-        label: getAuthenticatorName(aaguid) ?? "Passkey",
-      }));
+      const keys: unknown = await response.json();
+      if (!Array.isArray(keys)) return unavailable("passkey");
+      data = keys.map((key: unknown) => {
+        if (
+          !isRecord(key) ||
+          typeof key.id !== "string" ||
+          typeof key.createdAt !== "string"
+        )
+          throw new Error("Invalid passkey record");
+        return {
+          id: key.id,
+          createdAt: key.createdAt,
+          label:
+            getAuthenticatorName(
+              typeof key.aaguid === "string" ? key.aaguid : undefined,
+            ) ?? "Passkey",
+        };
+      });
     } else if (read) data = await response.json();
     const result = reply(data);
     for (const cookie of response.headers.getSetCookie())

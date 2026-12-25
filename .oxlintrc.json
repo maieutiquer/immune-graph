@@ -54,7 +54,9 @@
     "typescript/switch-exhaustiveness-check": "error",
     "no-eval": "error",
     "no-new-func": "error",
-    "react/no-danger": "error"
+    "react/no-danger": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unnecessary-type-assertion": "error"
   },
   "overrides": [
     {
@@ -79,7 +81,9 @@
       "rules": {
         "turbo/no-undeclared-env-vars": [
           "error",
-          { "allowList": ["^(HOST|PORT)$"] }
+          {
+            "allowList": ["^(HOST|PORT)$"]
+          }
         ]
       }
     },
@@ -104,6 +108,50 @@
       "files": ["packages/visualisations/src/{Detail,Network}.tsx"],
       "rules": {
         "jsx-a11y/prefer-tag-over-role": "off"
+      }
+    },
+    {
+      "files": ["apps/web/app/**/*", "packages/*/src/**/*"],
+      "rules": {
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-return": "error",
+        "no-console": "error"
+      }
+    },
+    {
+      "files": ["apps/web/app/report.server.ts"],
+      "rules": {
+        "no-console": [
+          "error",
+          {
+            "allow": ["error", "warn"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/auth-guard.server.ts"],
+      "rules": {
+        "no-console": [
+          "error",
+          {
+            "allow": ["warn"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/entry.server.tsx"],
+      "rules": {
+        "no-console": [
+          "error",
+          {
+            "allow": ["error"]
+          }
+        ]
       }
     }
   ]

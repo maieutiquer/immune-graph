@@ -4,6 +4,7 @@ import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+import { isRecord } from "./account-data.ts";
 import { reportIncident } from "./report.server.ts";
 import { reply } from "./response-headers.server.ts";
 import { rateLimit, session } from "./schema.server.ts";
@@ -63,9 +64,8 @@ export async function readAuthBody(
     chunks.push(value);
   }
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-      return parsed;
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (isRecord(parsed)) return parsed;
   } catch {
     return reject(400);
   }

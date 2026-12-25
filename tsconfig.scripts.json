@@ -8,6 +8,7 @@
     "types": ["node"],
     "noEmit": true,
     "strict": true,
+    "exactOptionalPropertyTypes": true,
     "skipLibCheck": true
   },
   "include": [
