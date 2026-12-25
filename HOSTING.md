@@ -30,6 +30,12 @@ flowchart TD
 
 Public checks cannot confirm account MFA, private IAM grants, inbox delivery, billing or recovery on a replacement computer. Verify these separately. Keep account contacts, credentials, private Terraform inputs and state out of Git.
 
+### Operator changes on 25 December 2026
+
+- **Neon and recovery.** Verified both encrypted backups before applying [two cleanup indexes](./apps/web/drizzle/20261225171448_auth_cleanup_indexes/migration.sql). Matched both migration journals to Git and checked readiness. Updated the shared [recovery tools](./scripts/recovery/README.md) and verified both archives offline again.
+- **GitHub.** Applied linear history, rebase-only merges and the production owner gate without administrator bypass. Enabled private vulnerability reporting separately. A second Terraform plan was clean and `pnpm run check:security --mac` passed.
+- **Cloud Monitoring.** Applied the [monitoring plan](#monitoring-rollout) in staging and reviewed the matching production plan. A temporary 404 probe opened an incident without changing app traffic. Restored `/health` through Terraform and confirmed successful checks from multiple locations.
+
 ## Infrastructure review
 
 [Infrastructure review](./.github/workflows/infrastructure.yml) runs after Terraform changes reach main. It compares the entire push, tests changed configurations with mock plans and lists commands in the run summary. To cover several pushes, dispatch it on main with the full commit SHA before the earliest pending change. The summary describes Git changes, not live drift or past approvals.
