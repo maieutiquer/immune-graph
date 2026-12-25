@@ -214,6 +214,12 @@ export function createServices(testMail?: Mail) {
     // This also turns off Better Auth's raw-IP limiter. The route guard below
     // owns the shared rateLimit table and stores only keyed hashes.
     advanced: {
+      // Cookies are shared across localhost ports. Keep the original names
+      // on the primary dev origin and on both hosted origins.
+      cookiePrefix:
+        local && baseURL !== "http://localhost:5173"
+          ? "immune-routes-" + new URL(baseURL).port
+          : undefined,
       useSecureCookies: !local,
       database: { joins: true },
       ipAddress: { disableIpTracking: true },

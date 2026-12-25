@@ -3,19 +3,22 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
+import { worktreeId } from "./worktree.mjs";
+
 const token = () => randomBytes(32).toString("hex");
 
-function devSecrets() {
+function devSecrets(linked, create) {
   const file = ".env.postgres";
-  try {
-    writeFileSync(
-      file,
-      `IR_POSTGRES_PASSWORD=${token()}\nIR_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n`,
-      { flag: "wx", mode: 0o600 },
-    );
-  } catch (error) {
-    if (error.code !== "EEXIST") throw error;
-  }
+  if (create)
+    try {
+      writeFileSync(
+        file,
+        `IR_POSTGRES_PASSWORD=${token()}\nIR_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n${linked ? `IR_VOLUME_ID=${randomUUID()}\n` : ""}`,
+        { flag: "wx", mode: 0o600 },
+      );
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
   const credentials = parseEnv(readFileSync(file, "utf8"));
   if (
     ![
@@ -29,15 +32,26 @@ function devSecrets() {
 }
 
 // Tests use a unique Compose project and volume. Never tear down the developer's data.
-export function localDatabase(test = false) {
-  const project = test ? "ir-test-" + randomUUID() : "immune-routes";
+export function localDatabase(test = false, create = true) {
+  const id = test ? "" : worktreeId();
   const secrets = test
     ? {
         IR_POSTGRES_PASSWORD: token(),
         IR_APP_PASSWORD: token(),
         BETTER_AUTH_SECRET: token(),
       }
-    : devSecrets();
+    : devSecrets(id, create);
+  // A removed worktree may leave a volume behind. Recreating it at the
+  // same path with fresh credentials must never attach to that old volume.
+  let project = "immune-routes";
+  if (test) project = "ir-test-" + randomUUID();
+  else if (id) {
+    if (!/^[a-f0-9-]{36}$/.test(secrets.IR_VOLUME_ID))
+      throw new Error(
+        "Move the old .env.postgres aside and run pnpm db:up in this worktree",
+      );
+    project = `ir-dev-${id}-${secrets.IR_VOLUME_ID}`;
+  }
   const compose = (...args) =>
     execFileSync(
       "docker",
@@ -46,7 +60,9 @@ export function localDatabase(test = false) {
         env: {
           ...process.env,
           IR_POSTGRES_PASSWORD: secrets.IR_POSTGRES_PASSWORD,
-          IR_POSTGRES_PORT: test ? "0" : process.env.IR_POSTGRES_PORT || "5433",
+          IR_POSTGRES_PORT: test
+            ? "0"
+            : process.env.IR_POSTGRES_PORT || (id ? "0" : "5433"),
         },
         encoding: "utf8",
         stdio: ["ignore", "pipe", "inherit"],
@@ -54,11 +70,18 @@ export function localDatabase(test = false) {
     );
   return {
     network: project + "_default",
-    up(container = false) {
+    stop(remove) {
+      if (remove) {
+        if (!id) throw new Error("db:remove is only for linked worktrees");
+        compose("down", "--volumes", "--timeout", "5");
+      } else compose("stop", "db");
+    },
+    up(port, container = false) {
       compose("up", "--wait", "--wait-timeout", "90", "db");
       const address = container
         ? "db:5432"
         : compose("port", "db", "5432").trim();
+      if (!test) console.log(`Postgres (${project}) listening at ${address}`);
       const google = test
         ? JSON.stringify({
             web: {
@@ -77,9 +100,7 @@ export function localDatabase(test = false) {
           APP_ENV: "local",
           DATABASE_URL: `postgresql://immune_routes_app:${secrets.IR_APP_PASSWORD}@${address}/immune_routes`,
           BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
-          BETTER_AUTH_URL: test
-            ? "http://localhost:4173"
-            : "http://localhost:5173",
+          BETTER_AUTH_URL: `http://localhost:${port}`,
           GOOGLE_OAUTH_JSON: google,
         },
       };

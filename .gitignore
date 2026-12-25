@@ -25,6 +25,8 @@ dist/
 *.swp
 *.swo
 **/.claude/settings.local.json
+/.claude/worktrees/
+/.worktrees/
 CLAUDE.local.md
 
 # Environment files and credentials
