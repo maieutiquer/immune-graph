@@ -47,7 +47,7 @@ case "${2:-}" in
     fi
     recipient=$("$root/age-keygen" -y "$dir/identity.txt")
     if [[ -s "$dir/reader.age" ]]; then
-      node apps/web/scripts/backup-role.ts "$target" "$recipient" grant-passkeys >/dev/null
+      node apps/web/scripts/backup-role.ts "$target" "$recipient" grant >/dev/null
     else
       node apps/web/scripts/backup-role.ts "$target" "$recipient" create > "$dir/.reader.tmp"
       [[ -s "$dir/.reader.tmp" ]] || exit 1

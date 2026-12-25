@@ -18,6 +18,7 @@ import { Client } from "pg";
 
 import { getServices } from "../app/auth.server.ts";
 import { loader as readiness } from "../app/routes/readyz.ts";
+import { grantBackupAccess } from "../scripts/backup-grants.ts";
 
 // Use a separate database in the disposable Compose cluster. Negative tests
 // deliberately invalidate privileges and migration history in this database.
@@ -121,7 +122,53 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
     },
   );
 
+  await t.test("backup reader can only read durable tables", async () => {
+    const reader = "immune_routes_backup_staging";
+    await operator.query("BEGIN");
+    try {
+      await operator.query(`CREATE ROLE ${reader} LOGIN NOINHERIT`);
+      await grantBackupAccess(operator, reader);
+      const access = await operator.query<{ tablename: string }>(
+        `SELECT relname AS tablename FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r'
+          AND has_any_column_privilege($1::name, oid, 'SELECT')
+          ORDER BY tablename`,
+        [reader],
+      );
+      assert.deepEqual(
+        access.rows.map(({ tablename }) => tablename),
+        ["account", "passkey", "user"],
+      );
+      for (const change of [
+        "GRANT SELECT (token) ON session",
+        "GRANT INSERT (id) ON account",
+        "GRANT TRUNCATE ON passkey",
+      ]) {
+        await operator.query("SAVEPOINT drift");
+        await operator.query(`${change} TO ${reader}`);
+        await assert.rejects(
+          grantBackupAccess(operator, reader),
+          /backup permissions/,
+        );
+        await operator.query("ROLLBACK TO drift");
+      }
+    } finally {
+      await operator.query("ROLLBACK");
+    }
+  });
+
   for (const [change, restore] of [
+    [
+      'GRANT TRUNCATE ON "user" TO immune_routes_app',
+      'REVOKE TRUNCATE ON "user" FROM immune_routes_app',
+    ],
+    [
+      'GRANT REFERENCES ("id") ON account TO immune_routes_app',
+      'REVOKE REFERENCES ("id") ON account FROM immune_routes_app',
+    ],
+    [
+      "GRANT UPDATE (counter) ON passkey TO immune_routes_app WITH GRANT OPTION",
+      "REVOKE GRANT OPTION FOR UPDATE (counter) ON passkey FROM immune_routes_app",
+    ],
     [
       "REVOKE UPDATE (counter) ON passkey FROM immune_routes_app",
       "GRANT UPDATE (counter) ON passkey TO immune_routes_app",

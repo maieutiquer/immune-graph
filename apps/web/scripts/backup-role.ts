@@ -5,12 +5,14 @@ import { readFileSync } from "node:fs";
 
 import { Client } from "pg";
 
+import { grantBackupAccess } from "./backup-grants.ts";
+
 async function provision() {
   const [, , target, recipient, mode] = process.argv;
   if (
     !["staging", "production"].includes(target) ||
     !/^age1[a-z0-9]+$/.test(recipient) ||
-    !["create", "grant-passkeys"].includes(mode) ||
+    !["create", "grant", "grant-passkeys"].includes(mode) ||
     process.stdin.isTTY ||
     process.stdout.isTTY
   )
@@ -56,37 +58,13 @@ async function provision() {
         `ALTER ROLE ${reader} SET default_transaction_read_only = on`,
       );
       await client.query(`GRANT USAGE ON SCHEMA public TO ${reader}`);
-      await client.query(
-        `GRANT SELECT ON public."user", public.account TO ${reader}`,
-      );
       const sealed = execFileSync("age", ["-r", recipient], {
         input: [url.hostname, "neondb", reader, password, ""].join("\n"),
         stdio: ["pipe", "pipe", "ignore"],
       });
       process.stdout.write(sealed);
     }
-    const passkeys = await client.query(
-      "SELECT to_regclass('public.passkey') IS NOT NULL AS ready",
-    );
-    if (passkeys.rows[0].ready)
-      await client.query(`GRANT SELECT ON public.passkey TO ${reader}`);
-    else if (mode === "grant-passkeys")
-      throw new Error("Migrate before granting access");
-    const unsafe = await client.query(
-      `
-      SELECT 1 FROM pg_roles WHERE rolname=$1 AND (
-        rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolinherit
-        OR has_schema_privilege($1::name,'public','CREATE')
-        OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid)
-        OR EXISTS (SELECT 1 FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p','v','m') AND (
-          has_table_privilege($1::name, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')
-          OR (c.relname NOT IN ('user','account','passkey')
-              AND has_table_privilege($1::name, c.oid, 'SELECT'))
-        ))
-      )`,
-      [reader],
-    );
-    if (unsafe.rowCount) throw new Error("Excessive privileges");
+    await grantBackupAccess(client, reader);
     await client.query("COMMIT");
   } finally {
     await client.end();
