@@ -280,8 +280,15 @@ await test("auth throttles use shared atomic, private counters across instances"
   }
   for (const scope of ["ip", "destination", "global"])
     assert.ok(events.some((e) => e.scope === scope));
-  assert.equal(events.filter((e) => e.event === "auth_mail_reserve").length, 1);
-  for (const event of events.filter((e) => e.event !== "auth_mail_reserve"))
+  for (const event of ["auth_mail_reserve", "auth_mail_exhausted"]) {
+    assert.deepEqual(
+      events.filter((e) => e.event === event),
+      [{ severity: "WARNING", event }],
+    );
+  }
+  for (const event of events.filter(
+    (e) => !["auth_mail_reserve", "auth_mail_exhausted"].includes(e.event),
+  ))
     assert.deepEqual(event, {
       severity: "WARNING",
       event: "auth_rate_limited",
@@ -401,14 +408,23 @@ await test("one network cannot exhaust daily mail and verification leaves room f
   t.mock.method(console, "error", () => {});
   t.mock.method(console, "warn", () => {});
   let n = 0;
-  const send = (ip: number, path = "sign-up/email") => {
+  const send = (ip: number, path = "sign-up/email", recipient?: string) => {
     n++;
     return (n % 2 ? first : second).guard(
       new Request(baseURL, { headers: { "x-forwarded-for": "192.0.2." + ip } }),
       path,
-      { email: "user" + n + "@example.org" },
+      { email: recipient ?? "user" + n + "@example.org" },
     );
   };
+  async function checkBlockedNetwork() {
+    const recipient = randomUUID() + "@example.org";
+    for (let i = 0; i < 3; i++)
+      assert.equal((await send(1, "sign-up/email", recipient))?.status, 429);
+    assert.equal(
+      await send(2, "email-otp/request-password-reset", recipient),
+      undefined,
+    );
+  }
   for (let hour = 0; hour < 2; hour++) {
     for (let i = 0; i < 10; i++) {
       now += 60_000;
@@ -419,9 +435,11 @@ await test("one network cannot exhaust daily mail and verification leaves room f
       (await send(1, "email-otp/request-password-reset"))?.status,
       429,
     );
+    await checkBlockedNetwork();
     now += 3600_000;
   }
   assert.equal((await send(1))?.status, 429);
+  await checkBlockedNetwork();
   assert.equal(await send(2), undefined);
   const verify = await Promise.all(
     Array.from({ length: 70 }, (_, i) =>

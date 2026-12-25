@@ -157,6 +157,10 @@ export function createAuthGuard(
         console.warn(
           JSON.stringify({ severity: "WARNING", event: "auth_mail_reserve" }),
         );
+      if (group === "delivery" && amount && result.count === dailyLimit)
+        console.warn(
+          JSON.stringify({ severity: "WARNING", event: "auth_mail_exhausted" }),
+        );
       return;
     }
     if (cache.size >= 1024) cache.clear();
@@ -249,22 +253,23 @@ export function createAuthGuard(
       !/^[^@\s]+@[^@\s]+$/.test(email)
     )
       return reject(400);
-    const limited =
-      (await consume("ip", group, ip, send ? 5 : 12)) ??
-      (await consume(
-        "destination",
-        group,
-        destination(email),
-        send ? 3 : 8,
-        send ? 15 * minute : 5 * minute,
-      ));
-    if (limited) return limited;
+    const minuteLimit = await consume("ip", group, ip, send ? 5 : 12);
+    if (minuteLimit) return minuteLimit;
     if (send) {
       const networkLimit =
         (await consume("ip", "send-hour", ip, staging ? 6 : 10, 60 * minute)) ??
         (await consume("ip", "send-day", ip, staging ? 10 : 20, day));
       if (networkLimit) return networkLimit;
     }
+    // A throttled network must not debit an unrelated recipient's quota.
+    const recipientLimit = await consume(
+      "destination",
+      group,
+      destination(email),
+      send ? 3 : 8,
+      send ? 15 * minute : 5 * minute,
+    );
+    if (recipientLimit) return recipientLimit;
     // Bound password hashing even across rotating networks and addresses.
     const busy = await consume("global", group, "", send ? 30 : 120);
     if (busy || !send) return busy;
