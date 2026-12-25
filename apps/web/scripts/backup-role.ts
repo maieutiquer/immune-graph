@@ -1,6 +1,7 @@
 // Operator only. Read a direct owner URL on stdin and emit only encrypted login data.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { Client } from "pg";
@@ -8,17 +9,41 @@ import { Client } from "pg";
 import { grantBackupAccess } from "./backup-grants.ts";
 
 async function provision() {
-  const [, , target = "", recipient = "", mode = ""] = process.argv;
+  const [, , target = "", recipient = "", mode = "", dir = ""] = process.argv;
   if (
     !["staging", "production"].includes(target) ||
     !/^age1[a-z0-9]+$/.test(recipient) ||
-    !["create", "grant", "grant-passkeys"].includes(mode) ||
+    !["create", "grant", "retarget"].includes(mode) ||
     process.stdin.isTTY ||
     process.stdout.isTTY
   )
     throw new Error("Invalid operator invocation");
 
-  const url = new URL((await text(process.stdin)).trim());
+  const [input = "", expectedHost, extra] = (await text(process.stdin))
+    .trim()
+    .split(/\r?\n/);
+  const url = new URL(input);
+  if (
+    extra !== undefined ||
+    (mode === "retarget"
+      ? expectedHost !== url.hostname
+      : expectedHost !== undefined)
+  )
+    throw new Error("Check expected replacement endpoint");
+  if (mode !== "create") {
+    const [active, database, role] = execFileSync(
+      join(dir, "../age"),
+      ["-d", "-i", join(dir, "identity.txt"), join(dir, "reader.age")],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    ).split("\n");
+    if (
+      !active ||
+      database !== "neondb" ||
+      role !== "immune_routes_backup_" + target ||
+      (mode === "grant") !== (active === url.hostname)
+    )
+      throw new Error("Check installed reader and target");
+  }
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     !url.hostname.endsWith(".neon.tech") ||
@@ -45,7 +70,7 @@ async function provision() {
       ).rowCount
     )
       throw new Error("Environment mismatch");
-    if (mode === "create") {
+    if (mode !== "grant") {
       const password = randomBytes(32).toString("hex");
       await client.query("SELECT set_config('atlas.reader_password',$1,true)", [
         password,
@@ -58,10 +83,14 @@ async function provision() {
         `ALTER ROLE ${reader} SET default_transaction_read_only = on`,
       );
       await client.query(`GRANT USAGE ON SCHEMA public TO ${reader}`);
-      const sealed = execFileSync("age", ["-r", recipient], {
-        input: [url.hostname, "neondb", reader, password, ""].join("\n"),
-        stdio: ["pipe", "pipe", "ignore"],
-      });
+      const sealed = execFileSync(
+        mode === "create" ? "age" : join(dir, "../age"),
+        ["-r", recipient],
+        {
+          input: [url.hostname, "neondb", reader, password, ""].join("\n"),
+          stdio: ["pipe", "pipe", "ignore"],
+        },
+      );
       process.stdout.write(sealed);
     }
     await grantBackupAccess(client, reader);
