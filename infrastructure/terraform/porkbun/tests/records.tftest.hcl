@@ -11,21 +11,23 @@ variables {
     dkim_staging    = "p=EXAMPLE2"
   }
   record_ids = {
-    a_32            = "101"
-    a_34            = "102"
-    a_36            = "103"
-    a_38            = "104"
-    aaaa_32         = "105"
-    aaaa_34         = "106"
-    aaaa_36         = "107"
-    aaaa_38         = "108"
-    staging         = "109"
-    send_production = "110"
-    send_staging    = "111"
-    dkim_production = "112"
-    dkim_staging    = "113"
-    google          = "114"
-    dmarc           = "115"
+    a_32             = "101"
+    a_34             = "102"
+    a_36             = "103"
+    a_38             = "104"
+    aaaa_32          = "105"
+    aaaa_34          = "106"
+    aaaa_36          = "107"
+    aaaa_38          = "108"
+    staging          = "109"
+    send_production  = "110"
+    send_staging     = "111"
+    dkim_production  = "112"
+    dkim_staging     = "113"
+    google           = "114"
+    dmarc            = "115"
+    rsend_production = "116"
+    rsend_staging    = "117"
   }
 }
 
@@ -33,7 +35,7 @@ run "public_dns_only" {
   command = plan
   assert {
     condition = (
-      length(porkbun_dns_record.public) == 15 &&
+      length(porkbun_dns_record.public) == 17 &&
       alltrue([for r in porkbun_dns_record.public : r.domain == "immuneroutes.org" && r.ttl == 600]) &&
       porkbun_dns_record.public["101"].content == "216.239.32.21" &&
       porkbun_dns_record.public["108"].content == "2001:4860:4802:38::15" &&
@@ -44,7 +46,10 @@ run "public_dns_only" {
       porkbun_dns_record.public["113"].subdomain == "resend._domainkey.staging-auth" &&
       porkbun_dns_record.public["114"].content == var.txt.google &&
       porkbun_dns_record.public["115"].subdomain == "_dmarc" &&
-      porkbun_dns_record.public["115"].content == "v=DMARC1; p=reject; sp=none;"
+      porkbun_dns_record.public["115"].content == "v=DMARC1; p=reject; sp=none;" &&
+      porkbun_dns_record.public["116"].subdomain == "rsend.auth" &&
+      porkbun_dns_record.public["117"].subdomain == "rsend.staging-auth" &&
+      alltrue([for id in ["116", "117"] : porkbun_dns_record.public[id].content == "rsend-euw1.forge.rmta.net"])
     )
     error_message = "Audit exactly the intended web, ownership, sender and DMARC records."
   }

@@ -27,6 +27,14 @@ install_tools() {
 }
 
 case "${2:-}" in
+  enable-icloud)
+    [[ -s "$dir/reader.age" ]]
+    /usr/bin/swiftc scripts/recovery/icloud.swift -o "$root/.icloud.new"
+    mv -f "$root/.icloud.new" "$root/icloud"
+    install_tools
+    touch "$dir/icloud.enabled"
+    /bin/bash "$root/backup.sh" "$target" daily
+    ;;
   update-tools)
     [[ -x "$root/age" && -x "$root/age-keygen" && -s "$dir/reader.age" ]]
     install_tools
@@ -71,5 +79,5 @@ PY
     launchctl bootstrap "$domain" "$plist"
     launchctl print "$domain/$label" >/dev/null
     ;;
-  *) echo "Use staging|production followed by prepare|enable|update-tools" >&2; exit 2 ;;
+  *) echo "Use staging|production followed by prepare|enable|enable-icloud|update-tools" >&2; exit 2 ;;
 esac

@@ -8,13 +8,15 @@ locals {
       subdomain = "", type = "AAAA", content = "2001:4860:4802:${n}::15"
     } },
     {
-      staging         = { subdomain = "staging", type = "CNAME", content = "ghs.googlehosted.com" }
-      send_production = { subdomain = "send.auth", type = "CNAME", content = "send.forge.rmta.net" }
-      send_staging    = { subdomain = "send.staging-auth", type = "CNAME", content = "send.forge.rmta.net" }
-      dkim_production = { subdomain = "resend._domainkey.auth", type = "TXT", content = var.txt.dkim_production }
-      dkim_staging    = { subdomain = "resend._domainkey.staging-auth", type = "TXT", content = var.txt.dkim_staging }
-      dmarc           = { subdomain = "_dmarc", type = "TXT", content = "v=DMARC1; p=reject; sp=none;" }
-      google          = { subdomain = "", type = "TXT", content = var.txt.google }
+      staging          = { subdomain = "staging", type = "CNAME", content = "ghs.googlehosted.com" }
+      rsend_production = { subdomain = "rsend.auth", type = "CNAME", content = "rsend-euw1.forge.rmta.net" }
+      rsend_staging    = { subdomain = "rsend.staging-auth", type = "CNAME", content = "rsend-euw1.forge.rmta.net" }
+      send_production  = { subdomain = "send.auth", type = "CNAME", content = "send.forge.rmta.net" }
+      send_staging     = { subdomain = "send.staging-auth", type = "CNAME", content = "send.forge.rmta.net" }
+      dkim_production  = { subdomain = "resend._domainkey.auth", type = "TXT", content = var.txt.dkim_production }
+      dkim_staging     = { subdomain = "resend._domainkey.staging-auth", type = "TXT", content = var.txt.dkim_staging }
+      dmarc            = { subdomain = "_dmarc", type = "TXT", content = "v=DMARC1; p=reject; sp=none;" }
+      google           = { subdomain = "", type = "TXT", content = var.txt.google }
     }
   )
   # A changed ID must produce a new address, so prevent_destroy protects
@@ -33,7 +35,7 @@ variable "record_ids" {
       length(distinct(values(var.record_ids))) == length(var.record_ids) &&
       alltrue([for id in values(var.record_ids) : can(regex("^[1-9][0-9]{0,17}$", id))])
     )
-    error_message = "Supply all fifteen distinct numeric IDs from Porkbun. Do not guess missing IDs."
+    error_message = "Supply one distinct numeric ID from Porkbun for each configured record. Do not guess missing IDs."
   }
 }
 
@@ -44,8 +46,7 @@ variable "txt" {
     dkim_production = string
     dkim_staging    = string
   })
-  sensitive = true
-  nullable  = false
+  nullable = false
   validation {
     condition = (
       can(regex("^google-site-verification=[A-Za-z0-9_-]+$", var.txt.google)) &&
