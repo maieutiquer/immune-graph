@@ -50,7 +50,7 @@ resource "github_repository_environment" "deploy" {
   for_each            = local.branch_policy_ids
   environment         = each.key
   repository          = github_repository.app.name
-  can_admins_bypass   = true
+  can_admins_bypass   = each.key != "production"
   prevent_self_review = false
 
   dynamic "reviewers" {
