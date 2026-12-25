@@ -4,13 +4,13 @@ Use a trusted device and reviewed checkout. Privately record UTC times, environm
 
 ## Triage
 
-Repeat from a second network for routing problems. Readiness can wake the database.
+Repeat from a second network for routing problems. Readiness can wake the database. For production, change the host to `www.immuneroutes.org`.
 
 ```bash
-host=staging.immuneroutes.org  # or www.immuneroutes.org
-for path in health readyz; do
+host=staging.immuneroutes.org
+for endpoint in health readyz; do
   curl --silent --show-error --max-time 25 --output /dev/null \
-    --write-out "$path %{response_code}\\n" "https://$host/$path"
+    --write-out "$endpoint %{response_code}\\n" "https://$host/$endpoint"
 done
 node scripts/check-security.mjs --public
 ```
