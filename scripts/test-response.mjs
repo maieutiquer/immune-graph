@@ -47,6 +47,7 @@ export async function testResponses(origin, host, name) {
   };
 
   const page = await request("/?view=anatomy&token=" + marker, 200);
+  assert.ok(page.headers.has("content-encoding"));
   const csp = page.headers.get("content-security-policy") ?? "";
   assert.match(csp, /script-src 'self' 'nonce-[A-Za-z0-9+/]+'/);
   assert.match(csp, /style-src 'self';/);
@@ -116,7 +117,19 @@ export async function testResponses(origin, host, name) {
   ];
   for (const [path, status] of cases) {
     const response = await request(path, status);
+    assert.equal(
+      response.headers.get("content-security-policy"),
+      "default-src 'none'; frame-ancestors 'none'; sandbox",
+    );
     await response.body?.cancel();
+  }
+  for (const metadata of [
+    { "Sec-Fetch-Site": "same-site" },
+    { "Sec-Fetch-Site": "cross-site" },
+  ]) {
+    const account = await request("/api/account", 403, metadata);
+    assert.equal(account.headers.has("content-encoding"), false);
+    await account.body?.cancel();
   }
   // Simulated hosted instances have no credentials, so readiness must fail.
   const ready = await request("/readyz", host ? 503 : 200);

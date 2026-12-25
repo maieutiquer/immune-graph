@@ -27,6 +27,7 @@ import {
 // fallow-ignore-next-line unused-export -- server.mjs consumes this through the generated build.
 export const httpRuntime = {
   closeServices,
+  hostedOrigin,
   reportIncident,
   withRequest,
   setBaselineHeaders,

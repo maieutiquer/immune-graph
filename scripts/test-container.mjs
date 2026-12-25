@@ -1,5 +1,6 @@
 // Test the production image against an isolated Postgres instance and HTTPS proxy.
-import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { localDatabase } from "./local-db.mjs";
@@ -62,6 +63,32 @@ try {
      });
      process.once("beforeExit", () => assert.equal(closes, 1));`,
   );
+  // Both failure paths must write only the fixed incident and exit promptly.
+  for (const failure of [
+    'setImmediate(() => { throw new Error("private diagnostic") });',
+    'Promise.reject(new Error("private diagnostic"));',
+  ]) {
+    const crash = spawnSync(
+      "docker",
+      [
+        ...args,
+        "-e",
+        "APP_ENV=local",
+        image,
+        "--input-type=module",
+        "--eval",
+        'await import("./server.mjs");' + failure,
+      ],
+      { encoding: "utf8", timeout: 30000 },
+    );
+    assert.equal(crash.status, 1);
+    assert.deepEqual(JSON.parse(crash.stderr), {
+      severity: "ERROR",
+      event: "atlas_error",
+      message: "Fatal server error",
+      operation: "http",
+    });
+  }
   // Supply the operator code only to this one-off migration container.
   start(
     migration,

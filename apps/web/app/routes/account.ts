@@ -44,6 +44,14 @@ async function account(request: Request, save: boolean) {
 }
 
 export function loader({ request }: Route.LoaderArgs) {
+  // An account read is a same-origin fetch, never a document navigation.
+  // Non-browser clients can omit Fetch Metadata. The session still decides access.
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (
+    (site && site !== "same-origin") ||
+    request.headers.get("Sec-Fetch-Mode") === "navigate"
+  )
+    return reply(null, 403);
   return account(request, false);
 }
 
