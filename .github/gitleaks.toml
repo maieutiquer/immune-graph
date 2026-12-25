@@ -22,3 +22,8 @@ regex = '''\b(?:pk1|sk1)_[a-zA-Z0-9_-]{32,}'''
 id = "ir-auth"
 description = "Session signing secret"
 regex = '''(?i)\bBETTER_AUTH_SECRET["']?\s*[:=]\s*["']?[0-9a-f]{64}\b'''
+
+[[rules]]
+id = "ir-hosted-auth"
+description = "Hosted session signing bundle"
+regex = '''"secret"\s*:\s*"[^"\r\n]{32,}"'''

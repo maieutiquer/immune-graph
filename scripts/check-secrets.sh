@@ -24,14 +24,19 @@ printf 'AGE-SECRET-KEY-1%058d\n' 0 > "$work/probes/age.txt"
 printf 'postgresql://test:%s@%s/db\n' fake dummy.neon.tech > "$work/probes/db.txt"
 printf 'sk1_%064d\n' 0 > "$work/probes/dns.txt"
 printf 'BETTER_AUTH_SECRET=%064d\n' 0 > "$work/probes/auth.txt"
+printf '{"secret":"%064d"}\n' 0 > "$work/probes/hosted.txt"
+printf 'BETTER_AUTH_SECRET={"secret":"%032d-example"}\n' 0 > "$work/probes/bundle.txt"
 status=0
 scan probes --verbose > "$work/check" 2>&1 || status=$?
 if [[ "$status" != 23 ]]; then
   echo "Secret scanner failed its synthetic checks (status $status)." >&2
   exit 1
 fi
-for rule in ir-recovery ir-database ir-dns ir-auth; do
+for rule in ir-recovery ir-database ir-dns ir-auth ir-hosted-auth; do
   grep -Fq "$rule" "$work/check" || { echo "Missing secret rule $rule" >&2; exit 1; }
+done
+for fixture in hosted bundle; do
+  grep -Fq "/probes/$fixture.txt" "$work/check" || { echo "Missing $fixture JSON probe" >&2; exit 1; }
 done
 # Only report locations and rule names. Even redacted snippets may contain
 # additional secrets on the same line.
