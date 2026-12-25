@@ -18,7 +18,7 @@ Record the last good digest, serving revision, schema tip and pinned secret vers
 
 ## Failed checks
 
-A rollback shares the release lock for its environment. Before an urgent rollback, check for a superseded deployment waiting for approval. Reject or cancel that waiting run after confirming that no apply is active. Never interrupt Terraform to free the lock.
+Freeze merges to main and other Deploy dispatches before requesting a rollback. Keep the freeze in place until recovery is verified. A newer deployment can displace a queued rollback, and a new main commit invalidates the release checks. Check for a superseded deployment waiting for approval. Reject or cancel that waiting run after confirming that no apply is active. Never interrupt Terraform to free the lock.
 
 - **Before switching traffic**, inspect the failed plan or candidate probe. Ordinary traffic should still reach the recorded serving revision. Confirm this in Cloud Run. A failed preview can leave the latest revision different from the one serving traffic.
 - **After switching traffic**, inspect the actual traffic distribution and compare `/health` on the provider URL and public hostname with the revision in the summary. Check `/readyz` and the public certificate. An outage in the database, DNS or TLS may affect both versions. The workflow fails without blindly switching back.
