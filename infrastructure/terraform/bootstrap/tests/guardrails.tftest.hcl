@@ -7,6 +7,7 @@ mock_provider "google" {
 }
 
 variables {
+  region               = "europe-west4"
   project_id           = "atlas-example"
   github_repository    = "example/immune-routes"
   github_owner_id      = "1001"
@@ -305,10 +306,57 @@ run "operator_error_channel" {
   }
   assert {
     condition = (
+      length(google_monitoring_uptime_check_config.public) == 0 &&
+      length(google_monitoring_alert_policy.availability) == 0 &&
+      length(google_monitoring_alert_policy.service) == 0 &&
       google_monitoring_notification_channel.errors[0].type == "email" &&
       google_monitoring_notification_channel.errors[0].labels["email_address"] == "operator@example.org" &&
       contains(keys(google_project_service.api), "clouderrorreporting.googleapis.com")
     )
     error_message = "Configure an email channel for Error Reporting without an alert policy."
+  }
+}
+
+run "monitor_mapped_staging" {
+  command = plan
+  variables {
+    environment           = "staging"
+    enable_domain_mapping = true
+    error_email           = "operator@example.org"
+    region                = "us-central1"
+  }
+  override_resource {
+    target          = google_monitoring_notification_channel.errors[0]
+    override_during = plan
+    values          = { name = "projects/atlas-example/notificationChannels/123" }
+  }
+  override_resource {
+    target          = google_monitoring_uptime_check_config.public[0]
+    override_during = plan
+    values          = { uptime_check_id = "atlas-health" }
+  }
+  assert {
+    condition = (
+      google_monitoring_uptime_check_config.public[0].monitored_resource[0].labels.host == "staging.immuneroutes.org" &&
+      google_monitoring_uptime_check_config.public[0].http_check[0].validate_ssl &&
+      google_monitoring_uptime_check_config.public[0].http_check[0].use_ssl &&
+      google_monitoring_uptime_check_config.public[0].http_check[0].path == "/health" &&
+      google_monitoring_uptime_check_config.public[0].period == "300s" &&
+      google_monitoring_uptime_check_config.public[0].content_matchers[0].content == "ok" &&
+      strcontains(one(google_monitoring_alert_policy.availability[0].conditions).condition_threshold[0].filter, "atlas-health")
+    )
+    error_message = "Use validated public HTTPS with the health payload and alert on that exact check."
+  }
+  assert {
+    condition = (
+      alltrue([for p in [google_monitoring_alert_policy.availability[0], google_monitoring_alert_policy.service[0]] :
+        one(p.notification_channels) == "projects/atlas-example/notificationChannels/123"
+      ]) &&
+      length(google_monitoring_alert_policy.service[0].conditions) == 2 &&
+      alltrue([for c in google_monitoring_alert_policy.service[0].conditions :
+        strcontains(c.condition_threshold[0].filter, local.revision_filter)
+      ])
+    )
+    error_message = "Route both policies to the operator and scope service metrics to this deployment."
   }
 }

@@ -49,8 +49,8 @@ variable "project_id" {
 }
 
 variable "region" {
-  type    = string
-  default = "europe-west4"
+  type     = string
+  nullable = false
   validation {
     condition     = can(regex("^[a-z]+-[a-z]+[0-9]+$", var.region))
     error_message = "Use a Google Cloud region, e.g. europe-west4."

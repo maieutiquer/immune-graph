@@ -7,6 +7,7 @@ mock_provider "google" {
 }
 
 variables {
+  region                      = "europe-west4"
   database_secret_version     = "7"
   auth_secret_version         = "13"
   google_oauth_secret_version = "17"

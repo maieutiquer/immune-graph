@@ -58,6 +58,14 @@ Cloud Run stays in the existing Deploy workflow. Review each pending configurati
 
 Two infrastructure scan findings reflect operating choices. Cloud Run probes `/health` directly, so the Dockerfile has no separate health command. The private state buckets use Google-managed encryption keys. Introducing customer-managed keys would require a separate key lifecycle and recovery plan.
 
+### Monitoring rollout
+
+Supply the existing region explicitly to both Terraform roots. Check the planned bucket, registry and service locations before applying. A change of region requires a separate migration.
+
+With domain mapping and the operator email configured, [bootstrap](./infrastructure/terraform/bootstrap/alerts.tf) checks each public HTTPS hostname every five minutes from multiple locations. It requires a valid certificate, HTTP 200 and a JSON status of `ok`. Two failing locations for one minute trigger an incident. The service policy also alerts on five server errors in five minutes or a five-minute p95 above three seconds for ten minutes. Tune these thresholds against actual traffic. The frequent check avoids waking Postgres. Daily readiness and drift checks remain in [Availability](./.github/workflows/availability.yml).
+
+Review [monitoring charges](https://cloud.google.com/stackdriver/pricing) before applying. Start in staging. Confirm successful checks from multiple locations, then temporarily point only the staging check at a missing path. Confirm incident delivery, restore `/health` through Terraform and verify recovery before applying to production. A mock plan cannot verify the metric filters against live data or confirm email delivery.
+
 ## Web and mail boundaries
 
 | Setting | Reason and ownership |
