@@ -342,7 +342,7 @@ run "monitor_mapped_staging" {
       google_monitoring_uptime_check_config.public[0].http_check[0].use_ssl &&
       google_monitoring_uptime_check_config.public[0].http_check[0].path == "/health" &&
       google_monitoring_uptime_check_config.public[0].period == "300s" &&
-      google_monitoring_uptime_check_config.public[0].content_matchers[0].content == "ok" &&
+      google_monitoring_uptime_check_config.public[0].content_matchers[0].content == jsonencode("ok") &&
       strcontains(one(google_monitoring_alert_policy.availability[0].conditions).condition_threshold[0].filter, "atlas-health")
     )
     error_message = "Use validated public HTTPS with the health payload and alert on that exact check."
