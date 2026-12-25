@@ -115,6 +115,12 @@ await test("verification and recovery codes are single use, and resetting revoke
     return session?.user.email === email;
   }
 
+  await post(
+    "sign-up/email",
+    { name: "Atlas Test", password: "immune-routes12345" },
+    422,
+  );
+  assert.equal(code, undefined);
   const signup = await post(
     "sign-up/email",
     { name: "Atlas Test", password },
@@ -156,6 +162,12 @@ await test("verification and recovery codes are single use, and resetting revoke
     "email-otp/reset-password",
     { ...reset, otp: "12345" },
     400,
+    recoveryIP,
+  );
+  await post(
+    "email-otp/reset-password",
+    { ...reset, password: "passwordpassword" },
+    422,
     recoveryIP,
   );
   await post("email-otp/reset-password", reset, 200, recoveryIP);

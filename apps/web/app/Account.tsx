@@ -82,9 +82,11 @@ type Form = keyof typeof forms;
 
 class AccountError extends Error {
   status: number;
-  constructor(status: number) {
+  commonPassword: boolean;
+  constructor(status: number, commonPassword = false) {
     super("Account request failed");
     this.status = status;
+    this.commonPassword = commonPassword;
   }
 }
 
@@ -108,7 +110,11 @@ async function request(
       body: JSON.stringify(body),
     }),
   });
-  if (!response.ok) throw new AccountError(response.status);
+  if (!response.ok)
+    throw new AccountError(
+      response.status,
+      response.headers.get("X-Password-Rejected") === "common",
+    );
   return response;
 }
 
@@ -647,7 +653,11 @@ export function Account({
         setError(
           "Your session changed. Check the account before trying again.",
         );
-      } else if (reason instanceof AccountError && reason.status === 429)
+      } else if (reason instanceof AccountError && reason.commonPassword)
+        setError(
+          "That password is too easy to guess. Choose a unique password or use a password manager.",
+        );
+      else if (reason instanceof AccountError && reason.status === 429)
         setError("Too many attempts. Please wait before trying again.");
       else if (
         reason instanceof AccountError &&

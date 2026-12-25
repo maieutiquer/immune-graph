@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
@@ -226,13 +226,15 @@ export function createServices(testMail?: Mail) {
     // This also turns off Better Auth's raw-IP limiter. The route guard below
     // owns the shared rateLimit table and stores only keyed hashes.
     advanced: {
-      // Cookies are shared across localhost ports. Keep the original names
-      // on the primary dev origin and on both hosted origins.
-      cookiePrefix:
-        local && baseURL !== "http://localhost:5173"
-          ? "immune-routes-" + new URL(baseURL).port
-          : undefined,
-      useSecureCookies: !local,
+      // Better Auth prepends __Secure- when useSecureCookies is on.
+      // Set Secure explicitly instead so browsers enforce the __Host- rules.
+      useSecureCookies: false,
+      defaultCookieAttributes: { secure: !local, path: "/" },
+      cookiePrefix: !local
+        ? "__Host-immune-routes"
+        : baseURL === "http://localhost:5173"
+          ? undefined
+          : "immune-routes-" + new URL(baseURL).port,
       database: { joins: true },
       ipAddress: { disableIpTracking: true },
     },
@@ -249,8 +251,17 @@ export function createServices(testMail?: Mail) {
       const sessionTag = createHmac("sha256", secret)
         .update("immune-routes:account:v1:" + active.session.id)
         .digest("base64url");
-      if (checkTag && request.headers.get("X-Account-Session") !== sessionTag)
-        return reply(null, 412);
+      if (checkTag) {
+        const supplied = Buffer.from(
+          request.headers.get("X-Account-Session") ?? "",
+        );
+        const expected = Buffer.from(sessionTag);
+        if (
+          supplied.length !== expected.length ||
+          !timingSafeEqual(supplied, expected)
+        )
+          return reply(null, 412);
+      }
       return {
         user: active.user,
         createdAt: active.session.createdAt,
