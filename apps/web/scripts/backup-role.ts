@@ -53,6 +53,7 @@ async function provision() {
   )
     throw new Error("Check direct owner connection");
   url.search = "?sslmode=verify-full&channel_binding=require";
+  let sealed: Buffer | undefined;
   const client = new Client({
     connectionString: url.href,
     enableChannelBinding: true,
@@ -83,7 +84,7 @@ async function provision() {
         `ALTER ROLE ${reader} SET default_transaction_read_only = on`,
       );
       await client.query(`GRANT USAGE ON SCHEMA public TO ${reader}`);
-      const sealed = execFileSync(
+      sealed = execFileSync(
         mode === "create" ? "age" : join(dir, "../age"),
         ["-r", recipient],
         {
@@ -91,10 +92,10 @@ async function provision() {
           stdio: ["pipe", "pipe", "ignore"],
         },
       );
-      process.stdout.write(sealed);
     }
     await grantBackupAccess(client, reader);
     await client.query("COMMIT");
+    if (sealed) process.stdout.write(sealed);
   } finally {
     await client.end();
   }
