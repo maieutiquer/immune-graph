@@ -59,11 +59,15 @@ jobs:
             --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
             "$linter" \
             /workflows/availability.yml /workflows/ci.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
+      - &node-pin
+        name: Read the exact Node version from the pinned image
+        run: bash scripts/node-version.sh > .ci-node-version
       - &pnpm
         uses: pnpm/setup@v3.2.0
         with:
-          node-version-file: .node-version
+          node-version-file: .ci-node-version
           require-lockfile: true
+      - run: test "$(node --version)" = "v$(cat .ci-node-version)"
       - run: pnpm audit --audit-level moderate
       - run: pnpm audit engines
       - run: pnpm peers check
@@ -76,9 +80,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - *checkout
+      - *node-pin
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version-file: .node-version
+          node-version-file: .ci-node-version
           package-manager-cache: false
       - name: Install digest-pinned Terraform
         run: bash scripts/ci-terraform.sh
@@ -97,6 +102,7 @@ jobs:
       IMAGE: immune-graph:ci
     steps:
       - *checkout
+      - *node-pin
       - *pnpm
       - name: Check runner tools
         run: |
@@ -130,8 +136,8 @@ jobs:
         run: |
           runtime=$(docker run --rm --pull=never --network none --read-only --cap-drop=ALL "$IMAGE" --version)
           echo "Runtime $runtime"
-          [[ "$runtime" == "v$(cat .node-version)" ]] || {
-            echo "::error::Align .node-version and the Node builder and runtime pins before release."
+          [[ "$runtime" == "v$(cat .ci-node-version)" && "$runtime" == "$(node --version)" ]] || {
+            echo "::error::The runtime, CI and pinned Dockerfile version must agree."
             exit 1
           }
       - name: Run smoke checks and Playwright against this image and disposable Postgres

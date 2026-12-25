@@ -5,6 +5,7 @@
 # Dependencies, caches and generated output
 node_modules/
 .pnpm-store/
+/.ci-node-version
 .turbo/
 .react-router/
 .cloudflare/

@@ -24,6 +24,10 @@ updates:
     multi-ecosystem-group: dependencies
   - package-ecosystem: docker
     directory: /
+    # Keep Node on the supported major until the local selector and engines move.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 3
     patterns: ["*"]

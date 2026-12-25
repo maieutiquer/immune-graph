@@ -4,7 +4,7 @@ An interactive immunology atlas. Follow one protein from B-cell capture to recog
 
 ## Run locally
 
-Use [Node.js](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. Start Docker with Compose v2 or newer. [Install pnpm](https://pnpm.io/installation) if needed. No hosted credentials are required.
+Use [Node.js 26](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. To match CI exactly with fnm, run `fnm use --install-if-missing "$(bash scripts/node-version.sh)"`. Start Docker with Compose v2 or newer. [Install pnpm](https://pnpm.io/installation) if needed. No hosted credentials are required.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -63,6 +63,8 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 
 [CI](./.github/workflows/ci.yml) tests pull requests without cloud access. Each [push to main](./.github/workflows/main.yml) starts [Deploy](./.github/workflows/deploy.yml). Staging requires successful checks, desktop Chrome tests, a container scan, and verified provenance and software bill of materials (SBOM) signatures. After staging passes its live checks, approve production in GitHub Actions to promote the same image digest. See [external settings](./HOSTING.md) and [rollback inputs](./.github/workflows/deploy.yml).
 
-[Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately. Keep [Node](./.node-version) aligned with the Dockerfile and review [CI image pins](./.github/compose.yaml) alongside tool upgrades.
+[Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately.
+
+Dependabot updates the exact Node tag and digest in the [Dockerfile](./Dockerfile). CI reads that pin and verifies the distroless image uses the same version. [`.node-version`](./.node-version) selects the local major, and `engines.node` sets the compatibility floor. Change both deliberately for a major upgrade.
 
 After changing a workflow dependency, run [`gh actions-lock`](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) and review the resulting commit pins in [actions.lock](./.github/workflows/actions.lock). CI verifies the lock against upstream. Investigate moved tags before accepting any new commit.
