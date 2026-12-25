@@ -72,6 +72,12 @@ test("saved views are private and survive signing out and back in", async ({
   const session = (await page.context().cookies()).find(({ name }) =>
     name.endsWith(".session_token"),
   );
+  const port = new URL(baseURL!).port;
+  expect(session?.name).toBe(
+    port === "5173"
+      ? "better-auth.session_token"
+      : `immune-routes-${port}.session_token`,
+  );
   expect(session?.httpOnly).toBe(true);
   expect(session?.sameSite).toBe("Lax");
   await expect(

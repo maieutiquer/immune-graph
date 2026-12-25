@@ -43,6 +43,40 @@ codex mcp list
 - [Context7](https://context7.com/docs/clients/codex) receives documentation queries. Keep them free of secrets and private code. Complete the browser sign-in if prompted.
 - [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp) runs headless in a temporary profile with usage statistics and CrUX lookups disabled.
 
+## Parallel worktrees
+
+Give each task its own [Git worktree](https://git-scm.com/docs/git-worktree) and branch. From the primary checkout, repeat this with a different task name in each terminal.
+
+```sh
+git fetch origin main
+git worktree add --no-track -b feat/atlas-search ../ir-search origin/main
+cd ../ir-search
+fnm use --install-if-missing "$(bash scripts/node-version.sh)"  # if using fnm
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Run [pnpm install in each checkout](https://pnpm.io/git-worktrees) even with the global virtual store. Keep `node_modules`, generated files and `.env.postgres` local to that checkout. [Turbo shares its cache](https://turborepo.dev/docs/reference/configuration#cachedir) across worktrees. Only run trusted code on the same machine.
+
+- **Codex** — Choose [Worktree](https://learn.chatgpt.com/docs/environments/git-worktrees) for a new chat. Use `pnpm install --frozen-lockfile` as the [local environment setup script](https://learn.chatgpt.com/docs/environments/local-environment). Create a branch before pushing from a detached checkout.
+- **Claude Code** — Run [`claude --worktree atlas-search`](https://code.claude.com/docs/en/worktrees) from the primary checkout to create a worktree under `.claude/worktrees/`.
+- **Antigravity** — Start [`agy`](https://antigravity.google/docs/rules/) in the new directory. You can also launch `codex` or `claude` there. For [parallel Antigravity workers](https://antigravity.google/docs/dynamic-workflows), request isolated branch workspaces.
+
+Use the root pnpm commands below. They select the [Compose project](https://docs.docker.com/compose/how-tos/project-name/) for you. Raw Compose commands can target the primary database.
+
+| Resource | Primary checkout | Linked worktree |
+| --- | --- | --- |
+| `pnpm dev` | `localhost:5173` | Open the printed localhost URL. Set `IR_DEV_PORT` for a stable port. |
+| `pnpm db:up` | `immune-routes` on port 5433 | Separate project, credentials and volume with an automatic loopback port. `IR_POSTGRES_PORT` overrides it. |
+| `pnpm preview` after a build | `localhost:4173` | Automatic port unless you set `IR_PREVIEW_PORT`. |
+| `pnpm run test:container` | `immune-routes:local-amd64` | A tag per worktree. Leave `IMAGE` unset or choose a unique tag. |
+
+Use different values for any port overrides. Keep Google login on the primary origin unless the client allows your exact callback URL. Local cookie names vary by port to avoid overwriting sessions. Browsers still send localhost cookies across ports and share the passkey relying party. Use separate browser profiles for independent manual tests.
+
+Run `pnpm run check` and `pnpm run test:e2e` in each worktree. Run browser suites sequentially **within** a checkout because they write the same reports. Coordinate schema changes and rebase unmerged migrations onto the latest journal before merging.
+
+Stop Vite before `pnpm db:stop`. The data persists and the next `pnpm dev` discovers the current database port. Before discarding a linked worktree, run **`pnpm db:remove` inside it** if you want to delete its development database and volume. This command refuses the primary checkout. Removing or archiving a worktree first can leave its Docker volume behind without the ignored credentials. After saving your changes, remove a manually created worktree from the primary checkout with `git worktree remove ../ir-search`.
+
 ## Architecture
 
 React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
@@ -78,7 +112,7 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 | --- | --- |
 | `pnpm run check` | Formatting, README architecture, lint, imports, types, unit tests and production build |
 | `pnpm run lint` | Type-aware Oxlint rules and Fallow import checks. Use `pnpm run lint:fix` for automatic fixes and Oxfmt formatting. |
-| `pnpm run test:e2e` | A preview on port 4173 with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
+| `pnpm run test:e2e` | A preview on a free loopback port with disposable Postgres and the email integration test. Playwright uses installed Google Chrome Stable at 1280 × 720. |
 | `pnpm run test:container` | Build the Linux image and check both HTTPS origins. Add `--browser` to run the Chrome suite against the container as in CI. |
 | `pnpm run db:check` | Validate [migration history](./apps/web/drizzle) and check for uncommitted schema changes. Generate changes with `pnpm run db:generate --name=<label>` and review the SQL. |
 | `pnpm run check:infra` | Terraform formatting, validation and mock plans. Requires Terraform and downloads the pinned provider. |

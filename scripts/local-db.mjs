@@ -7,18 +7,20 @@ import { worktreeId } from "./worktree.mjs";
 
 const token = () => randomBytes(32).toString("hex");
 
-function devSecrets(linked, create) {
+function devSecrets({ linked, create }) {
   const file = ".env.postgres";
-  if (create)
+  if (create) {
+    const volume = linked ? `IR_VOLUME_ID=${randomUUID()}\n` : "";
     try {
       writeFileSync(
         file,
-        `IR_POSTGRES_PASSWORD=${token()}\nIR_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n${linked ? `IR_VOLUME_ID=${randomUUID()}\n` : ""}`,
+        `IR_POSTGRES_PASSWORD=${token()}\nIR_APP_PASSWORD=${token()}\nBETTER_AUTH_SECRET=${token()}\n${volume}`,
         { flag: "wx", mode: 0o600 },
       );
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
     }
+  }
   const credentials = parseEnv(readFileSync(file, "utf8"));
   if (
     ![
@@ -32,7 +34,7 @@ function devSecrets(linked, create) {
 }
 
 // Tests use a unique Compose project and volume. Never tear down the developer's data.
-export function localDatabase(test = false, create = true) {
+export function localDatabase({ test = false, create = true } = {}) {
   const id = test ? "" : worktreeId();
   const secrets = test
     ? {
@@ -40,7 +42,7 @@ export function localDatabase(test = false, create = true) {
         IR_APP_PASSWORD: token(),
         BETTER_AUTH_SECRET: token(),
       }
-    : devSecrets(id, create);
+    : devSecrets({ linked: Boolean(id), create });
   // A removed worktree may leave a volume behind. Recreating it at the
   // same path with fresh credentials must never attach to that old volume.
   let project = "immune-routes";
@@ -70,13 +72,13 @@ export function localDatabase(test = false, create = true) {
     );
   return {
     network: project + "_default",
-    stop(remove) {
+    stop({ remove = false } = {}) {
       if (remove) {
         if (!id) throw new Error("db:remove is only for linked worktrees");
         compose("down", "--volumes", "--timeout", "5");
       } else compose("stop", "db");
     },
-    up(port, container = false) {
+    up({ port, container = false }) {
       compose("up", "--wait", "--wait-timeout", "90", "db");
       const address = container
         ? "db:5432"
