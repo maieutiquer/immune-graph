@@ -1,0 +1,92 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "18567e99-cc96-4a0a-b4a8-4509da1379bb",
+  "prevIds": ["63145f5d-5611-43a9-96b8-9c0a38323070"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rateLimit",
+        "rate_limit_last_request_idx"
+      ],
+      "writes": [
+        "s|idx|public.rate_limit_last_request_idx",
+        "n|idx|public.rate_limit_last_request_idx",
+        "e|idx|public.rate_limit_last_request_idx",
+        "n|rel|public.rate_limit_last_request_idx"
+      ],
+      "reads": [
+        "n|tbl|public.rateLimit",
+        "n|sch|public",
+        "n|col|public.rateLimit.lastRequest"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "session", "session_expiry_idx"],
+      "writes": [
+        "s|idx|public.session_expiry_idx",
+        "n|idx|public.session_expiry_idx",
+        "e|idx|public.session_expiry_idx",
+        "n|rel|public.session_expiry_idx"
+      ],
+      "reads": [
+        "n|tbl|public.session",
+        "n|sch|public",
+        "n|col|public.session.expiresAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rateLimit",
+        "name": "rate_limit_last_request_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lastRequest",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "session",
+        "name": "session_expiry_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expiresAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

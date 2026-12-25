@@ -100,7 +100,7 @@ function mailPlugin(
     async sendVerificationOTP({ email, otp, type }) {
       if (type !== "email-verification" && type !== "forget-password")
         throw new Error("Unsupported email request");
-      if (await reserveDelivery()) throw new APIError("TOO_MANY_REQUESTS");
+      if (await reserveDelivery(type)) throw new APIError("TOO_MANY_REQUESTS");
       const purpose =
         type === "forget-password"
           ? "Reset your password"
