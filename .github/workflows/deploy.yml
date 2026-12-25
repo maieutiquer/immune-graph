@@ -25,6 +25,8 @@ jobs:
     name: Validate release request
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    outputs:
+      build: ${{ steps.tip.outputs.build }}
     steps:
       - name: Reject mismatched commits and incomplete rollback requests
         env:
@@ -43,10 +45,26 @@ jobs:
             }
             printf 'Rollback for %s · %s\n' "$TARGET" "$ROLLBACK_DIGEST" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Skip superseded requests before they can cancel newer CI
+        id: tip
+        if: inputs.rollback_digest == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" == "$GITHUB_SHA" ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Superseded by $current" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   checks:
     needs: review
-    if: inputs.rollback_digest == ''
+    if: needs.review.outputs.build == 'true'
+    # Only the reusable CI job is disposable. Never interrupt a release or rollback.
+    concurrency:
+      group: release-ci-main
+      cancel-in-progress: true
     uses: ./.github/workflows/ci.yml
     with:
       release: true
