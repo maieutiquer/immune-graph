@@ -109,6 +109,14 @@ export async function testResponses(origin, host, name) {
   assert.equal(await condition.text(), "");
   const missing = await request("/missing", 404);
   await missing.body?.cancel();
+  for (const metadata of [
+    { "Sec-Fetch-Site": "same-site" },
+    { "Sec-Fetch-Site": "cross-site" },
+  ]) {
+    const account = await request("/api/account", 403, metadata);
+    assert.equal(account.headers.has("content-encoding"), false);
+    await account.body?.cancel();
+  }
   /** @type {Array<[string, number]>} */
   const cases = [
     ["/mark.svg", 200],
@@ -122,14 +130,6 @@ export async function testResponses(origin, host, name) {
       "default-src 'none'; frame-ancestors 'none'; sandbox",
     );
     await response.body?.cancel();
-  }
-  for (const metadata of [
-    { "Sec-Fetch-Site": "same-site" },
-    { "Sec-Fetch-Site": "cross-site" },
-  ]) {
-    const account = await request("/api/account", 403, metadata);
-    assert.equal(account.headers.has("content-encoding"), false);
-    await account.body?.cancel();
   }
   // Simulated hosted instances have no credentials, so readiness must fail.
   const ready = await request("/readyz", host ? 503 : 200);
