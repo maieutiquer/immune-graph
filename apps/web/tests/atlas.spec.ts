@@ -108,6 +108,65 @@ test("a shared anatomy view restores the current step on reload", async ({
   await expectAnatomyStep();
 });
 
+test("both highlighted anatomy cells are in the keyboard tab order", async ({
+  page,
+}) => {
+  await page.goto("/?step=4&view=anatomy");
+  const node = page.getByRole("group", { name: "Lymph node cross-section" });
+  const bCell = node.getByRole("button", { name: "B cell", exact: true });
+  const helper = node.getByRole("button", { name: "Helper T cell" });
+  await page.locator(".place").press("Tab");
+  await expect(bCell).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/?step=4&view=anatomy&topic=bcell");
+  await bCell.press("Tab");
+  await expect(helper).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL("/?step=4&view=anatomy&topic=tcell");
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL("/?step=4");
+});
+
+test("zoomed artwork remains clickable after dragging the background", async ({
+  page,
+}) => {
+  await page.goto("/?step=2");
+  const diagram = page.locator(".diagram");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.getByTitle("Reset zoom")).toHaveText("125%");
+  const viewport = await page.locator(".viewport").boundingBox();
+  const before = await diagram.boundingBox();
+  if (!viewport || !before) throw new Error("Missing atlas geometry");
+  await page.mouse.move(viewport.x + 12, viewport.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(viewport.x + 52, viewport.y + 36, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await diagram.boundingBox())?.x)
+    .toBeCloseTo(before.x + 40, 0);
+  await expect(page).toHaveURL("/?step=2");
+  // Hit the drawing itself, which shares its keyboard target with the label.
+  await diagram.locator('svg[data-artwork="antigen"]').click();
+  await expect(page).toHaveURL("/?step=2&topic=antigen");
+  await expect(page.getByTitle("Reset zoom")).toHaveText("125%");
+});
+
+test.describe("touchscreen atlas", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("taps select each cell at the zoomed lymph node border", async ({
+    page,
+  }) => {
+    await page.goto("/?view=anatomy");
+    await page.getByRole("button", { name: "Zoom in" }).tap();
+    const node = page.getByRole("group", { name: "Lymph node cross-section" });
+    await node.getByRole("button", { name: "B cell", exact: true }).tap();
+    await expect(page).toHaveURL("/?view=anatomy&topic=bcell");
+    await node.getByRole("button", { name: "Helper T cell" }).tap();
+    await expect(page).toHaveURL("/?view=anatomy&topic=tcell");
+  });
+});
+
 test("find a receptor by synonym, share a detour and resume the original step", async ({
   page,
 }) => {

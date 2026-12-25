@@ -14,6 +14,7 @@ import {
 } from "react-router";
 
 import { reportIncident } from "./report.server";
+import { setResponseHeaders } from "./response-headers.server";
 
 export const streamTimeout = 5_000;
 
@@ -51,9 +52,7 @@ export default function handleRequest(
         "form-action 'self'",
       ].join("; "),
     );
-    responseHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    responseHeaders.set("X-Content-Type-Options", "nosniff");
-    responseHeaders.set("Cache-Control", "no-store");
+    setResponseHeaders(responseHeaders, "html");
   }
   // https://httpwg.org/specs/rfc9110.html#HEAD
   if (request.method.toUpperCase() === "HEAD") {

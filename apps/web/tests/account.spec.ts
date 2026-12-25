@@ -37,7 +37,12 @@ async function createAccount(page: Page, name: string) {
 async function readAccount(page: Page) {
   const response = await page.request.get(endpoint);
   expect(response.status()).toBe(200);
-  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(response.headers()).toMatchObject({
+    "cache-control": "private, no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+  });
+  expect(response.headers()["strict-transport-security"]).toBeUndefined();
   return response.json();
 }
 
@@ -288,4 +293,12 @@ test("Google sign-in starts a local callback flow without contacting Google", as
   expect(params.get("state")).toBeTruthy();
   expect(params.get("client_id")).toBeTruthy();
   expect(params.has("client_secret")).toBe(false);
+  const callback = new URL("/api/auth/callback/google", origin);
+  callback.searchParams.set("error", "access_denied");
+  callback.searchParams.set("state", params.get("state")!);
+  await page.goto(callback.href);
+  await expect(page).toHaveURL("/?error=login");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Google sign-in didn’t finish",
+  );
 });

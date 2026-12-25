@@ -8,11 +8,35 @@ import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 
 import { databaseReady } from "../app/database-ready.server.ts";
+import type * as schema from "../app/schema.server.ts";
+
+// Every new application table needs an explicit privilege decision.
+const crud = "SELECT, INSERT, UPDATE, DELETE";
+const grants = {
+  user: crud,
+  session: crud,
+  account: crud,
+  verification: crud,
+  rateLimit: crud,
+  passkey: "SELECT, INSERT, UPDATE (counter), DELETE",
+} satisfies Record<keyof typeof schema, string>;
+
+async function applicationTables(client: Client) {
+  const { rows } = await client.query<{ tablename: string }>(
+    "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename = ANY($1)",
+    [Object.keys(grants)],
+  );
+  return new Set(rows.map(({ tablename }) => tablename));
+}
 
 // These operator messages never contain SQL, connection strings or role secrets.
 class MigrationError extends Error {}
 
-async function checkHistory(client: Client, folder: string) {
+async function checkHistory(
+  client: Client,
+  folder: string,
+  existing: Set<string>,
+) {
   const local = readMigrationFiles({ migrationsFolder: folder });
   if (!local.length)
     throw new MigrationError("Missing Drizzle migration files.");
@@ -21,11 +45,7 @@ async function checkHistory(client: Client, folder: string) {
   );
   if (!ledger.rows[0].journal) {
     // Refuse to adopt untracked application tables or infer a baseline.
-    const existing = await client.query(
-      "SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename = ANY($1) LIMIT 1",
-      [["user", "session", "account", "verification", "rateLimit", "passkey"]],
-    );
-    if (existing.rowCount)
+    if (existing.size)
       throw new MigrationError(
         "Account tables exist without a migration journal. Check the target.",
       );
@@ -121,7 +141,12 @@ async function migrate() {
         "SELECT 1 FROM pg_roles WHERE rolname=$1",
         [role],
       );
-      const initialized = await checkHistory(client, migrationsFolder);
+      const existing = await applicationTables(client);
+      const initialized = await checkHistory(
+        client,
+        migrationsFolder,
+        existing,
+      );
       if (mode === "migrate" && !initialized)
         throw new MigrationError(
           "Missing migration journal. Provision a fresh database first.",
@@ -142,14 +167,16 @@ async function migrate() {
           EXECUTE format('CREATE ROLE ${role} LOGIN PASSWORD %L',current_setting('atlas.role_password'));
         END $$`);
       }
-      if (!initialized) {
+      if (!initialized)
         await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-        await client.query(
-          `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification, public."rateLimit" TO ${role}`,
-        );
-        await client.query(
-          `GRANT SELECT, INSERT, UPDATE (counter), DELETE ON TABLE public.passkey TO ${role}`,
-        );
+      // Only grant on tables introduced by these migrations. Existing tables
+      // must pass the same checks without silently repairing drift.
+      const current = await applicationTables(client);
+      for (const [table, permissions] of Object.entries(grants)) {
+        if (!existing.has(table) && current.has(table))
+          await client.query(
+            `GRANT ${permissions} ON TABLE public."${table}" TO ${role}`,
+          );
       }
       if (!(await databaseReady(client, role)))
         throw new MigrationError(

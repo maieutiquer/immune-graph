@@ -46,9 +46,10 @@ jobs:
 
   checks:
     needs: review
+    if: inputs.rollback_digest == ''
     uses: ./.github/workflows/ci.yml
     with:
-      release: ${{ inputs.rollback_digest == '' }}
+      release: true
 
   attest:
     name: Sign and verify provenance and SBOM
@@ -123,7 +124,8 @@ jobs:
       artifact_id: ${{ needs.checks.outputs.artifact_id }}
 
   rollback:
-    needs: checks
+    # A broken build at HEAD must not prevent recovery of a previously tested image.
+    needs: review
     if: inputs.rollback_digest != ''
     permissions: *deploy
     uses: ./.github/workflows/release.yml

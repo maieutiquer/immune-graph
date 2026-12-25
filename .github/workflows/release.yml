@@ -90,6 +90,7 @@ jobs:
             echo "REGISTRY=$registry"
             echo "CLOUD_RUN_URL=https://immune-graph-$project_number.$TF_VAR_region.run.app"
             echo "REPOSITORY=$repo"
+            echo "VERIFIED_REPOSITORY=$registry/$TF_VAR_project_id/immune-graph/verified"
             echo "IMAGE=$repo:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           } >> "$GITHUB_ENV"
 
@@ -152,9 +153,17 @@ jobs:
           ref="$REPOSITORY@$EXPECTED_DIGEST"
           if [[ "$ROLLBACK" == true ]]; then
             # Each environment has its own registry. A candidate push alone is insufficient.
-            tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
-            skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
+            tag="$VERIFIED_REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
+            if ! skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"; then
+              # Compatibility with the original single-package verification tags.
+              tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
+              skopeo inspect --raw --authfile "$DOCKER_CONFIG/config.json" "docker://$tag" > "$DOCKER_CONFIG/verified"
+            fi
             [[ "sha256:$(sha256sum "$DOCKER_CONFIG/verified" | cut -d' ' -f1)" == "$EXPECTED_DIGEST" ]]
+            # Cleanup may have removed the candidate copy. Restore from the verified
+            # package by digest (never trust a tag to stay unchanged after inspection).
+            skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
+              "docker://${tag%:*}@$EXPECTED_DIGEST" "docker://$IMAGE"
             docker pull "$ref"
           else
             skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
@@ -169,19 +178,6 @@ jobs:
         env:
           IMAGE: ${{ steps.image.outputs.ref }}
         run: node scripts/scan-image.mjs --docker "$IMAGE" "$RUNNER_TEMP/rollback.spdx.json"
-
-      - name: Prepare Chrome tests for a retained image
-        if: inputs.rollback
-        uses: pnpm/setup@v3.2.0
-        with:
-          node-version-file: .ci-node-version
-          require-lockfile: true
-      - name: Test the exact retained image before rollback
-        if: inputs.rollback
-        env:
-          IMAGE: ${{ steps.image.outputs.ref }}
-          SKIP_BUILD: 'true'
-        run: node scripts/test-container.mjs --browser
 
       - name: Apply the exact ${{ inputs.environment }} plan
         id: apply
@@ -203,7 +199,8 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "$REGISTRY"
           unset ACCESS_TOKEN
-          tag="$REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
+          # Keep the most recent verified versions independently of failed candidates.
+          tag="$VERIFIED_REPOSITORY:verified-${EXPECTED_DIGEST#sha256:}"
           skopeo copy --preserve-digests --authfile "$DOCKER_CONFIG/config.json" \
             --digestfile "$DOCKER_CONFIG/digest" "oci-archive:$RUNNER_TEMP/candidate/image.tar" "docker://$tag"
           [[ "$(cat "$DOCKER_CONFIG/digest")" == "$EXPECTED_DIGEST" ]]

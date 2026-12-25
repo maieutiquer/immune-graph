@@ -54,6 +54,12 @@ if (!proxyHost) {
 }
 const page = await get("/?step=4&view=anatomy");
 assert.equal(page.status, 200);
+if (proxyHost) {
+  assert.equal(
+    page.headers.get("strict-transport-security"),
+    "max-age=31536000",
+  );
+}
 const html = await page.text();
 assert.match(html, /Recognise the pair/);
 assert.match(html, /T-cell zone/);
