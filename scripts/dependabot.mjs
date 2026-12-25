@@ -1,8 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -130,6 +132,7 @@ function context(cwd, main, head, files) {
   const usage = git(
     cwd,
     "grep",
+    "--no-color",
     "-n",
     "-F",
     "-C",
@@ -197,6 +200,8 @@ function processPull(number, cwd) {
   if (!candidate(pr)) return "not a single Dependabot update";
   const head = sha(object(pr.head).sha);
   const file = join(state, number + "-" + head + ".json");
+  const attempt = file + ".pending";
+  if (existsSync(attempt)) return "interrupted review needs inspection";
   const saved = existsSync(file)
     ? object(JSON.parse(readFileSync(file, "utf8")))
     : undefined;
@@ -215,7 +220,16 @@ function processPull(number, cwd) {
   const files = git(cwd, "diff", "--name-only", parent, head).split("\n");
   if (!dependencyFiles(files) || files.length !== pr.changed_files)
     return "unexpected paths";
-  const diff = git(cwd, "diff", "--no-ext-diff", "--no-textconv", parent, head);
+  const diff = git(
+    cwd,
+    "diff",
+    "--no-color",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    parent,
+    head,
+  );
   if (
     diff.length > 200000 ||
     /^(?:Binary files|new mode|old mode|rename |deleted file|new file)/m.test(
@@ -228,6 +242,7 @@ function processPull(number, cwd) {
     : review(
         cwd,
         head,
+        attempt,
         JSON.stringify({
           main,
           parent,
@@ -237,7 +252,7 @@ function processPull(number, cwd) {
           ...context(cwd, main, head, files),
         }),
       );
-  if (!saved)
+  if (!saved) {
     writeFileSync(
       file,
       JSON.stringify(
@@ -254,6 +269,8 @@ function processPull(number, cwd) {
       ),
       { flag: "wx" },
     );
+    rmSync(attempt);
+  }
   if (result.decision !== "merge") return "held";
   if (
     !aligned(
@@ -294,8 +311,12 @@ function processPull(number, cwd) {
   return "merged " + head;
 }
 
-const lock = join(state, "running");
-mkdirSync(lock);
+// BSD lockf on inherited fd 3 keeps the lock until this process closes the file,
+// including when launchd terminates the job during logout.
+const lock = openSync(join(state, "watch.lock"), "a");
+execFileSync("/usr/bin/lockf", ["-t", "0", "3"], {
+  stdio: ["ignore", "ignore", "inherit", lock],
+});
 try {
   const pulls = objects(
     github(
@@ -341,5 +362,5 @@ try {
     }
   }
 } finally {
-  rmSync(lock, { recursive: true });
+  closeSync(lock);
 }
