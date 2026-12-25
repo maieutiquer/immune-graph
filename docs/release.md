@@ -18,6 +18,8 @@ Record the last good digest, serving revision, schema tip and pinned secret vers
 
 ## Failed checks
 
+A rollback shares the release lock for its environment. Before an urgent rollback, check for a superseded deployment waiting for approval. Reject or cancel that waiting run after confirming that no apply is active. Never interrupt Terraform to free the lock.
+
 - **Before switching traffic**, inspect the failed plan or candidate probe. Ordinary traffic should still reach the recorded serving revision. Confirm this in Cloud Run. A failed preview can leave the latest revision different from the one serving traffic.
 - **After switching traffic**, inspect the actual traffic distribution and compare `/health` on the provider URL and public hostname with the revision in the summary. Check `/readyz` and the public certificate. An outage in the database, DNS or TLS may affect both versions. The workflow fails without blindly switching back.
 - **For an application regression**, dispatch Deploy on the current main commit with `rollback_environment` and a compatible, previously verified `rollback_digest` from that environment. Keep bootstrap disabled. The fallback image verified in both environments by [run 51823099452](https://github.com/maieutiquer/immune-routes/actions/runs/51823099452) lacks a revision marker. Only that digest on the rollback path accepts an absent marker. Confirm the serving revision in Cloud Run separately for this case.
