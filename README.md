@@ -41,9 +41,7 @@ codex mcp list
 ```
 
 - [Context7](https://context7.com/docs/clients/codex) receives documentation queries. Keep them free of secrets and private code. Complete the browser sign-in if prompted.
-- [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp) launches headless Chrome with a temporary profile. The flags disable usage statistics and CrUX lookups. Use it to inspect the local atlas without sharing your everyday browser session.
-
-In a new Codex session, ask Context7 to resolve React and look up `useState`. With `pnpm dev` running, ask Chrome DevTools to open the printed local URL and report the page title and any console errors.
+- [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp) runs headless in a temporary profile with usage statistics and CrUX lookups disabled.
 
 ## Architecture
 
