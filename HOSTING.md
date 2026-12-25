@@ -80,6 +80,14 @@ With domain mapping and the operator email configured, [bootstrap](./infrastruct
 
 Review [monitoring charges](https://cloud.google.com/stackdriver/pricing) before applying. Start in staging. Confirm successful checks from multiple locations, then temporarily point only the staging check at a missing path. Confirm incident delivery, restore `/health` through Terraform and verify recovery before applying to production. A mock plan cannot verify the metric filters against live data or confirm email delivery.
 
+### Account and access alerts
+
+The [bootstrap audit settings](./infrastructure/terraform/bootstrap/audit.tf) manage Data Access logging per service. Review existing audit settings, exemptions, log routing, reader permissions, retention and expected ingestion cost before applying in staging. Reconcile any existing policy first. Check the [federation audit trail](https://docs.cloud.google.com/iam/docs/audit-logging/examples-workload-identity) from token exchange through impersonation to resource access.
+
+With the operator channel configured, separate log alerts flag identity changes, secret reads outside the app runtime, and account errors or mail pressure. A planned IAM edit can generate a notification. The optional backup identity is exempt from secret-read alerts only on its dedicated reader secret. All reads are still audited. Verify the principal, secret resource, time and change record privately. Avoid broad exemptions. Check the project logs for other events during the 15-minute notification limit. Automatic incident closure alone cannot prove recovery.
+
+Before production adoption, confirm staging logs and actual notification delivery using a synthetic account event and a non-sensitive test secret. Confirm normal service reads are quiet. Repeat after changing sinks or recipients. Review production independently. Remove the alert resources if delivery is noisy while retaining the read trail.
+
 ## Web and mail boundaries
 
 | Setting | Reason and ownership |
