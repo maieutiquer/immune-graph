@@ -61,7 +61,8 @@ jobs:
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          paths=(.github infrastructure scripts Dockerfile compose.yaml pnpm-workspace.yaml
+          paths=(.github infrastructure scripts '**/scripts/**' Dockerfile compose.yaml
+                 pnpm-workspace.yaml pnpm-lock.yaml '**/playwright.config.*'
                  .oxlintrc.json .oxfmtrc.json .fallowrc.json turbo.json
                  '**/tests/**' '**/package.json' package.json '**/tsconfig*.json' 'tsconfig*.json')
           git diff --name-only HEAD^1 HEAD -- "${paths[@]}" > "$RUNNER_TEMP/controls"
