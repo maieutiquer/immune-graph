@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import {
   resolve4,
   resolve6,
+  resolveCaa,
   resolveCname,
   resolveMx,
   resolveTxt,
@@ -185,6 +186,20 @@ const dkim = {
   production:
     "a8ea1e3e4fc476e00bfab401f63c8cc92a9a7d9daa45322038cb3f7316e12cd8",
 };
+await check(
+  "Apex certificate issuance restricted to managed issuers with no wildcards",
+  async () => {
+    const records = await resolveCaa(domain);
+    return (
+      records.length === 3 &&
+      records.every((record) => record.critical === 0) &&
+      records.some((record) => record.issue === "pki.goog") &&
+      records.some((record) => record.issue === "letsencrypt.org") &&
+      records.some((record) => record.issuewild === ";")
+    );
+  },
+);
+
 await check("Cloud Run routing and Google domain ownership", async () => {
   const octets = [32, 34, 36, 38];
   return (
@@ -269,6 +284,32 @@ const references = new Map();
 for (const target of ["staging", "production"]) {
   const production = target === "production";
   const host = production ? "www." + domain : "staging." + domain;
+  await check(
+    host + " private reporting contact valid for at least 14 days",
+    async () => {
+      const result = await request(
+        "https://" + host + "/.well-known/security.txt",
+      );
+      if (
+        result.status !== 200 ||
+        !/^text\/plain; charset=utf-8$/i.test(
+          result.headers.get("content-type") ?? "",
+        )
+      )
+        return false;
+      const body = await result.text();
+      const expiry = /^Expires: (\S+)$/m.exec(body);
+      return (
+        body
+          .split(/\r?\n/)
+          .includes(
+            "Contact: https://github.com/" + repo + "/security/advisories/new",
+          ) &&
+        !!expiry &&
+        Date.parse(expiry[1]) > Date.now() + 14 * 86400000
+      );
+    },
+  );
   const path = "/environments/" + target;
   await check(
     target + " main-only deployment and reviewer policy",

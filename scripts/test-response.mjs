@@ -46,6 +46,18 @@ export async function testResponses(origin, host, name) {
     return response;
   };
 
+  const policy = await request("/.well-known/security.txt", 200);
+  assert.match(
+    policy.headers.get("content-type") ?? "",
+    /^text\/plain; charset=utf-8$/i,
+  );
+  const contact = await policy.text();
+  assert.match(
+    contact,
+    /^Contact: https:\/\/github\.com\/maieutiquer\/immune-routes\/security\/advisories\/new$/m,
+  );
+  assert.match(contact, /^Expires: \d{4}-\d{2}-\d{2}T00:00:00Z$/m);
+
   const page = await request("/?view=anatomy&token=" + marker, 200);
   assert.ok(page.headers.has("content-encoding"));
   const csp = page.headers.get("content-security-policy") ?? "";
