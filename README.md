@@ -94,8 +94,20 @@ Run `pnpm run docs` to refresh this section from the workspace manifests, routes
 
 After a schema or permissions change, [update the operator’s recovery tools](./scripts/recovery/README.md) and verify both backups against the new schema.
 
-[Dependabot](./.github/dependabot.yml) groups routine updates weekly after a three-day cooldown. Security fixes may arrive sooner. pnpm enforces 72 hours and rejects missing publication dates even on security PRs. Review urgent exceptions separately.
+## Dependency updates
 
-Dependabot updates the exact Node tag and digest in the [Dockerfile](./Dockerfile). CI reads that pin and verifies the distroless image uses the same version. [`.node-version`](./.node-version) selects the local major, and `engines.node` sets the compatibility floor. Change both deliberately for a major upgrade.
+[Dependabot](./.github/dependabot.yml) checks weekly with a three-day cooldown for routine updates. It keeps ecosystems separate and groups coupled packages like Better Auth and Drizzle by family. Review each family’s version compatibility before merging. Check that the pnpm version in the Dockerfile matches `packageManager`, and the Terraform CLI image matches [the local pin](./.terraform-version) and provider roots. Review provider release notes and lockfile diffs directly, especially for the Neon beta.
+
+Security updates can arrive sooner. [pnpm](./pnpm-workspace.yaml) still checks publication dates, a 72-hour minimum age and publishing trust on frozen installs. An urgent fix within that window needs an explicit owner decision. Include the advisory, exposure, release time, provenance checks and expiry in the PR. Add only the [exact patched version](https://pnpm.io/settings/dependency-resolution#minimumreleaseageexclude) under `minimumReleaseAgeExclude` (for example `["example@1.2.3"]`). Keep trust checks and the global delay in place. Review the lockfile diff, run a frozen install and the container suite, then remove the exception and repeat the checks once the release is 72 hours old.
+
+Dependabot updates the exact Node tag and digest in the [Dockerfile](./Dockerfile). CI reads that pin and verifies the distroless image uses the same version. [`.node-version`](./.node-version) selects the local major, and `engines.node` sets the compatibility floor. Change both and `@types/node` together for a major upgrade.
 
 After changing a workflow dependency, run [`gh actions-lock`](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) and review the resulting commit pins in [actions.lock](./.github/workflows/actions.lock). CI verifies the lock against upstream. Investigate moved tags before accepting any new commit.
+
+### PostgreSQL major upgrades
+
+Keep major upgrades separate from routine [Compose](./compose.yaml) digest updates. Migrations, readiness, the [Neon configuration](./infrastructure/terraform/neon), and [recovery](./scripts/recovery/README.md) all check the server version.
+
+1. Preserve the old image, migration history, backup tools and a verified encrypted snapshot. Give the new major its own local volume. Never mount the old data directory into the new server.
+2. Rehearse on disposable databases with synthetic accounts. Update the image pin, version checks, provider configuration, mock tests and recovery scripts together. Run `pnpm run check:infra`, `pnpm run test:email`, `pnpm run test:recovery` and `pnpm run test:container --browser`. Verify both the upgrade and a restore with the matching tools.
+3. Rehearse staging before production. Preserve the old database and its deletion protection. Both scheduled backups share installed tooling, so support both majors during the transition or provision separate tools. Before cutover, pause writes, verify the final export and restore to a fresh target. Compare durable data, grants, readiness and sign-in before resuming writes. A rollback after writes resume needs data reconciliation.

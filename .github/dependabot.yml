@@ -1,45 +1,74 @@
 version: 2
 
-multi-ecosystem-groups:
-  dependencies:
-    schedule:
-      interval: weekly
-
-# Cooldowns apply to routine updates only. Security fixes can arrive separately.
+# Version updates only. Security updates can arrive separately.
+# The first matching group wins. Leave unrelated majors ungrouped.
 updates:
-  # GitHub uses the npm ecosystem for pnpm and reads pnpm-lock.yaml at the root.
   - package-ecosystem: npm
     directory: /
+    schedule:
+      interval: weekly
     allow:
       - dependency-type: all
-    cooldown:
-      default-days: 3
-    patterns: ["*"]
-    multi-ecosystem-group: dependencies
-  - package-ecosystem: github-actions
-    directory: /
-    cooldown:
-      default-days: 3
-    patterns: ["*"]
-    multi-ecosystem-group: dependencies
-  - package-ecosystem: docker
-    directory: /
-    # Keep Node on the supported major until the local selector and engines move.
     ignore:
-      - dependency-name: node
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 3
-    patterns: ["*"]
-    multi-ecosystem-group: dependencies
+    groups:
+      # Review coupled packages as a family, including coordinated major bumps.
+      better-auth:
+        patterns: ["better-auth", "@better-auth/*"]
+      drizzle:
+        patterns: ["drizzle-kit", "drizzle-orm"]
+      react-router:
+        patterns: ["react-router", "@react-router/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      npm-routine:
+        patterns: ["*"]
+        exclude-patterns: ["@simplewebauthn/*", "pg", "pnpm"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      actions-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Review runtime, distribution and package manager images individually.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker-compose
     directories:
       - /
       - /.github
+    schedule:
+      interval: weekly
     cooldown:
       default-days: 3
-    patterns: ["*"]
-    multi-ecosystem-group: dependencies
+    ignore:
+      # The database, local volume and restore tooling must move together.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    groups:
+      ci-images:
+        patterns: ["*"]
+        exclude-patterns: ["postgres", "hashicorp/terraform"]
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: terraform
     directories:
       - /infrastructure/terraform/bootstrap
@@ -47,7 +76,12 @@ updates:
       - /infrastructure/terraform/neon
       - /infrastructure/terraform/porkbun
       - /infrastructure/terraform/service
+    schedule:
+      interval: weekly
     cooldown:
       default-days: 3
-    patterns: ["*"]
-    multi-ecosystem-group: dependencies
+    groups:
+      providers-routine:
+        patterns: ["*"]
+        exclude-patterns: ["*neon*", "*porkbun*"]
+        update-types: ["minor", "patch"]
