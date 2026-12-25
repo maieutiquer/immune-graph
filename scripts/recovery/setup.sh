@@ -15,13 +15,12 @@ install_tools() {
   local img
   img=$(IG_POSTGRES_PASSWORD=unused docker compose config --images db)
   [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
-  docker run --rm --network none --read-only --cap-drop ALL --user postgres \
-    --security-opt no-new-privileges "$img" sh -ec '
-      pg_dump --version | grep -q "PostgreSQL) 19\."
-      pg_restore --version | grep -q "PostgreSQL) 19\."
-    '
+  node scripts/recovery/template.mjs "$img" </dev/null > "$root/.template.dump.new"
+  /usr/bin/swiftc scripts/recovery/icloud.swift -o "$root/.icloud.new"
   install -m 700 scripts/recovery/backup.sh "$root/.backup.sh.new"
   printf '%s\n' "$img" > "$root/.postgres.image.new"
+  mv -f "$root/.template.dump.new" "$root/template.dump"
+  mv -f "$root/.icloud.new" "$root/icloud"
   mv -f "$root/.postgres.image.new" "$root/postgres.image"
   mv -f "$root/.backup.sh.new" "$root/backup.sh"
 }
@@ -29,8 +28,6 @@ install_tools() {
 case "${2:-}" in
   enable-icloud)
     [[ -s "$dir/reader.age" ]]
-    /usr/bin/swiftc scripts/recovery/icloud.swift -o "$root/.icloud.new"
-    mv -f "$root/.icloud.new" "$root/icloud"
     install_tools
     touch "$dir/icloud.enabled"
     /bin/bash "$root/backup.sh" "$target" daily

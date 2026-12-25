@@ -9,16 +9,21 @@ import type { Route } from "./+types/account";
 
 async function account(request: Request, save: boolean) {
   try {
-    const { auth, baseURL, methods, db } = getServices();
+    const { accountSession, baseURL, methods, db } = getServices();
     if (save && !isSameOrigin(request, baseURL)) return reply(null, 403);
-    const session = await auth.api.getSession({ headers: request.headers });
+    const session = await accountSession(request, save);
+    if (session instanceof Response) return session;
     if (!session)
       return save
         ? reply(null, 401)
         : reply({ user: null, place: null, ...methods });
     const { id, name, email, savedPlace } = session.user;
-    const user = { name, email };
-    if (!save) return reply({ user, place: savedPlace ?? null, ...methods });
+    const data = {
+      user: { name, email },
+      sessionTag: session.sessionTag,
+      ...methods,
+    };
+    if (!save) return reply({ ...data, place: savedPlace ?? null });
     const body = await readAuthBody(request);
     if (body instanceof Response) return body;
     if (typeof body?.place !== "string" || body.place.length > 512)
@@ -32,7 +37,7 @@ async function account(request: Request, save: boolean) {
       .set({ savedPlace: place })
       .where(eq(users.id, id));
     if (result.rowCount !== 1) return reply(null, 401);
-    return reply({ user, place, ...methods });
+    return reply({ ...data, place });
   } catch {
     return unavailable();
   }

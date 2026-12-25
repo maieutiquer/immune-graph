@@ -151,7 +151,7 @@ export default function Network({ inspect, topic }: Props) {
       )}
       {edge(
         "recognition",
-        "Provides help",
+        "Can help",
         420,
         390,
         "M553 357 Q420 423 288 357",

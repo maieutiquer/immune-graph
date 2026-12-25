@@ -69,8 +69,13 @@ test("saved views are private and survive signing out and back in", async ({
   );
   expect(session?.httpOnly).toBe(true);
   expect(session?.sameSite).toBe("Lax");
+  await expect(
+    page.getByText(/server checks quiz answers without saving them/),
+  ).toBeVisible();
   await savePlace(page);
-  const saved = { user: { name: "Avery", email }, place };
+  const { sessionTag } = await readAccount(page);
+  expect(sessionTag).toMatch(/^[\w-]{43}$/);
+  const saved = { user: { name: "Avery", email }, place, sessionTag };
   await expect(readAccount(page)).resolves.toMatchObject(saved);
   const foreign = await page.request.post(endpoint, {
     headers: { Origin: "https://unrelated.invalid" },
@@ -78,8 +83,16 @@ test("saved views are private and survive signing out and back in", async ({
   });
   expect(foreign.status()).toBe(403);
   await expect(readAccount(page)).resolves.toMatchObject(saved);
-  const canonical = await page.request.post(endpoint, {
+  const missingTag = await page.request.post(endpoint, {
     headers: { Origin: new URL(page.url()).origin },
+    data: { place: "step=2" },
+  });
+  expect(missingTag.status()).toBe(412);
+  const canonical = await page.request.post(endpoint, {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Account-Session": sessionTag,
+    },
     data: {
       place: place + "&answer=1&token=private",
       userId: "different-account",
@@ -157,9 +170,10 @@ test("saved views are private and survive signing out and back in", async ({
   await expect(
     page.getByRole("dialog", { name: "Your account" }),
   ).toBeVisible();
+  expect((await readAccount(page)).sessionTag).not.toBe(sessionTag);
 });
 
-test("a second tab cannot save after the first tab signs out", async ({
+test("open dialogs cannot save after sign-out or an account switch", async ({
   page,
   context,
 }) => {
@@ -170,6 +184,11 @@ test("a second tab cannot save after the first tab signs out", async ({
   await second.getByRole("button", { name: "Account", exact: true }).click();
   const account = second.getByRole("dialog", { name: "Your account" });
   await expect(account).toBeVisible();
+  const third = await context.newPage();
+  await third.goto("/?step=3");
+  await third.getByRole("button", { name: "Account", exact: true }).click();
+  const stale = third.getByRole("dialog", { name: "Your account" });
+  await expect(stale.getByText("Riley")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
@@ -180,14 +199,30 @@ test("a second tab cannot save after the first tab signs out", async ({
   );
   await account.getByRole("button", { name: "Save my place" }).click();
   expect((await saving).status()).toBe(401);
-  await expect(account.getByRole("alert")).toContainText(
-    "couldn’t save your place",
-  );
-  await account.getByRole("button", { name: "Close" }).click();
+  const login = second.getByRole("dialog", { name: "Sign in" });
+  await expect(login.getByRole("alert")).toContainText("session changed");
+  await login.getByRole("button", { name: "Close" }).click();
   await expect(
     second.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(second).toHaveURL("/?step=4&view=anatomy");
+
+  const replacement = await createAccount(page, "Jordan");
+  await savePlace(page);
+  const switched = third.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === endpoint,
+  );
+  await stale.getByRole("button", { name: "Save my place" }).click();
+  expect((await switched).status()).toBe(412);
+  await expect(stale.getByRole("alert")).toContainText("session changed");
+  await expect(stale.getByText("Jordan")).toBeVisible();
+  await expect(readAccount(page)).resolves.toMatchObject({
+    user: { email: replacement.email },
+    place: "",
+  });
+  await expect(third).toHaveURL("/?step=3");
 });
 
 test("an unavailable account service leaves the atlas usable", async ({

@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -218,6 +220,22 @@ export function createServices(testMail?: Mail) {
   });
   return {
     auth,
+    // The cookie remains the only credential. Bind dialog actions to the
+    // session that opened it, even if another tab has since changed the cookie.
+    accountSession: async (request: Request, checkTag = true) => {
+      const active = await auth.api.getSession({ headers: request.headers });
+      if (!active) return null;
+      const sessionTag = createHmac("sha256", secret)
+        .update("immune-graph:account:v1:" + active.session.id)
+        .digest("base64url");
+      if (checkTag && request.headers.get("X-Account-Session") !== sessionTag)
+        return reply(null, 412);
+      return {
+        user: active.user,
+        createdAt: active.session.createdAt,
+        sessionTag,
+      };
+    },
     guard,
     db,
     pool,

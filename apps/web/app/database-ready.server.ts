@@ -1,0 +1,48 @@
+import { getColumns, getTableName } from "drizzle-orm";
+import type { Client, Pool } from "pg";
+
+import * as schema from "./schema.server.ts";
+
+const requiredColumns = JSON.stringify(
+  Object.values(schema).flatMap((table) =>
+    Object.values(getColumns(table)).map((column) => ({
+      tbl: getTableName(table),
+      col: column.name,
+      typ: column.getSQLType(),
+    })),
+  ),
+);
+
+// Migrations check the target role as the owner. Readiness checks the connected
+// role without reading account data or making any test writes.
+export async function databaseReady(client: Client | Pool, role?: string) {
+  const result = await client.query(
+    `
+    SELECT current_setting('server_version_num')::integer / 10000 = 19
+      AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb
+        OR r.rolbypassrls OR r.rolreplication)
+      AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid)
+      AND has_schema_privilege(r.oid, 'public', 'USAGE')
+      AND NOT has_schema_privilege(r.oid, 'public', 'CREATE')
+      AND NOT has_schema_privilege(r.oid, 'drizzle', 'USAGE')
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_to_recordset($2::jsonb) AS required(tbl name, col name, typ text)
+        LEFT JOIN pg_class c ON c.relnamespace = 'public'::regnamespace AND c.relname = required.tbl
+        LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = required.col AND NOT a.attisdropped
+        WHERE a.attname IS NULL OR c.relkind <> 'r'
+          OR format_type(a.atttypid, a.atttypmod) <> required.typ
+          OR NOT has_table_privilege(r.oid, c.oid, 'SELECT')
+          OR NOT has_table_privilege(r.oid, c.oid, 'INSERT')
+          OR NOT has_table_privilege(r.oid, c.oid, 'DELETE')
+          OR (c.relname <> 'passkey' AND NOT has_table_privilege(r.oid, c.oid, 'UPDATE'))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_attribute a
+        WHERE a.attrelid = 'public.passkey'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+          AND has_column_privilege(r.oid, a.attrelid, a.attnum, 'UPDATE') <> (a.attname = 'counter')
+      ) AS valid
+    FROM pg_roles r WHERE r.rolname = COALESCE($1::name, current_user)`,
+    [role, requiredColumns],
+  );
+  return result.rows[0]?.valid === true;
+}

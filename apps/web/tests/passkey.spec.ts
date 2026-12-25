@@ -76,15 +76,16 @@ test("enroll, sign in and revoke a discoverable passkey with a virtual authentic
   expect(authenticatorSelection.userVerification).toBe("required");
   expect(authenticatorSelection.residentKey).toBe("required");
   await expect(account.getByRole("status")).toContainText("Passkey added");
+  const { sessionTag } = await (await page.request.get("/api/account")).json();
   const keys = await page.request.get("/api/auth/passkey/list-user-passkeys", {
-    headers: { "Sec-Fetch-Site": "same-origin" },
+    headers: {
+      "Sec-Fetch-Site": "same-origin",
+      "X-Account-Session": sessionTag,
+    },
   });
   expect(keys.status()).toBe(200);
-  expect(Object.keys((await keys.json())[0]).sort()).toEqual([
-    "createdAt",
-    "id",
-    "label",
-  ]);
+  const [key] = await keys.json();
+  expect(Object.keys(key).sort()).toEqual(["createdAt", "id", "label"]);
   const signOut = account.getByRole("button", { name: "Sign out" });
   await signOut.click();
   const open = page.getByRole("button", { name: "Sign in", exact: true });
@@ -98,6 +99,31 @@ test("enroll, sign in and revoke a discoverable passkey with a virtual authentic
   expect(verification.status()).toBe(200);
   expect(Object.keys(await verification.json())).toEqual(["ok"]);
   await expect(account.getByText(email, { exact: true })).toBeVisible();
+  // Even a new session for the same user must reject stale dialog actions.
+  const headers = {
+    Origin: origin,
+    "Sec-Fetch-Site": "same-origin",
+    "X-Account-Session": sessionTag,
+  };
+  for (const path of ["list-user-passkeys", "generate-register-options"]) {
+    const stale = await page.request.get("/api/auth/passkey/" + path, {
+      headers,
+    });
+    expect(stale.status()).toBe(412);
+    expect(stale.headers()["set-cookie"]).toBeUndefined();
+  }
+  for (const [path, data] of [
+    ["passkey/verify-registration", { response: {} }],
+    ["passkey/delete-passkey", { id: key.id }],
+    ["sign-out", {}],
+  ] as const) {
+    const stale = await page.request.post("/api/auth/" + path, {
+      headers,
+      data,
+    });
+    expect(stale.status()).toBe(412);
+    expect(stale.headers()["set-cookie"]).toBeUndefined();
+  }
   await manage.click();
   const remove = account.getByRole("button", { name: "Remove", exact: true });
   await remove.click();

@@ -7,6 +7,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 
+import { databaseReady } from "../app/database-ready.server.ts";
+
 // These operator messages never contain SQL, connection strings or role secrets.
 class MigrationError extends Error {}
 
@@ -46,33 +48,6 @@ async function checkHistory(client: Client, folder: string) {
       "Migration history differs. Check the target and restore the original migrations.",
     );
   return true;
-}
-
-async function checkGrants(client: Client, role: string) {
-  const grants = await client.query(
-    `
-    SELECT has_schema_privilege($1::name, 'public', 'USAGE')
-      AND NOT has_schema_privilege($1::name, 'public', 'CREATE')
-      AND NOT has_schema_privilege($1::name, 'drizzle', 'USAGE')
-      AND NOT EXISTS (
-        SELECT 1 FROM pg_roles r WHERE r.rolname = $1 AND (
-          r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolbypassrls
-          OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid)
-        )
-      )
-      AND has_column_privilege($1::name, 'public.passkey', 'counter', 'UPDATE')
-      AND NOT has_column_privilege($1::name, 'public.passkey', 'publicKey', 'UPDATE')
-      AND bool_and(has_table_privilege($1::name, relation, permission)) AS valid
-    FROM unnest(ARRAY['public."user"', 'public.account', 'public.session',
-      'public.verification', 'public."rateLimit"', 'public.passkey']) AS relation
-    CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) AS permission
-    WHERE relation <> 'public.passkey' OR permission <> 'UPDATE'`,
-    [role],
-  );
-  if (!grants.rows[0].valid)
-    throw new MigrationError(
-      "Unexpected runtime permissions. Review the application role grants.",
-    );
 }
 
 async function migrate() {
@@ -176,7 +151,10 @@ async function migrate() {
           `GRANT SELECT, INSERT, UPDATE (counter), DELETE ON TABLE public.passkey TO ${role}`,
         );
       }
-      await checkGrants(client, role);
+      if (!(await databaseReady(client, role)))
+        throw new MigrationError(
+          "Unexpected runtime permissions or schema. Review the application role grants and tables.",
+        );
     });
     console.error("Drizzle migrations and account permissions are up to date.");
     if (mode !== "provision") return;

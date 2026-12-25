@@ -153,3 +153,21 @@ run "reject_untrusted_repository" {
   }
   expect_failures = [var.image]
 }
+
+run "verify_without_public_traffic" {
+  command = plan
+  variables {
+    preview = { serving = "immune-graph-00003-abc", tag = "verify-123-1" }
+  }
+  assert {
+    condition = (
+      length(google_cloud_run_v2_service.app.traffic) == 2 &&
+      google_cloud_run_v2_service.app.traffic[0].revision == var.preview.serving &&
+      google_cloud_run_v2_service.app.traffic[0].percent == 100 &&
+      google_cloud_run_v2_service.app.traffic[1].type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST" &&
+      google_cloud_run_v2_service.app.traffic[1].tag == var.preview.tag &&
+      google_cloud_run_v2_service.app.traffic[1].percent == 0
+    )
+    error_message = "Candidates must be reachable by tag without moving normal traffic."
+  }
+}
