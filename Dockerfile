@@ -27,6 +27,9 @@ COPY packages/ packages/
 COPY apps/web/ apps/web/
 RUN pnpm --filter web run build
 RUN pnpm --filter web deploy --prod --prefer-offline --frozen-lockfile --ignore-scripts /out
+# Local sources may be owner-only. Make the unbundled files readable by
+# the nonroot runtime without changing permissions on their directories.
+RUN chmod 0444 /out/package.json apps/web/server.mjs apps/web/app/origin.server.ts
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=runtime-files /runtime/ /
