@@ -15,12 +15,13 @@ export async function testResponses(origin, host, name) {
   /**
    * @param {string} path
    * @param {number} status
+   * @param {Record<string, string>} [extraHeaders]
    */
-  const request = async (path, status) => {
+  const request = async (path, status, extraHeaders) => {
     const response = await fetch(origin + path, {
       // The next environment reuses the loopback port after stopping this
       // container. Never carry a pooled socket across that boundary.
-      headers: { Connection: "close" },
+      headers: { Connection: "close", ...extraHeaders },
       signal: AbortSignal.timeout(15000),
       redirect: "manual",
     });
@@ -64,6 +65,17 @@ export async function testResponses(origin, host, name) {
     /max-age=31536000, immutable/,
   );
   await bundle.body?.cancel();
+  for (const view of ["network", "mechanism"]) {
+    const document = await request("/?view=" + view, 200);
+    assert.doesNotMatch(await document.text(), /<style\b|\sstyle=/);
+  }
+  const range = await request("/mark.svg", 416, { Range: "bytes=9999999-" });
+  assert.match(range.headers.get("content-range") ?? "", /^bytes \*\/\d+$/);
+  assert.equal(await range.text(), "");
+  const condition = await request("/mark.svg", 412, {
+    "If-Match": '"no-match"',
+  });
+  assert.equal(await condition.text(), "");
   const missing = await request("/missing", 404);
   await missing.body?.cancel();
   /** @type {Array<[string, number]>} */
