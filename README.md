@@ -45,38 +45,7 @@ codex mcp list
 
 ## Parallel worktrees
 
-Give each task its own [Git worktree](https://git-scm.com/docs/git-worktree) and branch. From the primary checkout, repeat this with a different task name in each terminal.
-
-```sh
-git fetch origin main
-git worktree add --no-track -b feat/atlas-search ../ir-search origin/main
-cd ../ir-search
-fnm use --install-if-missing "$(bash scripts/node-version.sh)"  # if using fnm
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Run [pnpm install in each checkout](https://pnpm.io/git-worktrees) even with the global virtual store. Keep `node_modules`, generated files and `.env.postgres` local to that checkout. [Turbo shares its cache](https://turborepo.dev/docs/reference/configuration#cachedir) across worktrees. Only run trusted code on the same machine.
-
-- **Codex** — Choose [Worktree](https://learn.chatgpt.com/docs/environments/git-worktrees) and select the [Immune Routes environment](.codex/environments/environment.toml). Its [setup script](https://learn.chatgpt.com/docs/environments/local-environment) installs locked dependencies. **Run** starts `pnpm dev`. Create a branch before pushing from a detached checkout.
-- **Claude Code** — Run [`claude --worktree atlas-search`](https://code.claude.com/docs/en/worktrees) from the primary checkout to create a worktree under `.claude/worktrees/`.
-- **Antigravity** — Start [`agy`](https://antigravity.google/docs/rules/) in the new directory. You can also launch `codex` or `claude` there. For [parallel Antigravity workers](https://antigravity.google/docs/dynamic-workflows), request isolated branch workspaces.
-- **Docker Sandboxes** — Create [worktrees inside a clone-mode or mountless sandbox](https://docs.docker.com/sandboxes-cli/workflows/git/). Mounting only a host worktree leaves its Git metadata inaccessible to the service scripts. For manual login, set a distinct `IR_DEV_PORT` and [publish the same port](https://docs.docker.com/sandboxes-cli/workflows/development/) on the host so the browser origin matches.
-
-Use the root pnpm commands below. They select the [Compose project](https://docs.docker.com/compose/how-tos/project-name/) for you. Raw Compose commands can target the primary database.
-
-| Resource | Primary checkout | Linked worktree |
-| --- | --- | --- |
-| `pnpm dev` | `localhost:5173` | Open the printed localhost URL. Set `IR_DEV_PORT` for a stable port. |
-| `pnpm db:up` | `immune-routes` on port 5433 | Separate project, credentials and volume with an automatic loopback port. `IR_POSTGRES_PORT` overrides it. |
-| `pnpm preview` after a build | `localhost:4173` | Automatic port unless you set `IR_PREVIEW_PORT`. |
-| `pnpm run test:container` | `immune-routes:local-amd64` | A tag per worktree. Leave `IMAGE` unset or choose a unique tag. |
-
-Use different values for any port overrides. Keep Google login on the primary origin unless the client allows your exact callback URL. Local cookie names vary by port to avoid overwriting sessions. Browsers still send localhost cookies across ports and share the passkey relying party. Use separate browser profiles for independent manual tests.
-
-Run `pnpm run check` and `pnpm run test:e2e` in each worktree. Run browser suites sequentially **within** a checkout because they write the same reports. Coordinate schema changes and rebase unmerged migrations onto the latest journal before merging. For [lockfile conflicts](https://pnpm.io/git), reconcile the manifests, run `pnpm install`, review the shared `pnpm-lock.yaml` and verify a frozen install.
-
-Stop Vite before `pnpm db:stop`. The data persists and the next `pnpm dev` discovers the current database port. Before discarding a linked worktree, run **`pnpm db:remove` inside it** if you want to delete its development database and volume. This command refuses the primary checkout. Removing or archiving a worktree first can leave its Docker volume behind without the ignored credentials. After saving your changes, remove a manually created worktree from the primary checkout with `git worktree remove ../ir-search`.
+Agents can run the app and browser tests concurrently in separate Git worktrees. Each gets its own PostgreSQL database, credentials, ports and container image tag. [Regression tests](./scripts/worktree.test.mjs) verify that cleanup stays within the assigned worktree.
 
 ## Architecture
 
