@@ -206,7 +206,8 @@ await test("auth throttles use shared atomic, private counters across instances"
   const { db, pool, baseURL } = createServices();
   t.after(() => pool.end());
   const secret = randomUUID();
-  const guards = [0, 1].map(() => createAuthGuard(db, secret, "staging", true));
+  const create = () => createAuthGuard(db, secret, "staging", true);
+  const guards = [create(), create()] as const;
   let now = Date.UTC(2026, 0, 1, 12);
   t.mock.method(Date, "now", () => now);
   const warnings = t.mock.method(console, "warn", () => {});
@@ -217,7 +218,7 @@ await test("auth throttles use shared atomic, private counters across instances"
     path = "email-otp/request-password-reset",
     ip = n,
   ) =>
-    guards[n % 2].guard(
+    (n % 2 ? guards[1] : guards[0]).guard(
       new Request(baseURL, {
         headers: { "x-forwarded-for": `192.0.2.${n}, 198.51.100.${ip}` },
       }),
@@ -247,7 +248,9 @@ await test("auth throttles use shared atomic, private counters across instances"
   // The above requests did not actually send mail. The complete staging
   // allowance must still be available, including under concurrent delivery.
   const deliveries = await Promise.all(
-    Array.from({ length: 24 }, (_, n) => guards[n % 2].reserveDelivery()),
+    Array.from({ length: 24 }, (_, n) =>
+      (n % 2 ? guards[1] : guards[0]).reserveDelivery("forget-password"),
+    ),
   );
   assert.equal(deliveries.filter((r) => !r).length, 20);
   assert.equal((await attempt(11, "other@example.org"))?.status, 429);
@@ -277,7 +280,8 @@ await test("auth throttles use shared atomic, private counters across instances"
   }
   for (const scope of ["ip", "destination", "global"])
     assert.ok(events.some((e) => e.scope === scope));
-  for (const event of events)
+  assert.equal(events.filter((e) => e.event === "auth_mail_reserve").length, 1);
+  for (const event of events.filter((e) => e.event !== "auth_mail_reserve"))
     assert.deepEqual(event, {
       severity: "WARNING",
       event: "auth_rate_limited",
@@ -382,5 +386,86 @@ await test("Google identity works without retaining OAuth tokens", async (t) => 
       [user.id],
     );
     assert.equal(rows.rowCount, 0);
+  }
+});
+
+await test("one network cannot exhaust daily mail and verification leaves room for resets", async (t) => {
+  assert.equal(process.env.APP_ENV, "local");
+  const { db, pool, baseURL } = createServices();
+  t.after(() => pool.end());
+  const secret = randomUUID();
+  const first = createAuthGuard(db, secret, "production", true);
+  const second = createAuthGuard(db, secret, "production", true);
+  let now = Date.UTC(2026, 0, 5);
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(console, "error", () => {});
+  t.mock.method(console, "warn", () => {});
+  let n = 0;
+  const send = (ip: number, path = "sign-up/email") => {
+    n++;
+    return (n % 2 ? first : second).guard(
+      new Request(baseURL, { headers: { "x-forwarded-for": "192.0.2." + ip } }),
+      path,
+      { email: "user" + n + "@example.org" },
+    );
+  };
+  for (let hour = 0; hour < 2; hour++) {
+    for (let i = 0; i < 10; i++) {
+      now += 60_000;
+      assert.equal(await send(1), undefined);
+    }
+    now += 60_000;
+    assert.equal(
+      (await send(1, "email-otp/request-password-reset"))?.status,
+      429,
+    );
+    now += 3600_000;
+  }
+  assert.equal((await send(1))?.status, 429);
+  assert.equal(await send(2), undefined);
+  const verify = await Promise.all(
+    Array.from({ length: 70 }, (_, i) =>
+      (i % 2 ? first : second).reserveDelivery("email-verification"),
+    ),
+  );
+  assert.equal(verify.filter((r) => !r).length, 60);
+  assert.equal((await send(2))?.status, 429);
+  assert.equal(await send(2, "email-otp/request-password-reset"), undefined);
+  const resets = await Promise.all(
+    Array.from({ length: 20 }, (_, i) =>
+      (i % 2 ? first : second).reserveDelivery("forget-password"),
+    ),
+  );
+  assert.equal(resets.filter((r) => !r).length, 15);
+  now += 86_400_000;
+  assert.equal(await send(1), undefined);
+});
+
+await test("opportunistic cleanup removes expired sessions and counters only", async (t) => {
+  assert.equal(process.env.TEST_DATABASE, "1");
+  const { db, pool, baseURL } = createServices();
+  t.after(() => pool.end());
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO "user" (id,name,email,"emailVerified") VALUES ($1,'Test',$2,true)`,
+    [id, id + "@example.org"],
+  );
+  await pool.query(
+    `INSERT INTO session (id,"userId",token,"updatedAt","expiresAt")
+    VALUES ($1,$1,$1,now(),now()-interval '1 minute'), ($2,$1,$2,now(),now()+interval '1 day')`,
+    [id, id + "-live"],
+  );
+  await pool.query(
+    `INSERT INTO "rateLimit" (id,key,count,"lastRequest") VALUES ($1,$1,1,1),($2,$2,1,$3)`,
+    [id, id + "-live", Date.now()],
+  );
+  const { guard } = createAuthGuard(db, randomUUID(), "local", false);
+  await guard(new Request(baseURL), "sign-out");
+  for (const table of ['"rateLimit"', "session"]) {
+    const rows = await pool.query(
+      `SELECT id FROM ${table} WHERE id IN ($1,$2)`,
+      [id, id + "-live"],
+    );
+    assert.deepEqual(rows.rows, [{ id: id + "-live" }]);
   }
 });

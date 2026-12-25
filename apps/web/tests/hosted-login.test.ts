@@ -148,7 +148,7 @@ for (const target of ["staging", "production"]) {
     const { auth, pool } = createServices();
     t.after(() => pool.end());
     // Stub the mail budget and delivery. Never contact Neon or Resend.
-    t.mock.method(pool, "query", async () => ({ rowCount: 1 }));
+    t.mock.method(pool, "query", async () => ({ rowCount: 1, rows: [[1]] }));
     const subjects: string[] = [];
     t.mock.method(
       globalThis,
@@ -253,7 +253,7 @@ await test("rejected and timed-out deliveries report only a fixed incident", asy
   });
   const { auth, pool } = createServices();
   t.after(() => pool.end());
-  t.mock.method(pool, "query", async () => ({ rowCount: 1 }));
+  t.mock.method(pool, "query", async () => ({ rowCount: 1, rows: [[1]] }));
   const plugin = auth.options.plugins.find((p) => p.id === "email-otp");
   assert.ok(plugin);
   const incidents = t.mock.method(console, "error", () => {});

@@ -46,7 +46,10 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (t) => [index("session_userId_idx").on(t.userId)],
+  (t) => [
+    index("session_userId_idx").on(t.userId),
+    index("session_expiry_idx").on(t.expiresAt),
+  ],
 );
 
 export const account = pgTable(
@@ -100,6 +103,7 @@ export const rateLimit = pgTable(
     lastRequest: bigint({ mode: "number" }).notNull(),
   },
   (t) => [
+    index("rate_limit_last_request_idx").on(t.lastRequest),
     check("rate_limit_count_nonnegative", sql`${t.count} >= 0`),
     check("rate_limit_time_nonnegative", sql`${t.lastRequest} >= 0`),
   ],

@@ -1,12 +1,12 @@
 import { createHmac } from "node:crypto";
 
 import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
-import { lt, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { reportIncident } from "./report.server.ts";
 import { reply } from "./response-headers.server.ts";
-import { rateLimit } from "./schema.server.ts";
+import { rateLimit, session } from "./schema.server.ts";
 
 const minute = 60_000;
 const day = 1440 * minute;
@@ -84,6 +84,9 @@ export function createAuthGuard(
   const blocked = new Map<string, number>();
   const globalBlocks = new Map<string, number>();
   const nextWarning = new Map<Scope, number>();
+  const staging = environment === "staging";
+  const dailyLimit = staging ? 20 : 75;
+  const verificationLimit = staging ? 16 : 60;
   let nextPrune = 0;
   let nextIncident = 0;
 
@@ -118,6 +121,7 @@ export function createAuthGuard(
     max: number,
     window = minute,
     amount = 1,
+    blockKey = group,
   ) {
     const now = Date.now();
     const start = now - (now % window);
@@ -125,12 +129,12 @@ export function createAuthGuard(
       .update("immune-routes:rate:v1:" + scope + ":" + group + ":" + value)
       .digest("hex");
     const cache = scope === "global" ? globalBlocks : blocked;
-    const cacheKey = scope === "global" ? group : key;
+    const cacheKey = scope === "global" ? blockKey : key;
     const until = cache.get(cacheKey);
     if (until && until > now) return denied(scope, until);
     // Better Auth's rateLimit table already has a unique key and DML grants.
     // Atomic conditional increments work across all Cloud Run instances.
-    const result = await db
+    const [result] = await db
       .insert(rateLimit)
       .values({
         id: crypto.randomUUID(),
@@ -145,8 +149,16 @@ export function createAuthGuard(
           lastRequest: sql`GREATEST(${rateLimit.lastRequest},excluded."lastRequest")`,
         },
         setWhere: sql`${rateLimit.lastRequest} < ${start} OR ${rateLimit.count} < ${max}`,
-      });
-    if (result.rowCount) return;
+      })
+      .returning({ count: rateLimit.count });
+    if (result) {
+      // Only the increment crossing the threshold emits an early warning.
+      if (group === "delivery" && amount && result.count === verificationLimit)
+        console.warn(
+          JSON.stringify({ severity: "WARNING", event: "auth_mail_reserve" }),
+        );
+      return;
+    }
     if (cache.size >= 1024) cache.clear();
     cache.set(cacheKey, start + window);
     return denied(scope, start + window);
@@ -154,14 +166,17 @@ export function createAuthGuard(
 
   // Check capacity before any account lookup. Debit the shared Resend budget
   // only at dispatch, so nonexistent recovery addresses cannot spend it.
-  const mailBudget = (amount: 0 | 1) =>
+  // Both purposes debit one atomic counter, but only resets may use the
+  // final fifth. A cached verification denial must never block recovery.
+  const mailBudget = (reset: boolean, amount: 0 | 1) =>
     consume(
       "global",
       "delivery",
       "",
-      environment === "staging" ? 20 : 75,
+      reset ? dailyLimit : verificationLimit,
       day,
       amount,
+      reset ? "delivery" : "verification",
     );
 
   async function guard(
@@ -179,6 +194,7 @@ export function createAuthGuard(
         "email-otp/send-verification-otp",
         "email-otp/request-password-reset",
       ].includes(path);
+    const reset = path === "email-otp/request-password-reset";
     const emailRoute = path.endsWith("/email") || path.startsWith("email-otp/");
     const group = !emailRoute
       ? "challenge"
@@ -193,13 +209,26 @@ export function createAuthGuard(
     if (emailRoute || challenge) {
       const until = Math.max(
         globalBlocks.get(group) ?? 0,
+        send && !reset ? (globalBlocks.get("verification") ?? 0) : 0,
         send ? (globalBlocks.get("delivery") ?? 0) : 0,
       );
       if (until > now) return denied("global", until);
     }
     if (now >= nextPrune) {
       nextPrune = now + 60 * minute;
-      await db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - day));
+      // Bound the work on a request. Skip locked rows rather than waiting
+      // on another instance updating a counter or refreshing a session.
+      await db.execute(sql`
+        WITH stale AS (
+          SELECT id FROM ${rateLimit} WHERE "lastRequest" < ${now - day}
+          ORDER BY "lastRequest" LIMIT 1000 FOR UPDATE SKIP LOCKED
+        ), pruned AS (
+          DELETE FROM ${rateLimit} WHERE id IN (SELECT id FROM stale)
+        )
+        DELETE FROM ${session} WHERE id IN (
+          SELECT id FROM ${session} WHERE "expiresAt" < now()
+          ORDER BY "expiresAt" LIMIT 500 FOR UPDATE SKIP LOCKED
+        )`);
     }
     const ip =
       environment === "local" ? "local" : clientNetwork(request.headers);
@@ -230,10 +259,20 @@ export function createAuthGuard(
         send ? 15 * minute : 5 * minute,
       ));
     if (limited) return limited;
+    if (send) {
+      const networkLimit =
+        (await consume("ip", "send-hour", ip, staging ? 6 : 10, 60 * minute)) ??
+        (await consume("ip", "send-day", ip, staging ? 10 : 20, day));
+      if (networkLimit) return networkLimit;
+    }
     // Bound password hashing even across rotating networks and addresses.
     const busy = await consume("global", group, "", send ? 30 : 120);
     if (busy || !send) return busy;
-    return mailBudget(0);
+    return mailBudget(reset, 0);
   }
-  return { guard, reserveDelivery: () => mailBudget(1) };
+  return {
+    guard,
+    reserveDelivery: (type: "email-verification" | "forget-password") =>
+      mailBudget(type === "forget-password", 1),
+  };
 }
