@@ -76,7 +76,7 @@ export async function handlePasskey(request: Request, path: string) {
     }
 
     const response = await auth.handler(request);
-    if (response.status >= 500) return unavailable();
+    if (response.status >= 500) return unavailable("passkey");
     if (!response.ok) return reply(null, response.status);
     // Expose public ceremony options, minimal key labels and HttpOnly cookies.
     // Never return the raw authentication session or credential records.
@@ -94,7 +94,7 @@ export async function handlePasskey(request: Request, path: string) {
     for (const cookie of response.headers.getSetCookie())
       result.headers.append("Set-Cookie", cookie);
     return result;
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable("passkey", error);
   }
 }

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { localDatabase } from "./local-db.mjs";
+import { testResponses } from "./test-response.mjs";
 import { freePort, worktreeId } from "./worktree.mjs";
 
 const image =
@@ -80,6 +81,7 @@ try {
       execFileSync(process.execPath, ["scripts/smoke.mjs", origin, host], {
         stdio: "inherit",
       });
+      await testResponses(origin, host, name);
       if (!host && process.argv.includes("--browser")) {
         execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
           stdio: "inherit",

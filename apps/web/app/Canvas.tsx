@@ -118,8 +118,7 @@ function Stage({
   return (
     <>
       <div
-        className="viewport"
-        style={zoom > 100 ? { cursor: "grab", touchAction: "none" } : undefined}
+        className={zoom > 100 ? "viewport zoomed" : "viewport"}
         onPointerDown={(e) => {
           // Capturing a pointer also redirects its click. Only pan from the
           // background, leaving both controls and their artwork interactive.
@@ -148,16 +147,13 @@ function Stage({
       >
         <div
           className="diagram"
-          style={{
-            transform:
-              "translate(" +
-              pan.x +
-              "px," +
-              pan.y +
-              "px) scale(" +
-              zoom / 100 +
-              ")",
-          }}
+          style={
+            zoom === 100
+              ? undefined
+              : {
+                  transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom / 100})`,
+                }
+          }
         >
           {view === "network" ? (
             <Network inspect={inspect} topic={topic} />

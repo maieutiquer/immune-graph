@@ -24,8 +24,11 @@ await test("concurrent readiness probes share one query and only successes are c
   assert.equal((await loader()).status, 200);
   assert.equal(queries.mock.callCount(), 1);
   now++;
+  const incidents = t.mock.method(console, "error", () => {});
   valid = false;
   assert.equal((await loader()).status, 503);
+  assert.equal(incidents.mock.callCount(), 1);
+  assert.match(incidents.mock.calls[0]?.arguments[0], /"operation":"schema"/);
   valid = true;
   assert.equal((await loader()).status, 200);
   assert.equal(queries.mock.callCount(), 3);

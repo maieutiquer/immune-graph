@@ -590,7 +590,8 @@ export default function Detail({ view, step, inspect }: DetailProps) {
   return (
     <svg
       viewBox="0 0 840 560"
-      style={{ width: "100%", height: "100%" }}
+      width="100%"
+      height="100%"
       role="group"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-desc`}
@@ -599,12 +600,6 @@ export default function Detail({ view, step, inspect }: DetailProps) {
       <desc id={`${id}-desc`}>
         {description} Schematic, not to scale. Select a label to inspect it.
       </desc>
-      <style>{`
-        .ir-callout, .ir-cell { outline: none; }
-        .ir-cell:is(:hover, :focus-visible) > circle { stroke: #eef4ff; stroke-width: 3; }
-        .ir-callout:is(:hover, :focus-visible) rect { stroke: #eef4ff; stroke-width: 2.5; stroke-opacity: 1; fill: #203350; }
-        .ir-callout:is(:hover, :focus-visible) path { stroke-width: 3; }
-      `}</style>
       <Definitions />
       <Scene inspect={inspect} />
     </svg>

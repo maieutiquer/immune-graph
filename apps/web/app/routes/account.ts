@@ -38,8 +38,8 @@ async function account(request: Request, save: boolean) {
       .where(eq(users.id, id));
     if (result.rowCount !== 1) return reply(null, 401);
     return reply({ ...data, place });
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable("account", error);
   }
 }
 

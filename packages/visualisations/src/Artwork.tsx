@@ -46,7 +46,7 @@ export function ArtworkProvider({ children }: { children: ReactNode }) {
         focusable="false"
         width={0}
         height={0}
-        style={{ position: "absolute" }}
+        className="ir-definitions"
       >
         <defs>
           {Object.entries(drawings).map(([name, { bounds, Shape }]) => (

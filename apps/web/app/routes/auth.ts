@@ -50,10 +50,11 @@ export async function loader(
           target.search = params.toString();
           headers.set("Location", target.href);
         }
-      } else if (response.status >= 500) reportIncident("auth_service_error");
+      } else if (response.status >= 500)
+        reportIncident("auth_service_error", "callback");
     }
-  } catch {
-    reportIncident("auth_service_error");
+  } catch (error) {
+    reportIncident("auth_service_error", "callback", error);
   }
   return new Response(null, { status: 302, headers });
 }
@@ -125,7 +126,7 @@ export async function action(
       if (!active) return reply(null, 401);
     }
     const response = await auth.handler(request);
-    if (response.status >= 500) return unavailable();
+    if (response.status >= 500) return unavailable("auth");
     if (!response.ok) return reply(null, response.status);
     if (path === "sign-in/social") {
       const result = new Response(response.body, response);
@@ -137,7 +138,7 @@ export async function action(
     for (const cookie of response.headers.getSetCookie())
       result.headers.append("Set-Cookie", cookie);
     return result;
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable("auth", error);
   }
 }

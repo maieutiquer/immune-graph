@@ -49,7 +49,7 @@ export default function App() {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <main style={{ maxWidth: "38rem", margin: "15vh auto", padding: "1.5rem" }}>
+    <main className="error-view">
       <h1>{missing ? "View not found" : "Couldn’t load the atlas"}</h1>
       <p>
         {missing
