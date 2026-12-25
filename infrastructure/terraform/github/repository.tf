@@ -1,5 +1,5 @@
 locals {
-  repository = "immune-graph"
+  repository = "immune-routes"
   owner_id   = 1476049
 }
 
@@ -8,6 +8,8 @@ locals {
 #trivy:ignore:GIT-0001
 resource "github_repository" "app" {
   name                   = local.repository
+  description            = "Immune Routes — an interactive immunology atlas built with React Router, PostgreSQL and Cloud Run."
+  homepage_url           = "https://www.immuneroutes.org/"
   visibility             = "public"
   has_issues             = true
   has_projects           = true
@@ -30,7 +32,7 @@ resource "github_repository" "app" {
   lifecycle {
     prevent_destroy = true
     postcondition {
-      condition     = self.repo_id == 1510116203 && self.full_name == "maieutiquer/immune-graph"
+      condition     = self.repo_id == 1510116203 && self.full_name == "maieutiquer/immune-routes"
       error_message = "The repository identity must match the one trusted by Cloud Run."
     }
   }

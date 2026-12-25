@@ -8,7 +8,7 @@ mock_provider "google" {
 
 variables {
   project_id           = "atlas-example"
-  github_repository    = "example/immune-graph"
+  github_repository    = "example/immune-routes"
   github_owner_id      = "1001"
   github_repository_id = "2002"
   first_deploy         = false
@@ -120,7 +120,7 @@ run "restricted_deployment" {
       "assertion.repository_owner_id == '1001'",
       "assertion.ref == 'refs/heads/main'",
       "assertion.event_name == 'workflow_dispatch'",
-      "assertion.workflow_ref == 'example/immune-graph/.github/workflows/deploy.yml@refs/heads/main'",
+      "assertion.workflow_ref == 'example/immune-routes/.github/workflows/deploy.yml@refs/heads/main'",
       "assertion.environment == 'production'",
     ])
     error_message = "Federation must be restricted to the approved production workflow."
@@ -141,8 +141,8 @@ run "restricted_deployment" {
   }
   assert {
     condition = (
-      output.public_host == "immuneroutes.org" &&
-      output.service_url == "https://immuneroutes.org" &&
+      output.public_host == "www.immuneroutes.org" &&
+      output.service_url == "https://www.immuneroutes.org" &&
       output.cloud_run_url == "https://immune-graph-123456789012.europe-west4.run.app" &&
       output.image_repository == "europe-west4-docker.pkg.dev/atlas-example/immune-graph/immune-graph" &&
       length(google_cloud_run_domain_mapping.app) == 0
@@ -177,12 +177,29 @@ run "restricted_deployment" {
       startswith(google_logging_project_exclusion.oauth_callback.filter, "${local.revision_filter} AND (") &&
       strcontains(google_logging_project_exclusion.oauth_callback.filter, "log_id(\"run.googleapis.com/requests\") AND httpRequest.requestUrl =~ \"^${local.oauth_query}\"") &&
       strcontains(google_logging_project_exclusion.oauth_callback.filter, "log_id(\"run.googleapis.com/stdout\") AND textPayload =~ \"^[A-Z]+ ${local.oauth_query}\"") &&
-      can(regex("^${local.oauth_query}", "https://immuneroutes.org/api/auth/callback/google?state=example")) &&
+      can(regex("^${local.oauth_query}", "https://www.immuneroutes.org/api/auth/callback/google?state=example")) &&
       can(regex("^[A-Z]+ ${local.oauth_query}", "GET /api/auth/callback/google?code=example 302 - - 40 ms")) &&
       !can(regex("^${local.oauth_query}", "/api/auth/callback/google")) &&
       !can(regex("^${local.oauth_query}", "/api/auth/sign-in/social?next=/api/auth/callback/google?"))
     )
     error_message = "Exclude only callback access entries with query data in this service's two access logs."
+  }
+}
+
+run "production_domains" {
+  command = plan
+  variables {
+    enable_domain_mapping = true
+  }
+  assert {
+    condition = (
+      google_cloud_run_domain_mapping.app[0].name == "immuneroutes.org" &&
+      google_cloud_run_domain_mapping.www[0].name == output.public_host &&
+      google_cloud_run_domain_mapping.www[0].spec[0].certificate_mode == "AUTOMATIC" &&
+      google_cloud_run_domain_mapping.www[0].spec[0].route_name == google_cloud_run_domain_mapping.app[0].spec[0].route_name &&
+      google_cloud_run_domain_mapping.www[0].deletion_policy == "PREVENT"
+    )
+    error_message = "Both production names must route to the same service with managed TLS."
   }
 }
 
@@ -196,6 +213,7 @@ run "staging_identity" {
   assert {
     condition = (
       output.service_url == "https://staging.immuneroutes.org" &&
+      length(google_cloud_run_domain_mapping.www) == 0 &&
       google_cloud_run_domain_mapping.app[0].name == "staging.immuneroutes.org" &&
       google_cloud_run_domain_mapping.app[0].metadata[0].namespace == "atlas-staging" &&
       google_cloud_run_domain_mapping.app[0].location == "europe-west4" &&

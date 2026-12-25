@@ -30,7 +30,7 @@ resource "google_logging_project_exclusion" "oauth_callback" {
 resource "google_monitoring_dashboard" "service" {
   depends_on = [google_project_service.api]
   dashboard_json = jsonencode({
-    displayName = "Immune Graph ${var.environment} (${var.region})"
+    displayName = "Immune Routes ${var.environment} (${var.region})"
     gridLayout = {
       columns = "2"
       widgets = [
@@ -142,7 +142,7 @@ resource "google_monitoring_notification_channel" "errors" {
   count        = nonsensitive(var.error_email != null) ? 1 : 0
   depends_on   = [google_project_service.api]
   project      = var.project_id
-  display_name = "Immune Graph ${var.environment} errors"
+  display_name = "Immune Routes ${var.environment} errors"
   type         = "email"
   labels       = { email_address = var.error_email }
   force_delete = false

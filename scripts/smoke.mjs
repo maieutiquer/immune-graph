@@ -1,5 +1,6 @@
 // Runs unmodified against a local image and the public Cloud Run URL.
 import assert from "node:assert/strict";
+import { get as httpGet } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const [target = "http://127.0.0.1:8080", publicHost] = process.argv.slice(2);
@@ -68,6 +69,30 @@ assert.equal(asset.status, 200);
 assert.match(asset.headers.get("content-type") ?? "", /^image\/svg\+xml/);
 await asset.body.cancel();
 
+// Node fetch replaces Host. Exercise the actual apex route with a local-only
+// HTTP connection so this never changes routing on a public smoke request.
+if (loopback && proxyHost === "www.immuneroutes.org") {
+  const path = "/?step=4&view=anatomy";
+  const redirect = await new Promise((resolve, reject) => {
+    httpGet(
+      new URL(path, url),
+      {
+        headers: { Host: "immuneroutes.org" },
+        signal: AbortSignal.timeout(15000),
+      },
+      resolve,
+    ).on("error", reject);
+  });
+  redirect.resume();
+  assert.equal(redirect.statusCode, 308);
+  assert.equal(redirect.headers.location, origin + path);
+  assert.equal(redirect.headers["cache-control"], "no-store");
+  assert.equal(
+    redirect.headers["strict-transport-security"],
+    "max-age=31536000",
+  );
+}
+
 function quiz(from, forwardedHost = proxyHost) {
   return get("/_.data?index&step=5", {
     method: "POST",
@@ -94,9 +119,10 @@ if (loopback) {
   const invalidOrigins = ["https://" + foreign];
   if (proxyHost)
     invalidOrigins.push(
-      proxyHost === "immuneroutes.org"
+      "https://immuneroutes.org",
+      proxyHost === "www.immuneroutes.org"
         ? "https://staging.immuneroutes.org"
-        : "https://immuneroutes.org",
+        : "https://www.immuneroutes.org",
       "http://" + proxyHost,
       url.origin,
       "",

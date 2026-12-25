@@ -304,7 +304,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       <header>
         <a className="brand" href="/">
           <img src="/mark.svg" alt="" width="34" height="34" />
-          Immune Graph
+          Immune Routes
         </a>
         <nav>{menu}</nav>
         <div className="tools">
@@ -528,7 +528,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             {
               search: "Search atlas",
               share: "Share this view",
-              help: "About Immune Graph",
+              help: "About Immune Routes",
               library: "Atlas library",
               journeys: "Guided journeys",
               menu: "Menu",

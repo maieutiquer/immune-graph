@@ -63,7 +63,7 @@ try {
   // credentials to tests. Exercise real database and browser flows locally.
   for (const [environment, host] of [
     ["staging", "staging.immuneroutes.org"],
-    ["production", "immuneroutes.org"],
+    ["production", "www.immuneroutes.org"],
     ["local", ""],
   ]) {
     // Docker may still be removing the previous --rm container after stop.

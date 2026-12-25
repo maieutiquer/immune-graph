@@ -23,7 +23,7 @@ const workspaces = packages.items
 const ids = new Map(workspaces.map(({ name }, i) => [name, `w${i}`]));
 const graph = [
   "flowchart LR",
-  "    accTitle: Immune Graph workspace dependencies",
+  "    accTitle: Immune Routes workspace dependencies",
 ];
 for (const [name, id] of ids) graph.push(`    ${id}["${name}"]`);
 for (const { name, dependencies, devDependencies } of workspaces) {

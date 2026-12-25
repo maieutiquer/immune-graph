@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const repo = "maieutiquer/immune-graph";
+const repo = "maieutiquer/immune-routes";
 const domain = "immuneroutes.org";
 const mac = process.argv.includes("--mac");
 const publicOnly = process.argv.includes("--public");
@@ -183,6 +183,7 @@ await check("Cloud Run routing and Google domain ownership", async () => {
       octets.map((n) => "216.239." + n + ".21").join() &&
     (await resolve6(domain)).sort().join() ===
       octets.map((n) => "2001:4860:4802:" + n + "::15").join() &&
+    (await resolveCname("www." + domain)).join() === "ghs.googlehosted.com" &&
     (await resolveCname("staging." + domain)).join() ===
       "ghs.googlehosted.com" &&
     (await txt(domain)).some(
@@ -217,23 +218,27 @@ await check(
   },
 );
 
+// Cloud Run upgrades HTTP on the same host before the app canonicalizes HTTPS.
 for (const protocol of ["https", "http"]) {
-  await check(
-    `${protocol} www preserves paths and queries in one permanent redirect`,
-    async () => {
-      const path = "/mark.svg?step=3&view=anatomy";
-      // Inspect the first hop without following an unexpected destination.
-      const response = await fetch(`${protocol}://www.${domain}${path}`, {
-        method: "HEAD",
-        redirect: "manual",
-        signal: AbortSignal.timeout(15000),
-      });
+  await check(`${protocol} apex shared links redirect safely`, async () => {
+    const path = "/?step=3&view=anatomy";
+    const response = await fetch(`${protocol}://${domain}${path}`, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+    });
+    const location = response.headers.get("location");
+    if (protocol === "http")
       return (
-        response.status === 301 &&
-        response.headers.get("location") === `https://${domain}${path}`
+        [301, 302, 307, 308].includes(response.status) &&
+        location === `https://${domain}${path}`
       );
-    },
-  );
+    return (
+      response.status === 308 &&
+      location === `https://www.${domain}${path}` &&
+      response.headers.get("strict-transport-security") === "max-age=31536000"
+    );
+  });
 }
 
 await check("Root SPF authorizes no senders", async () => {
@@ -250,7 +255,7 @@ const identities = [
 const references = new Map();
 for (const target of ["staging", "production"]) {
   const production = target === "production";
-  const host = production ? domain : "staging." + domain;
+  const host = production ? "www." + domain : "staging." + domain;
   const path = "/environments/" + target;
   await check(
     target + " main-only deployment and reviewer policy",

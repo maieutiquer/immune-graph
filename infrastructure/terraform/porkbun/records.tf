@@ -8,6 +8,7 @@ locals {
       subdomain = "", type = "AAAA", content = "2001:4860:4802:${n}::15"
     } },
     {
+      www              = { subdomain = "www", type = "CNAME", content = "ghs.googlehosted.com" }
       staging          = { subdomain = "staging", type = "CNAME", content = "ghs.googlehosted.com" }
       rsend_production = { subdomain = "rsend.auth", type = "CNAME", content = "rsend-euw1.forge.rmta.net" }
       rsend_staging    = { subdomain = "rsend.staging-auth", type = "CNAME", content = "rsend-euw1.forge.rmta.net" }

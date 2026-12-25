@@ -35,7 +35,7 @@ export const authFields = {
 export function passkeyPlugin(baseURL: string) {
   const url = new URL(baseURL);
   return passkey({
-    rpName: "Immune Graph",
+    rpName: "Immune Routes",
     rpID: url.hostname,
     origin: url.origin,
     registration: { requireSession: true },

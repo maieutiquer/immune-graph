@@ -333,7 +333,7 @@ function Credentials({
         {create
           ? "Already have an account?"
           : login
-            ? "New to Immune Graph?"
+            ? "New to Immune Routes?"
             : ""}{" "}
         <button
           disabled={busy}

@@ -1,5 +1,5 @@
 {
-  "name": "immune-graph",
+  "name": "immune-routes",
   "private": true,
   "scripts": {
     "build": "turbo run build",

@@ -13,6 +13,7 @@ import {
   ServerRouter,
 } from "react-router";
 
+import { redirectApexDocument } from "./redirect.server";
 import { reportIncident } from "./report.server";
 import { setResponseHeaders } from "./response-headers.server";
 
@@ -36,6 +37,9 @@ export default function handleRequest(
   responseHeaders: Headers,
   routerContext: EntryContext,
 ) {
+  const redirect = redirectApexDocument(request);
+  if (redirect) return redirect;
+
   const nonce = randomBytes(18).toString("base64");
   if (import.meta.env.PROD) {
     responseHeaders.set(

@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [staging.immuneroutes.org, immuneroutes.org]
+        host: [staging.immuneroutes.org, www.immuneroutes.org]
     steps:
       - name: Check HTTPS and response without following redirects
         env:

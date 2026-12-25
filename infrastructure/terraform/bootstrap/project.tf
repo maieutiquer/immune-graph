@@ -34,7 +34,7 @@ data "google_project" "target" {
 locals {
   name             = "immune-graph"
   host_label       = "${local.name}-${data.google_project.target.number}"
-  public_host      = var.environment == "production" ? "immuneroutes.org" : "staging.immuneroutes.org"
+  public_host      = var.environment == "production" ? "www.immuneroutes.org" : "staging.immuneroutes.org"
   image_repository = "${var.region}-docker.pkg.dev/${var.project_id}/${local.name}/${local.name}"
 }
 
@@ -121,7 +121,7 @@ resource "google_billing_budget" "project" {
   count           = var.billing_account == null ? 0 : 1
   depends_on      = [google_project_service.api]
   billing_account = var.billing_account
-  display_name    = "Immune Graph (${var.project_id})"
+  display_name    = "Immune Routes (${var.project_id})"
   budget_filter {
     projects = ["projects/${data.google_project.target.number}"]
   }
