@@ -30,11 +30,13 @@ import {
 
 import { Account } from "../Account";
 import { Canvas } from "../Canvas";
+import { requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
 import {
   answers,
   type AtlasState,
   defaultScene,
+  journeyStep,
   linkState,
   readState,
   steps,
@@ -62,13 +64,16 @@ export async function action({ request }: Route.ActionArgs) {
     throw new Response("Bad Request", { status: 400 });
   if (
     request.method !== "POST" ||
-    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
       "application/x-www-form-urlencoded"
   )
     return { correct: false, text: "Use the quiz form to submit an answer." };
   const answer = await readQuizAnswer(request);
   if (answer === "1")
-    return { correct: true, text: entries.comparison.description };
+    return {
+      correct: true,
+      text: requiredItem(entries, "comparison").description,
+    };
   if (answer === "0")
     return {
       correct: false,
@@ -178,7 +183,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const state = readState(params, catalog);
   const { step, view, topic } = state;
-  const current = steps[step - 1];
+  const current = journeyStep(step);
   const [panel, setPanel] = useState<Panel>(() =>
     loaderData.accountsEnabled && params.has("error") && !state.evidence
       ? "account"
@@ -208,7 +213,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     change({
       step: n,
       scene: defaultScene(n),
-      view: steps[n - 1].view,
+      view: journeyStep(n).view,
       topic: "",
     });
   };
@@ -226,7 +231,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const sceneVisible = anatomy
     ? view === "anatomy"
     : view === "mechanism" && state.scene === targetScene;
-  const ids = selected ? related[topic] : current.items;
+  const ids = selected ? requiredItem(related, topic) : current.items;
   const alternateView =
     view !== current.view ||
     (view === "mechanism" && state.scene !== defaultScene(step));
@@ -252,16 +257,18 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               : []),
             contextTopic,
           ]
-      ).flatMap((id) => catalog[id].claims),
+      ).flatMap((id) => requiredItem(catalog, id).claims),
     ),
   ];
   const last = step === steps.length;
   const query = normalizeLabel(filter);
-  const matching = Object.keys(catalog).filter((id) =>
-    [catalog[id].title, catalog[id].kind, ...catalog[id].aliases].some((s) =>
-      normalizeLabel(s).includes(query),
-    ),
-  );
+  const matching = Object.entries(catalog)
+    .filter(([, entry]) =>
+      [entry.title, entry.kind, ...entry.aliases].some((s) =>
+        normalizeLabel(s).includes(query),
+      ),
+    )
+    .map(([id]) => id);
   useEffect(() => {
     body.current?.scrollTo(0, 0);
   }, [step, topic, view]);
@@ -408,18 +415,19 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 <>
                   {alternateView && !selected && (
                     <h3 className="context-heading">
-                      {catalog[contextTopic].title}
+                      {requiredItem(catalog, contextTopic).title}
                     </h3>
                   )}
                   <p>
                     {selected?.description ||
                       (alternateView
-                        ? catalog[contextTopic].description
+                        ? requiredItem(catalog, contextTopic).description
                         : step === 1
                           ? "How do a B cell and a helper T cell work together? Follow one protein to find out."
                           : step === 4
-                            ? catalog.comparison.description
-                            : catalog[current.concepts[0]].description)}
+                            ? requiredItem(catalog, "comparison").description
+                            : requiredItem(catalog, current.concepts[0])
+                                .description)}
                   </p>
                   {selected && !sceneVisible && (
                     <button
@@ -506,7 +514,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         >
           <p>Source passages checked. Independent scientific review pending.</p>
           {refs.map((id) => {
-            const c = evidence[id];
+            const c = requiredItem(evidence, id);
             return (
               <article key={id}>
                 <div className="eyebrow">{id}</div>

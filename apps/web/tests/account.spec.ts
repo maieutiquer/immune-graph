@@ -123,6 +123,7 @@ test("saved views are private and survive signing out and back in", async ({
     passkeys: true,
   });
 
+  if (!baseURL) throw new Error("Missing test origin");
   const otherSession = await browser.newContext({ baseURL, viewport });
   try {
     const other = await otherSession.newPage();

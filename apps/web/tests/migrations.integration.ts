@@ -189,7 +189,7 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
       "ALTER TABLE verification RENAME TO missing",
       "ALTER TABLE missing RENAME TO verification",
     ],
-  ]) {
+  ] as const) {
     await t.test(`readiness and migration reject ${change}`, async () => {
       await operator.query(change);
       now += 2000; // Expire the last healthy probe before checking drift.
