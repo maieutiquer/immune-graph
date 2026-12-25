@@ -149,6 +149,8 @@ jobs:
             echo "::error::The runtime, CI and pinned Dockerfile version must agree."
             exit 1
           }
+      - name: Install Playwright engines for Firefox and mobile WebKit navigation
+        run: pnpm --filter web exec playwright install --with-deps firefox webkit
       - name: Run smoke checks and Playwright against this image and disposable Postgres
         env:
           SKIP_BUILD: 'true'

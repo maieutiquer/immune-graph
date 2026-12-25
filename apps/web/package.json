@@ -40,6 +40,7 @@
     "react-router": "8.5.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
     "@react-router/dev": "8.5.5",
     "@repo/typescript-config": "workspace:*",
