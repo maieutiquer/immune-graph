@@ -122,13 +122,43 @@ RESTORE
   echo "$today $target restore verified on PostgreSQL 19"
 }
 
+# A failed or interrupted replacement must finish under its original UTC
+# filename before a newer archive becomes the latest iCloud refresh candidate.
+upload="$dir/before-cutover/upload"
+finish_upload() {
+  local name expected actual
+  read -r name expected < "$upload"
+  [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.dump\.age$ && "$expected" =~ ^[a-f0-9]{64}$ ]]
+  archive="$dir/$name"
+  if [[ -s "$pending" ]]; then
+    actual=$(shasum -a 256 < "$pending")
+    [[ "${actual%% *}" == "$expected" ]]
+    rm -f "$dir/icloud.verified"
+    mv "$pending" "$archive"
+  fi
+  actual=$(shasum -a 256 < "$archive")
+  [[ "${actual%% *}" == "$expected" ]]
+  sync_icloud "$name" "$expected"
+  if [[ "$name" == "$today.dump.age" ]]; then
+    mv -f "$reader" "$dir/reader.age"
+  fi
+  rm -f "$upload"
+  archive="$dir/$today.dump.age"
+}
+
 case "$mode" in
   verify) drill "${3:?archive required}"; exit ;;
   daily)
     # Retry a pending upload even when today's verified dump already exists.
     if [[ -s "$archive" ]]; then sync_icloud; exit 0; fi
     ;;
-  refresh|retarget) ;;
+  refresh) ;;
+  retarget)
+    if [[ -e "$upload" ]]; then
+      finish_upload
+      if [[ ! -e "$reader" ]]; then exit 0; fi
+    fi
+    ;;
   *) exit 2 ;;
 esac
 docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exit 1; }
@@ -152,12 +182,11 @@ fi
 digest=$(shasum -a 256 < "$pending")
 drill "$pending"
 if [[ "$mode" == retarget ]]; then
-  # The old reader and same-day archive were saved before provisioning.
-  # Never attach yesterday's upload receipt to new bytes or reuse a pending export.
-  rm -f "$dir/icloud.verified"
-  mv "$pending" "$archive"
-  sync_icloud "${archive##*/}" "${digest%% *}"
-  mv -f "$reader" "$dir/reader.age"
+  # Journal only the verified replacement before changing the daily slot.
+  printf '%s %s\n' "${archive##*/}" "${digest%% *}" > "$upload.new"
+  mv "$upload.new" "$upload"
+  finish_upload
+  [[ ! -e "$reader" ]]
   exit 0
 fi
 mv "$pending" "$archive"

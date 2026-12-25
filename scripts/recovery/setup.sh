@@ -53,7 +53,11 @@ case "${2:-}" in
     for file in "$dir/reader.age" "$dir"/????-??-??.dump.age "$dir/unverified.dump.age" "$dir/icloud.verified"; do
       if [[ -f "$file" ]]; then ln "$file" "$dir/before-cutover/"; fi
     done
-    node apps/web/scripts/backup-role.ts "$target" "$recipient" retarget "$dir" > "$dir/reader.pending"
+    staged=$(mktemp "$dir/.reader.XXXXXXXX")
+    trap 'rm -f "$staged"' EXIT
+    node apps/web/scripts/backup-role.ts "$target" "$recipient" retarget "$dir" > "$staged"
+    [[ -s "$staged" ]] || exit 1
+    mv "$staged" "$dir/reader.pending"
     /bin/bash "$root/backup.sh" "$target" retarget
     /bin/bash "$0" "$target" enable
     ;;

@@ -112,8 +112,8 @@ grep -Fq "Missing account table data" "$work/error"
 
 # A same-day cutover must not reuse either the previous day's reader or the
 # already-verified dump. Use a second database and a reader absent at first.
-docker exec "$db" createdb -U postgres -T postgres neondb
-docker exec -i "$db" psql -X -U postgres -d neondb -v ON_ERROR_STOP=1 <<'SQL'
+command docker exec "$db" createdb -U postgres -T postgres neondb
+command docker exec -i "$db" psql -X -U postgres -d neondb -v ON_ERROR_STOP=1 <<'SQL'
 CREATE ROLE immune_routes_backup_staging LOGIN NOINHERIT;
 GRANT USAGE ON SCHEMA public TO immune_routes_backup_staging;
 GRANT SELECT ON "user",account,passkey TO immune_routes_backup_staging;
@@ -133,6 +133,9 @@ docker() {
   fi
 }
 export -f docker
+date() { if [[ "$*" == "-u +%F" ]]; then echo "$FIXTURE_DAY"; else command date "$@"; fi; }
+export -f date
+export FIXTURE_DAY=2026-12-30
 today=$(date -u +%F)
 archive="$dir/$today.dump.age"
 mkdir "$dir/before-cutover"
@@ -154,12 +157,25 @@ if bash "$work/backup.sh" staging retarget; then exit 1; fi
 cmp "$dir/reader.age" "$dir/before-cutover/reader.age"
 [[ ! -e "$dir/icloud.verified" ]]
 if bash "$work/backup.sh" staging daily; then exit 1; fi
-printf '%s\n' '#!/bin/sh' 'test "$#" = 3' > "$work/icloud"
+# Retry on the next UTC day. iCloud only accepts replacement of the latest
+# dated file, so the prior day's bytes must finish uploading first.
+export FIXTURE_DAY=2026-12-31
+cat > "$work/icloud" <<'STUB'
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/$1"
+days=(????-??-??.dump.age)
+[[ "$#" == 3 && "$2" == "${days[${#days[@]}-1]}" ]]
+digest=$(shasum -a 256 < "$2")
+[[ "$3" == "${digest%% *}" ]]
+echo "$2" >> uploads
+STUB
 bash "$work/backup.sh" staging retarget
+[[ $(< "$dir/uploads") == $'2026-12-30.dump.age\n2026-12-31.dump.age' ]]
 cmp "$dir/reader.age" "$work/replacement"
 cmp "$dir/before-cutover/$today.dump.age" "$work/current.dump"
-[[ ! -e "$dir/reader.pending" && $(< "$dir/icloud.verified") = "$today.dump.age" ]]
-unset -f docker
+[[ ! -e "$dir/reader.pending" && $(< "$dir/icloud.verified") = "$FIXTURE_DAY.dump.age" ]]
+unset -f docker date
 
 # Restore the selected rows, check the exact replacement marker, then rehearse
 # post-snapshot deletions and revocations on an isolated whole-database restore.
@@ -197,4 +213,4 @@ DO $$ BEGIN
   THEN RAISE EXCEPTION 'Recovery reconciliation failed'; END IF;
 END $$;
 SQL
-} | docker exec -i "$db" psql -X -1 -U postgres -v ON_ERROR_STOP=1
+} | docker exec -i "$db" psql -X -1 -U immune_routes_app -d postgres -v ON_ERROR_STOP=1
