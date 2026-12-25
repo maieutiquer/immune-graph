@@ -8,7 +8,7 @@ target=${1:-}
 case "$target" in staging|production) ;; *) exit 2 ;; esac
 dir="$root/$target"
 image=$(cat "$root/postgres.image")
-[[ "$image" =~ ^postgres:18-alpine@sha256:[a-f0-9]{64}$ ]]
+[[ "$image" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
 key="$dir/identity.txt"
 today=$(date -u +%F)
 archive="$dir/$today.dump.age"
@@ -23,6 +23,7 @@ decrypt() { "$root/age" -d -i "$key" "$1"; }
 
 # Never connect a restore test to a network, reuse a volume or output account rows.
 drill() {
+  local version
   db=$(docker run -d --rm --network none --log-driver none --read-only \
     --security-opt no-new-privileges --tmpfs /var/lib/postgresql:rw,nosuid,size=384m \
     --tmpfs /var/run/postgresql --tmpfs /tmp -e POSTGRES_HOST_AUTH_METHOD=trust "$image")
@@ -30,25 +31,24 @@ drill() {
     if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
     sleep 1
   done
+  version=$(docker exec "$db" psql -XAt -U postgres -c 'SHOW server_version_num')
+  [[ "$version" =~ ^19[0-9]{4}$ ]] || { echo "Expected PostgreSQL 19 restore target." >&2; exit 1; }
   decrypt "$1" | docker exec -i "$db" pg_restore -U postgres -d postgres \
     --exit-on-error --no-owner --no-acl --single-transaction 2>/dev/null
   docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
     'SELECT id, "savedPlace" FROM public."user" LIMIT 0;
      SELECT "userId" FROM public.account LIMIT 0;' >/dev/null
-  if [[ "$2" == current ]]; then
-    docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
-      'SELECT "userId", "credentialID", counter FROM public.passkey LIMIT 0;' >/dev/null
-  fi
-  echo "$today $target restore verified"
+  docker exec "$db" psql -X -U postgres -v ON_ERROR_STOP=1 -c \
+    'SELECT "userId", "credentialID", counter FROM public.passkey LIMIT 0;' >/dev/null
+  echo "$today $target restore verified on PostgreSQL 19"
 }
 
 case "${2:-daily}" in
-  verify) drill "${3:?archive required}" current; exit ;;
-  pre-migration) archive="$dir/pre-migration.dump.age"; schema=legacy ;;
-  daily) schema=current ;;
+  verify) drill "${3:?archive required}"; exit ;;
+  daily) [[ ! -s "$archive" ]] || exit 0 ;;
+  refresh) ;;
   *) exit 2 ;;
 esac
-[[ ! -s "$archive" ]] || exit 0
 docker info >/dev/null 2>&1 || { echo "Docker unavailable. Will retry." >&2; exit 1; }
 scratch=$(mktemp "$dir/.partial.XXXXXXXX")
 recipient=$("$root/age-keygen" -y "$key")
@@ -62,16 +62,21 @@ decrypt "$dir/reader.age" |
       export PGHOST PGDATABASE PGUSER PGPASSWORD PGSSLMODE=verify-full PGSSLROOTCERT=system
       export PGCHANNELBINDING=require PGCONNECT_TIMEOUT=15 PGOPTIONS="-c statement_timeout=90000"
       case "$PGHOST" in *.neon.tech) ;; *) exit 1 ;; esac
+      version=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SHOW server_version_num" 2>/dev/null) ||
+        { echo "Backup source check failed." >&2; exit 1; }
+      case "$version" in
+        19[0-9][0-9][0-9][0-9]) ;;
+        *) echo "Expected PostgreSQL 19 backup source." >&2; exit 1 ;;
+      esac
       # Keep daily exports comfortably within the free network allowance.
-      size=$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT pg_database_size(current_database())")
+      size=$(psql -XAt -w -v ON_ERROR_STOP=1 -c "SELECT pg_database_size(current_database())" 2>/dev/null)
       [ "$size" -le 67108864 ] || { echo "Database over 64 MiB. Review transfer budget." >&2; exit 1; }
-      schema="$1"
-      set -- --table=public.user --table=public.account
-      if [ "$schema" = current ]; then set -- "$@" --table=public.passkey; fi
-      exec pg_dump --no-password --format=custom --no-owner --no-privileges --strict-names "$@"
-    ' backup "$schema" |
+      pg_dump --no-password --format=custom --no-owner --no-privileges --strict-names --quote-all-identifiers \
+        --table=public.user --table=public.account --table=public.passkey 2>/dev/null ||
+        { echo "Account export failed." >&2; exit 1; }
+    ' |
   "$root/age" -r "$recipient" > "$scratch"
-drill "$scratch" "$schema"
+drill "$scratch"
 mv "$scratch" "$archive"
 scratch=
 # Retain seven successfully tested daily exports. Never prune after a failed drill.

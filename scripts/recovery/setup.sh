@@ -9,15 +9,33 @@ root="$HOME/Library/Application Support/Immune Graph/Recovery"
 dir="$root/$target"
 label="org.immuneroutes.recovery.$target"
 plist="$HOME/Library/LaunchAgents/$label.plist"
+
+# Both jobs run the installed copy, independent of checkouts or branch changes.
+install_tools() {
+  local img
+  img=$(IG_POSTGRES_PASSWORD=unused docker compose config --images db)
+  [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]]
+  docker run --rm --network none --read-only --cap-drop ALL --user postgres \
+    --security-opt no-new-privileges "$img" sh -ec '
+      pg_dump --version | grep -q "PostgreSQL) 19\."
+      pg_restore --version | grep -q "PostgreSQL) 19\."
+    '
+  install -m 700 scripts/recovery/backup.sh "$root/.backup.sh.new"
+  printf '%s\n' "$img" > "$root/.postgres.image.new"
+  mv -f "$root/.postgres.image.new" "$root/postgres.image"
+  mv -f "$root/.backup.sh.new" "$root/backup.sh"
+}
+
 case "${2:-}" in
+  update-tools)
+    [[ -x "$root/age" && -x "$root/age-keygen" && -s "$dir/reader.age" ]]
+    install_tools
+    ;;
   prepare)
     [[ ! -t 0 ]]
     mkdir -p "$dir"
-    img=$(IG_POSTGRES_PASSWORD=unused docker compose config --images db)
-    [[ "$img" =~ ^postgres:18-alpine@sha256:[a-f0-9]{64}$ ]]
-    printf '%s\n' "$img" > "$root/postgres.image"
-    # Launch only reviewed copies outside the repository, even during branch changes.
-    install -m 700 "$(command -v age)" "$(command -v age-keygen)" scripts/recovery/backup.sh "$root/"
+    install_tools
+    install -m 700 "$(command -v age)" "$(command -v age-keygen)" "$root/"
     if [[ ! -e "$dir/identity.txt" ]]; then
       [[ ! -e "$dir/reader.age" ]]
       "$root/age-keygen" -o "$dir/identity.txt" 2>/dev/null
@@ -53,5 +71,5 @@ PY
     launchctl bootstrap "$domain" "$plist"
     launchctl print "$domain/$label" >/dev/null
     ;;
-  *) echo "Use staging|production followed by prepare|enable" >&2; exit 2 ;;
+  *) echo "Use staging|production followed by prepare|enable|update-tools" >&2; exit 2 ;;
 esac
