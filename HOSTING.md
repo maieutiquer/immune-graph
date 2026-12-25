@@ -21,6 +21,8 @@ flowchart TD
 
 ## Security review
 
+See the [threat model](./docs/threat-model.md) for trust boundaries, tests and remaining risks.
+
 | What to inspect | How to verify it |
 | --- | --- |
 | Public routing, headers, mail DNS, signed delegation and GitHub policy | Run `node scripts/check-security.mjs --public` or inspect [Availability](https://github.com/maieutiquer/immune-routes/actions/workflows/availability.yml). The hourly probe calls [health](https://www.immuneroutes.org/health). The daily and manual runs also exercise [readiness](https://www.immuneroutes.org/readyz) and public drift checks. |
@@ -99,7 +101,7 @@ On 25 December 2026, Gmail reported SPF, DKIM and DMARC passes on one delivered 
 
 ## Account data and recovery
 
-Use the [operator runbook](./docs/operations.md) for incident triage, credential rotation, recovery rehearsals and private Terraform state.
+Use the [operator runbook](./docs/operations.md) for incident triage, credential rotation, recovery rehearsals and private Terraform state. Complete the [paid launch checklist](./docs/launch.md) before accepting subscriptions.
 
 - [Better Auth](./apps/web/app/auth.server.ts) keeps session credentials in HttpOnly cookies. Hosted password flows require verification and store hashed one-time codes. Passkey management requires a recent session. Account-bound actions check the session that opened the dialog. New account writes discard unused Google tokens. These changes do not retroactively erase older backups.
 - [Rate limits](./apps/web/app/auth-guard.server.ts) use shared database counters and keyed identifiers. The app bounds requests before decoding them, including streamed bodies. Mail requests share fixed network windows across signup, resend and recovery. Production allows 10 per hour and 20 per UTC day per network, staging 6 and 10. Large shared networks may hit these limits. Actual deliveries share a daily counter (75 production, 20 staging). Only resets may spend the final fifth. The transition emits `auth_mail_reserve`, and the last reservation emits `auth_mail_exhausted`. Each instance prunes up to 1,000 stale counters and 500 expired sessions on the first guarded request per hour. Limits are 1 KiB for the quiz, 8 KiB for account JSON and 64 KiB for passkey submissions. [Browser regressions](./apps/web/tests) exercise cancellation, account switching, privacy, navigation and keyboard use.
