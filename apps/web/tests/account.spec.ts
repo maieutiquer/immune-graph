@@ -261,6 +261,20 @@ test("an unavailable account service leaves the atlas usable", async ({
   ).toBeVisible();
 });
 
+test("common passwords get actionable feedback before signup", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create account" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Sam");
+  await dialog.getByLabel("Email", { exact: true }).fill("sam@example.org");
+  await dialog.getByLabel("Password", { exact: true }).fill("PasswordPassword");
+  await dialog.getByRole("button", { name: "Create account" }).click();
+  await expect(dialog.getByText(/too easy to guess/)).toBeVisible();
+});
+
 test("signup instructions work for a new or existing address", async ({
   page,
 }) => {

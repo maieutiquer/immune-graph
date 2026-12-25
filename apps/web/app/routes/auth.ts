@@ -10,6 +10,7 @@ import {
 import { linkState, readState } from "../journey.ts";
 import { hostedOrigin } from "../origin.server.ts";
 import { handlePasskey } from "../passkey.server.ts";
+import { commonPassword, passwordRequest } from "../password.server.ts";
 import { reportIncident } from "../report.server.ts";
 import { setResponseHeaders } from "../response-headers.server.ts";
 import type { Route } from "./+types/auth";
@@ -118,6 +119,18 @@ export async function action(
         body.disableRedirect !== true)
     )
       return reply(null, 400);
+    const choosingPassword =
+      path === "sign-up/email" || path === "email-otp/reset-password";
+    if (
+      choosingPassword &&
+      typeof body.password === "string" &&
+      typeof body.email === "string" &&
+      commonPassword(body.password, body.email)
+    ) {
+      const rejected = reply(null, 422);
+      rejected.headers.set("X-Password-Rejected", "common");
+      return rejected;
+    }
     const blocked = await guard(request, path, body);
     if (blocked) return blocked;
     if (path === "sign-out") {
@@ -125,7 +138,17 @@ export async function action(
       if (active instanceof Response) return active;
       if (!active) return reply(null, 401);
     }
-    const response = await auth.handler(request);
+    const response =
+      choosingPassword || path === "sign-in/email"
+        ? await passwordRequest(() => auth.handler(request))
+        : await auth.handler(request);
+    if (response.status === 429) {
+      const result = reply(null, 429);
+      const retry = response.headers.get("Retry-After");
+      if (retry && /^\d+$/.test(retry))
+        result.headers.set("Retry-After", retry);
+      return result;
+    }
     if (response.status >= 500) return unavailable("auth");
     if (!response.ok) return reply(null, response.status);
     if (path === "sign-in/social") {

@@ -252,7 +252,42 @@ for (const target of ["staging", "production"]) {
         emailService: false,
       });
       assert.equal(single.auth.options.emailAndPassword.enabled, false);
-      assert.equal(single.auth.options.advanced.useSecureCookies, true);
+      const { authCookies, createAuthCookie } = await single.auth.$context;
+      for (const cookie of [
+        ...Object.values(authCookies),
+        createAuthCookie("state"),
+        createAuthCookie("passkey_challenge"),
+      ]) {
+        assert.match(cookie.name, /^__Host-immune-routes\./);
+        assert.equal(cookie.attributes.secure, true);
+        assert.equal(cookie.attributes.path, "/");
+        assert.equal(cookie.attributes.domain, undefined);
+        assert.equal(cookie.attributes.httpOnly, true);
+      }
+      const logout = await single.auth.handler(
+        new Request(single.baseURL + "/api/auth/sign-out", {
+          method: "POST",
+          headers: {
+            origin: single.baseURL,
+            "content-type": "application/json",
+          },
+          body: "{}",
+        }),
+      );
+      assert.equal(logout.status, 200);
+      const cleared = logout.headers.getSetCookie();
+      assert.ok(
+        cleared.some((cookie) =>
+          cookie.startsWith("__Host-immune-routes.session_token="),
+        ),
+      );
+      for (const cookie of cleared) {
+        assert.match(cookie, /^__Host-immune-routes\./);
+        assert.match(cookie, /; Secure/i);
+        assert.match(cookie, /; HttpOnly/i);
+        assert.match(cookie, /; Path=\/(?:;|$)/i);
+        assert.doesNotMatch(cookie, /; Domain=/i);
+      }
       await single.pool.end();
 
       configure(target, { secret, from: "login@example.org" });
