@@ -52,15 +52,26 @@ jobs:
         with:
           fail-on-severity: moderate
           fail-on-scopes: runtime, development, unknown
-          license-check: false
-      - name: Lint workflows and embedded shell scripts
+          # Report licenses for review. No project license allowlist is configured.
+          license-check: true
+      - name: Lint all workflows and shell scripts
+        run: bash scripts/lint-automation.sh
+      - name: Flag changes to verification or deployment controls
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          linter=$(docker compose -f .github/compose.yaml config --images actionlint)
-          [[ "$linter" =~ ^rhysd/actionlint:[0-9.]+@sha256:[a-f0-9]{64}$ ]]
-          docker run --rm --network none --read-only --cap-drop=ALL \
-            --volume "$GITHUB_WORKSPACE/.github/workflows:/workflows:ro" \
-            "$linter" \
-            /workflows/availability.yml /workflows/ci.yml /workflows/infrastructure.yml /workflows/main.yml /workflows/deploy.yml /workflows/release.yml
+          paths=(.github infrastructure scripts Dockerfile compose.yaml pnpm-workspace.yaml
+                 .oxlintrc.json .oxfmtrc.json .fallowrc.json turbo.json
+                 '**/tests/**' '**/package.json' package.json '**/tsconfig*.json' 'tsconfig*.json')
+          git diff --name-only HEAD^1 HEAD -- "${paths[@]}" > "$RUNNER_TEMP/controls"
+          if [[ -s "$RUNNER_TEMP/controls" ]]; then
+            {
+              echo "### Verification or deployment controls changed"
+              echo "Review the checks, permissions and skipped tests independently at commit \`$PR_HEAD\`."
+              echo "Inspect affected files in the PR diff. This notice does not certify a review."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - &node-pin
         name: Read the exact Node version from the pinned image
         run: bash scripts/node-version.sh > .ci-node-version

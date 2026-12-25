@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "entry": ["apps/web/server.mjs"],
+  "supportEntry": [
+    "apps/web/scripts/*.ts",
+    "apps/web/tests/*.integration.ts",
+    "scripts/recovery/template.mjs"
+  ],
+  "ignoreBinaries": ["age", "terraform"]
+}
