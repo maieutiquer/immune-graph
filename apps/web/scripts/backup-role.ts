@@ -10,10 +10,11 @@ import { grantBackupAccess } from "./backup-grants.ts";
 
 async function provision() {
   const [, , target = "", recipient = "", mode = "", dir = ""] = process.argv;
+  const cloud = mode === "cloud" || mode === "grant-cloud";
   if (
     !["staging", "production"].includes(target) ||
     !/^age1[a-z0-9]+$/.test(recipient) ||
-    !["create", "grant", "retarget"].includes(mode) ||
+    !["create", "grant", "retarget", "cloud", "grant-cloud"].includes(mode) ||
     process.stdin.isTTY ||
     process.stdout.isTTY
   )
@@ -25,12 +26,12 @@ async function provision() {
   const url = new URL(input);
   if (
     extra !== undefined ||
-    (mode === "retarget"
+    (mode === "retarget" || cloud
       ? expectedHost !== url.hostname
       : expectedHost !== undefined)
   )
     throw new Error("Check expected replacement endpoint");
-  if (mode !== "create") {
+  if (mode === "grant" || mode === "retarget") {
     const [active, database, role] = execFileSync(
       join(dir, "../age"),
       ["-d", "-i", join(dir, "identity.txt"), join(dir, "reader.age")],
@@ -59,7 +60,9 @@ async function provision() {
     enableChannelBinding: true,
     connectionTimeoutMillis: 15000,
   });
-  const reader = "immune_routes_backup_" + target;
+  const reader = cloud
+    ? "immune_routes_backup_cloud_" + target
+    : "immune_routes_backup_" + target;
   try {
     await client.connect();
     await client.query("BEGIN");
@@ -71,7 +74,7 @@ async function provision() {
       ).rowCount
     )
       throw new Error("Environment mismatch");
-    if (mode !== "grant") {
+    if (mode !== "grant" && mode !== "grant-cloud") {
       const password = randomBytes(32).toString("hex");
       await client.query("SELECT set_config('atlas.reader_password',$1,true)", [
         password,
@@ -85,7 +88,7 @@ async function provision() {
       );
       await client.query(`GRANT USAGE ON SCHEMA public TO ${reader}`);
       sealed = execFileSync(
-        mode === "create" ? "age" : join(dir, "../age"),
+        mode === "create" || mode === "cloud" ? "age" : join(dir, "../age"),
         ["-r", recipient],
         {
           input: [url.hostname, "neondb", reader, password, ""].join("\n"),
