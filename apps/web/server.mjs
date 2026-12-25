@@ -12,7 +12,7 @@ function fatal() {
   try {
     writeSync(
       2,
-      '{"severity":"ERROR","event":"atlas_error","message":"Fatal server error","operation":"http"}\n',
+      '{"severity":"ERROR","@type":"type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent","event":"atlas_error","message":"Fatal server error","operation":"http"}\n',
     );
   } finally {
     process.exit(1);
@@ -30,6 +30,7 @@ const build = await import(
   new URL("./build/server/index.js", import.meta.url).href
 );
 const {
+  allowCompression,
   closeServices,
   hostedOrigin,
   reportIncident,
@@ -67,10 +68,11 @@ app.use(
   compression({
     filter(req, res) {
       return (
-        !req.path.startsWith("/api/") &&
-        !res.hasHeader("Set-Cookie") &&
-        !/\bprivate\b/i.test(String(res.getHeader("Cache-Control"))) &&
-        compression.filter(req, res)
+        allowCompression(
+          req.path,
+          res.hasHeader("Set-Cookie"),
+          String(res.getHeader("Cache-Control")),
+        ) && compression.filter(req, res)
       );
     },
   }),
