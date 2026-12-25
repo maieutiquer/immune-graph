@@ -10,6 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+execFileSync("bash", ["scripts/test-cloud-run-drift.sh"], { stdio: "inherit" });
+
 // Isolate provider and backend metadata from any initialized live working copy.
 const root = "infrastructure/terraform";
 const data = mkdtempSync(join(tmpdir(), "immune-routes-tf-"));

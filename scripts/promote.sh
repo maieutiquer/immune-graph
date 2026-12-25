@@ -15,12 +15,7 @@ make_plan() {
   terraform plan -input=false -lock-timeout=3m -out="$plan" "$@"
   # Refuse destructive changes and mismatched targets before applying.
   terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
-  # Compare the live service with the prior state before deploying the
-  # new image. Ignore provider-computed metadata such as revision IDs.
-  jq -e 'all(.resource_drift[]? | select(.type == "google_cloud_run_v2_service");
-    .change.actions != ["delete"] and
-    (.change.before | {ingress,invoker_iam_disabled,scaling,template,traffic}) ==
-    (.change.after | {ingress,invoker_iam_disabled,scaling,template,traffic}))' "$TF_DATA_DIR/plan.json" >/dev/null || {
+  jq -e -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null || {
       echo "::error::Cloud Run configuration drifted outside Terraform. Review the live service before applying."
       exit 1
     }
