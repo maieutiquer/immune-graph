@@ -196,7 +196,12 @@ await test("verification and recovery codes are single use, and resetting revoke
     recoveryIP,
   );
   await post("email-otp/reset-password", reset, 200, recoveryIP);
+  const replayStart = performance.now();
   await post("email-otp/reset-password", reset, 400, recoveryIP);
+  assert.ok(
+    performance.now() - replayStart >= 950,
+    "missing reset response floor",
+  );
   assert.ok(!(await signedIn(session)), "Old session survived password reset");
   await post("sign-in/email", { password }, 401, recoveryIP);
   const replacement = await post(
@@ -325,12 +330,17 @@ await test("password recovery keeps Google-only accounts on their original sign-
       assert.deepEqual(await response.json(), { ok: true });
     }),
   );
+  const resetStart = performance.now();
   const reset = await post("email-otp/reset-password", {
     email: social,
     otp: "123456",
     password: randomUUID(),
   });
   assert.equal(reset.status, 400);
+  assert.ok(
+    performance.now() - resetStart >= 950,
+    "missing reset response floor",
+  );
   assert.equal(
     handler.mock.callCount(),
     0,

@@ -164,6 +164,10 @@ export async function action(
       // Start after throttling and before any account-dependent work. Allow
       // three seconds for delivery and another second for normal DB latency.
       if (sendsMail) respondAfter = performance.now() + 4000;
+      // Invalid codes must also take comparable time when there is no
+      // password to reset and we skip the OTP lookup.
+      else if (path === "email-otp/reset-password")
+        respondAfter = performance.now() + 1000;
       // Recovery can replace an existing password, never add one to a
       // Google-only account. Check again when consuming a previously issued code.
       if (
