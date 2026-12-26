@@ -521,6 +521,13 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
     1,
     "one request removes at most 500 expired sessions",
   );
+  for (const table of ['"rateLimit"', "session"]) {
+    const rows = await pool.query(
+      `SELECT id FROM ${table} WHERE id IN ($1,$2)`,
+      [id, id + "-live"],
+    );
+    assert.deepEqual(rows.rows, [{ id: id + "-live" }]);
+  }
   await pool.query(
     `INSERT INTO "rateLimit" (id,key,count,"lastRequest")
     SELECT $1::text || n, $1::text || n, 1, 0 FROM generate_series(1,1001) n`,
@@ -568,4 +575,25 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
   now++;
   await attempt();
   assert.equal(cleanup.mock.callCount(), 4);
+});
+
+await test("failed cleanup waits one minute before retrying", async (t) => {
+  assert.equal(process.env.TEST_DATABASE, "1");
+  const { db, pool, baseURL } = createServices();
+  t.after(() => pool.end());
+  const { guard } = createAuthGuard(db, randomUUID(), "local", false);
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const cleanup = t.mock.method(db, "execute");
+  cleanup.mock.mockImplementationOnce(() => {
+    throw new Error("cleanup failed");
+  });
+  const attempt = () => guard(new Request(baseURL), "sign-out");
+  await assert.rejects(attempt(), /cleanup failed/);
+  now += 59_999;
+  assert.equal(await attempt(), undefined);
+  assert.equal(cleanup.mock.callCount(), 1);
+  now++;
+  assert.equal(await attempt(), undefined);
+  assert.equal(cleanup.mock.callCount(), 2);
 });
