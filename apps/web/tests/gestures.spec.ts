@@ -1,0 +1,119 @@
+import { expect, test } from "@playwright/test";
+
+import { withAccountRefresh } from "./account-refresh";
+
+test.use({ reducedMotion: "reduce" });
+const graft = '.map-node[data-inspect="allograft"]';
+
+test("trackpad zoom anchors the topic and leaves its label at reading size", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?map=all"));
+  const node = page.locator(graft);
+  await node.hover();
+  const label = page.locator(".map-label");
+  await expect(label).toHaveText("Allograft");
+  const width = await label.evaluate((el) => el.getBoundingClientRect().width);
+  const zoom = page.getByTitle("Reset zoom");
+  await page.mouse.wheel(0, -118);
+  await expect(zoom).toHaveText("100%");
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -118);
+  await page.keyboard.up("Control");
+  await expect(zoom).toHaveText("325%");
+  await expect(label).toBeInViewport({ ratio: 1 });
+  expect(
+    await label.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeCloseTo(width, 0);
+  expect(await node.evaluate((el) => el.matches(":hover"))).toBe(true);
+});
+
+test.describe("touch map", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  test("a single finger scrolls the page at normal zoom", async ({ page }) => {
+    await withAccountRefresh(page, () => page.goto("/?map=all"));
+    const session = await page.context().newCDPSession(page);
+    const rect = (await page.locator(".viewport").boundingBox())!;
+    const point = (dy: number) => [
+      { x: rect.width / 2, y: rect.y + rect.height / 2 - dy, id: 1 },
+    ];
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: point(0),
+    });
+    for (const dy of [20, 45, 70]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: point(dy),
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    await expect(page.getByTitle("Reset zoom")).toHaveText("100%");
+  });
+
+  test("pinch, drag from a node and tap without zooming the page", async ({
+    page,
+  }) => {
+    await withAccountRefresh(page, () => page.goto("/?map=all"));
+    const session = await page.context().newCDPSession(page);
+    const node = page.locator(graft);
+    const center = () =>
+      node.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: Math.round(r.left + r.width / 2),
+          y: Math.round(r.top + r.height / 2),
+        };
+      });
+    const { x, y } = await center();
+    const pair = (radius: number) => [
+      { x: x - radius, y, id: 1 },
+      { x: x + radius, y, id: 2 },
+    ];
+    const end = () =>
+      session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: pair(44),
+    });
+    for (const radius of [60, 76, 88]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: pair(radius),
+      });
+    }
+    await end();
+    const zoom = page.getByTitle("Reset zoom");
+    await expect(zoom).toHaveText("200%");
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    expect(await center()).toEqual({ x, y });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y, id: 1 }],
+    });
+    for (const offset of [16, 32, 48]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + offset, y, id: 1 }],
+      });
+    }
+    await end();
+    await expect.poll(center).toEqual({ x: x + 48, y });
+    await expect(page).toHaveURL("/?map=all");
+    await node.tap();
+    await expect(page.locator('[data-focus="allograft"]')).toBeVisible();
+  });
+});
