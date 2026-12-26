@@ -374,6 +374,23 @@ test("signup instructions work for a new or existing address", async ({
     "original sign-in method",
   );
   await expect(dialog.getByLabel("Verification code")).toBeVisible();
+  const confirm = dialog.getByLabel("Confirm your signup password");
+  await expect(confirm).toHaveAttribute("autocomplete", "current-password");
+  await expect(confirm).toHaveValue("");
+  await dialog.getByLabel("Verification code").fill("123456");
+  const password = randomUUID();
+  await confirm.fill(password);
+  await page.route("/api/auth/email-otp/verify-email", (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
+  const submitted = page.waitForRequest("**/api/auth/email-otp/verify-email");
+  await dialog.getByRole("button", { name: "Verify email" }).click();
+  expect((await submitted).postDataJSON()).toEqual({
+    email: "sam@example.org",
+    otp: "123456",
+    password,
+  });
+  await expect(dialog.getByRole("status")).toContainText("Email verified");
 });
 
 test("Google cancellation restores the atlas view without contacting Google", async ({

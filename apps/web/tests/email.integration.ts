@@ -130,7 +130,14 @@ await test("verification and recovery codes are single use, and resetting revoke
     200,
   );
   assert.ok(!signup.includes("session_token="));
-  takeCode();
+  // A mailbox code alone cannot activate a password chosen by someone else.
+  const first = takeCode();
+  await post("email-otp/verify-email", { otp: first }, 400);
+  await post(
+    "email-otp/verify-email",
+    { otp: first, password: randomUUID() },
+    400,
+  );
   await post("sign-in/email", { password }, 403);
   await post("email-otp/send-verification-otp", { type: "sign-in" }, 400);
   assert.equal(code, undefined);
@@ -139,7 +146,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     { type: "email-verification" },
     200,
   );
-  const verify = { otp: takeCode() };
+  const verify = { otp: takeCode(), password };
   const stored = await pool.query(
     "SELECT value FROM verification WHERE identifier LIKE $1",
     ["%" + email + "%"],
@@ -152,7 +159,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     ),
     "Raw OTP stored",
   );
-  await post("email-otp/verify-email", { otp: 123456 }, 400);
+  await post("email-otp/verify-email", { otp: 123456, password }, 400);
   const verified = await post("email-otp/verify-email", verify, 200);
   assert.ok(!verified.includes("session_token="));
   await post("email-otp/verify-email", verify, 400);

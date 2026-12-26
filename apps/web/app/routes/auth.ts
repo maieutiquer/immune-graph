@@ -60,29 +60,35 @@ export async function loader(
   return new Response(null, { status: 302, headers });
 }
 
+const fields = new Map<string, string[]>([
+  ["sign-up/email", ["name", "email", "password"]],
+  ["sign-in/email", ["email", "password"]],
+  [
+    "sign-in/social",
+    ["provider", "callbackURL", "errorCallbackURL", "disableRedirect"],
+  ],
+  ["sign-out", []],
+  ["email-otp/send-verification-otp", ["email", "type"]],
+  ["email-otp/verify-email", ["email", "otp", "password"]],
+  ["email-otp/request-password-reset", ["email"]],
+  ["email-otp/reset-password", ["email", "otp", "password"]],
+]);
+
 export async function action(
   { request, params }: Route.ActionArgs,
   services = getServices,
 ) {
   const path = params["*"];
   if (path?.startsWith("passkey/")) return handlePasskey(request, path);
-  if (
-    !path ||
-    request.method !== "POST" ||
-    ![
-      "sign-up/email",
-      "sign-in/email",
-      "sign-in/social",
-      "sign-out",
-      "email-otp/send-verification-otp",
-      "email-otp/verify-email",
-      "email-otp/request-password-reset",
-      "email-otp/reset-password",
-    ].includes(path)
-  )
-    return reply(null, 404);
+  if (!path || request.method !== "POST") return reply(null, 404);
+  const allowed = fields.get(path);
+  if (!allowed) return reply(null, 404);
+  const url = new URL(request.url);
+  if (url.pathname !== "/api/auth/" + path || url.search)
+    return reply(null, 400);
   try {
-    const { auth, accountSession, baseURL, guard, methods } = services();
+    const { auth, accountSession, baseURL, guard, methods, verifyEmail } =
+      services();
     if (
       (path === "sign-in/email" || path === "sign-up/email") &&
       !methods.passwordLogin
@@ -93,6 +99,24 @@ export async function action(
     if (!isSameOrigin(request, baseURL)) return reply(null, 403);
     const body = await readAuthBody(request);
     if (body instanceof Response) return body;
+    if (Object.keys(body).some((key) => !allowed.includes(key)))
+      return reply(null, 400);
+    if (
+      path === "sign-up/email" &&
+      (typeof body.name !== "string" ||
+        !body.name.trim() ||
+        body.name.length > 80)
+    )
+      return reply(null, 400);
+    const verifying = path === "email-otp/verify-email";
+    const password = body.password;
+    if (
+      verifying &&
+      (typeof password !== "string" ||
+        password.length < 15 ||
+        password.length > 128)
+    )
+      return reply(null, 400);
     if (
       path === "email-otp/send-verification-otp" &&
       body.type !== "email-verification"
@@ -106,17 +130,7 @@ export async function action(
       return reply(null, 400);
     if (
       path === "sign-in/social" &&
-      (body.provider !== "google" ||
-        Object.keys(body).some(
-          (key) =>
-            ![
-              "provider",
-              "callbackURL",
-              "errorCallbackURL",
-              "disableRedirect",
-            ].includes(key),
-        ) ||
-        body.disableRedirect !== true)
+      (body.provider !== "google" || body.disableRedirect !== true)
     )
       return reply(null, 400);
     const choosingPassword =
@@ -139,7 +153,10 @@ export async function action(
         if (active instanceof Response) return active;
         if (!active) return reply(null, 401);
       }
-      const response = await auth.handler(request);
+      const response =
+        verifying && typeof password === "string"
+          ? await verifyEmail(request, password)
+          : await auth.handler(request);
       if (response.status >= 500) return unavailable("auth");
       if (!response.ok) return reply(null, response.status);
       if (path === "sign-in/social") {
@@ -155,7 +172,7 @@ export async function action(
     };
     // Shed excess password submissions before spending database and mail
     // budgets. All accepted submissions still pass through the shared guard.
-    return await (choosingPassword || path === "sign-in/email"
+    return await (choosingPassword || verifying || path === "sign-in/email"
       ? passwordRequest(handle)
       : handle());
   } catch (error) {

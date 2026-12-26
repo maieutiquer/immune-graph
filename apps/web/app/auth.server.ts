@@ -1,10 +1,12 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { verifyPassword } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { defineRelations } from "drizzle-orm";
+import { and, defineRelations, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
@@ -191,6 +193,8 @@ export function createServices(testMail?: Mail) {
     environment,
     Boolean(mail),
   );
+  // Only the route that checked this request's password may confirm an email.
+  const confirmation = new AsyncLocalStorage<string>();
   const auth = betterAuth({
     ...authFields,
     appName: "Immune Routes",
@@ -213,6 +217,26 @@ export function createServices(testMail?: Mail) {
       sendOnSignUp: Boolean(mail),
       sendOnSignIn: false,
       autoSignInAfterVerification: false,
+      // Better Auth calls this after consuming the OTP and before activating
+      // the credential. Never approve a password the mailbox owner cannot supply.
+      async beforeEmailVerification(user) {
+        const password = confirmation.getStore();
+        if (!password || user.emailVerified) throw new APIError("BAD_REQUEST");
+        const [credential] = await db
+          .select({ hash: schema.account.password })
+          .from(schema.account)
+          .where(
+            and(
+              eq(schema.account.userId, user.id),
+              eq(schema.account.providerId, "credential"),
+            ),
+          );
+        if (
+          !credential?.hash ||
+          !(await verifyPassword({ hash: credential.hash, password }))
+        )
+          throw new APIError("BAD_REQUEST");
+      },
     },
     emailAndPassword: {
       requireEmailVerification: Boolean(mail),
@@ -243,6 +267,8 @@ export function createServices(testMail?: Mail) {
   });
   return {
     auth,
+    verifyEmail: (request: Request, password: string) =>
+      confirmation.run(password, () => auth.handler(request)),
     // The cookie remains the only credential. Bind dialog actions to the
     // session that opened it, even if another tab has since changed the cookie.
     accountSession: async (request: Request, checkTag = true) => {

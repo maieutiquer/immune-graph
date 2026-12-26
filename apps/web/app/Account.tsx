@@ -59,7 +59,7 @@ const messages = {
   passkeyRemove: "Couldn’t remove this passkey. Please try again.",
   "sign-out": "We couldn’t sign you out. Please try again.",
   "email-otp/verify-email":
-    "We couldn’t verify your email. Check the code or request a new one.",
+    "Request a new code and enter the password you chose at signup. If you didn’t choose it, use Forgot password on the sign-in form.",
   "email-otp/send-verification-otp":
     "We couldn’t send another code. Please try again later.",
   "email-otp/request-password-reset":
@@ -141,11 +141,16 @@ async function getAccount(
 
 function PasswordField({ mode }: { mode: Form }) {
   const [visible, setVisible] = useState(false);
-  const newPassword = mode !== "sign-in/email";
+  const newPassword =
+    mode === "sign-up/email" || mode === "email-otp/reset-password";
   return (
     <>
       <label htmlFor="account-password">
-        {mode === "email-otp/reset-password" ? "New password" : "Password"}
+        {mode === "email-otp/reset-password"
+          ? "New password"
+          : mode === "email-otp/verify-email"
+            ? "Confirm your signup password"
+            : "Password"}
       </label>
       <div className="password-field">
         <input
@@ -253,7 +258,7 @@ function Credentials({
             email: email.trim(),
             ...(create && typeof name === "string" && { name: name.trim() }),
             ...(needsCode && { otp: values.get("otp") }),
-            ...((create || login || reset) && {
+            ...((create || login || needsCode) && {
               password: values.get("password"),
             }),
           });
@@ -299,7 +304,9 @@ function Credentials({
               />
             </label>
           )}
-          {(login || create || reset) && <PasswordField mode={mode} />}
+          {(login || create || needsCode) && (
+            <PasswordField key={mode} mode={mode} />
+          )}
           {login && account.emailService && (
             <button
               type="button"
@@ -371,10 +378,11 @@ function AccountPrivacy() {
         Google sign-in tokens.
       </p>
       <p>
-        A cookie keeps you signed in. We store sessions, verification records
-        and hashed identifiers to limit abuse. Google Cloud hosts the app, Neon
-        stores the data, Google handles Google sign-in and Resend delivers email
-        codes.
+        A cookie keeps you signed in. Sessions may include your browser and
+        device information. We store verification records and use hashed
+        identifiers to limit abuse. Hosting logs may include your IP address.
+        Google Cloud hosts the app, Neon stores the data, Google handles Google
+        sign-in and Resend delivers email codes.
       </p>
       <p>
         To delete your account, contact the site operator privately. The
