@@ -1,7 +1,7 @@
 import { hostedOrigin } from "./origin.server.ts";
 import { setResponseHeaders } from "./response-headers.server.ts";
 
-// Only the atlas document has public links. Never replay a form submission,
+// Only the atlas document takes query parameters. Never replay a form submission,
 // forward an OAuth callback, or copy arbitrary query parameters to another host.
 const atlasKeys = new Set([
   "journey",
@@ -22,11 +22,24 @@ export function redirectApexDocument(request: Request) {
     return;
 
   const source = new URL(request.url);
-  if (source.host !== "immuneroutes.org" || source.pathname !== "/") return;
+  if (source.host !== "immuneroutes.org") return;
 
   const target = new URL("/", hostedOrigin("production"));
-  for (const [key, value] of source.searchParams)
-    if (atlasKeys.has(key)) target.searchParams.append(key, value);
+  if (source.pathname === "/") {
+    for (const [key, value] of source.searchParams)
+      if (atlasKeys.has(key)) target.searchParams.append(key, value);
+  } else {
+    // The consent switch must read the atlas origin's local storage.
+    let path: string;
+    try {
+      path = decodeURI(source.pathname).toLowerCase();
+    } catch {
+      return;
+    }
+    const notice = /^\/(privacy|terms|contact|science)\/*$/.exec(path);
+    if (!notice) return;
+    target.pathname = "/" + notice[1];
+  }
 
   const headers = new Headers({ Location: target.href });
   setResponseHeaders(headers, "html");
