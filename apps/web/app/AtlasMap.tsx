@@ -1,5 +1,6 @@
 import { type Entry, normalizeLabel } from "@repo/knowledge-base/model";
 import { edges } from "@repo/knowledge-base/network";
+import { Artwork, hasArtwork, KindIcon } from "@repo/visualisations/Artwork";
 import { ArrowRight, CornerUpLeft, Search } from "lucide-react";
 import { useState } from "react";
 
@@ -89,12 +90,11 @@ export function AtlasMap({
             onMouseLeave={() => hover("")}
             onClick={() => inspect(id)}
           >
-            <title>{entry.title}</title>
             <circle
               r={r + 5}
               fill="#0b1626"
               stroke={colour}
-              strokeOpacity={active ? 1 : 0.35}
+              strokeOpacity={active ? 1 : 0.65}
               strokeWidth={active ? 3 : 1}
             />
             {entry.kind === "Cell" ? (
@@ -102,10 +102,16 @@ export function AtlasMap({
                 <NetworkGlyph id={id} kind={entry.kind} />
               </g>
             ) : (
-              <>
-                <circle r={r} fill={colour} fillOpacity=".18" />
-                <circle r="4" fill="currentColor" />
-              </>
+              <g pointerEvents="none">
+                <circle r={r + 4} fill="currentColor" fillOpacity=".12" />
+                <g transform="translate(-10 -10) scale(.5)">
+                  {hasArtwork(id) ? (
+                    <Artwork name={id} size={40} />
+                  ) : (
+                    <KindIcon kind={entry.kind} />
+                  )}
+                </g>
+              </g>
             )}
           </g>
         );
