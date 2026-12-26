@@ -193,6 +193,17 @@ function Costume({ prop }: { prop: Prop }) {
           <path d="M54 19V23" stroke="#ffda65" strokeWidth="4" />
         </g>
       );
+    case "pencil":
+      return (
+        <g transform="rotate(-16 32 8)" strokeWidth="2">
+          <path fill="#ffe2b4" stroke="#ffe2b4" d="M7 8L17 3V13Z" />
+          <path fill="#432426" d="M6 8L11 5.5V10.5Z" />
+          <path fill="#ffb237" stroke="#ffe478" d="M17 3H47V13H17Z" />
+          <path stroke="#db722c" d="M18 10H46" />
+          <path fill="#fa6379" stroke="#ffafba" d="M47 3H54Q60 8 54 13H47Z" />
+          <path stroke="#d3e4ef" strokeWidth="4" d="M47 4V12" />
+        </g>
+      );
     case "sunhat":
       return (
         <g transform="rotate(12 32 12)">

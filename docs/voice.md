@@ -12,13 +12,17 @@ In [the guided journey](../apps/web/app/Cast.tsx), the protein expects a big par
 
 ## Write a script the reader can play
 
-The [five scripts](../apps/web/app/cast-scripts.ts) follow the same four speakers. The clapperboard changes the story for the rest of the visit. **Reply** opens a fictional exchange with two punchlines. Both replies are scripted, unscored and local. The selected script stays out of bookmarks and shared links.
+The [six scripts](../apps/web/app/cast-scripts.ts) follow the same four speakers. The clapperboard changes the story for the rest of the visit. **Reply** opens a fictional exchange with two punchlines. Both replies are scripted, unscored and local. The selected script stays out of bookmarks and shared links.
 
 Give each speaker a point of view. The whole protein has big plans. The peptide has a grievance. MHC II would like a little credit. Let the reader set up the punchline, and reward either choice. A stage direction can add a second joke while the reader decides. Read the exchange aloud and cut any line that needs an explanation.
 
 ## Give the book a voice
 
 In the [study margins](../apps/web/app/margins.ts), Atlas is an opinionated paperback with reading glasses. It has strong feelings about tight binding, pulp and the length of scientific words. Pick moments where the connection is easy to spot. On clinical journeys, keep the joke about vocabulary or the narrator. Leave illness and treatment out of the punchline. The same mute button works across the atlas.
+
+## Let the cast get one back
+
+We gave a protein a speaking part and then wrote five more scripts for it. The cast has every right to question our idea of brevity. In **The short version**, the protein unfolds its one-line brief out of a window. By the last scene, the helper T cell gets two words. Give the characters something specific to tease us about, like the faces we draw or the puns we refuse to cut. Leave the accuracy of the lesson out of the joke.
 
 ## What to borrow
 

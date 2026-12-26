@@ -1,12 +1,16 @@
 // On clinical routes, joke about the book or vocabulary. Keep commentary
 // out of disease descriptions, evidence, quizzes and reference detours.
 export const marginLines: [string, string][] = [
-  ["innate", "I was going to introduce the first responders. They’ve started."],
+  ["innate", "The first responders beat us to the end of this sentence."],
   [
     "adaptive",
     "I wish I could remember a face the way this lot remembers a target.",
   ],
   ["humoral", "Humoral immunity. Finally, a job for my sense of hum— oh."],
+  [
+    "cell-mediated",
+    "We spent an afternoon deciding if a T cell should have eyebrows.",
+  ],
   [
     "haematopoiesis",
     "Haematopoiesis. Spelt it right on my first try. My third first try.",
@@ -21,7 +25,7 @@ export const marginLines: [string, string][] = [
     "The family reunion is going to need a bigger group photo.",
   ],
   ["lymph", "I tried to rhyme something with lymph. Please enjoy this prose."],
-  ["node", "I asked for a meeting place. They gave me an entire node."],
+  ["node", "We nearly put a ‘You are here’ pin in a lymph node."],
   [
     "recirculation",
     "The lymphocyte has left the chat. The lymphocyte has joined the chat.",
@@ -35,14 +39,18 @@ export const marginLines: [string, string][] = [
     "My neighbours and I are close. These neighbours have tight junctions.",
   ],
   ["mucus", "A tiny broom. A moving carpet. A terrible place to be dust."],
-  ["microbiota", "Gut flatshare. Room taken. Someone’s eaten my yoghurt."],
   [
-    "pattern-recognition",
-    "I know that pattern. Where have I seen it? Oh, loads of places.",
+    "defensins",
+    "Short peptides. We can do short too. In fact, if you’ll just—",
   ],
+  ["microbiota", "Gut flatshare. Room taken. Someone’s eaten my yoghurt."],
+  ["pattern-recognition", "I’ve spotted a pattern. We give everything eyes."],
   ["macrophage", "Interview went well. The candidate ate the example."],
   ["cytokines", "This meeting could have been a cytokine."],
-  ["chemokines", "Directions from a chemokine. Warmer… warmer…"],
+  [
+    "chemokines",
+    "They give directions without a single arrow. I’m taking this personally.",
+  ],
   ["extravasation", "That’s a lot of syllables for getting out."],
   [
     "phagocytosis",
@@ -52,6 +60,7 @@ export const marginLines: [string, string][] = [
   ["lectin", "Someone in the lab has a very specific sweet tooth."],
   ["alternative", "The alternative pathway was into C3 before it was cool."],
   ["c3b", "You’ve been tagged in a phagocyte’s lunch plans."],
+  ["mac", "Our illustrator drew a lovely hole. Then asked how to sign it."],
   ["interferons", "An alert for the neighbours, with the sender on CC."],
   [
     "missing-self",
@@ -62,6 +71,7 @@ export const marginLines: [string, string][] = [
     "Travels for work. Gives presentations. Still waiting on expenses.",
   ],
   ["costimulation", "The T cell would like a little more encouragement."],
+  ["mhc-i", "MHC I displays short peptides. We needed a whole website."],
   ["cross-presentation", "A guest lecture featuring somebody else’s material."],
   ["th1", "Th1 has joined the macrophage support desk."],
   ["th17", "Th17 makes IL-17. Whoever named those two, thank you."],
@@ -77,12 +87,12 @@ export const marginLines: [string, string][] = [
   ["igd", "IgD and IgM. The original shared surface plan."],
   ["iga", "IgA packed a plus-one for the trip across the lining."],
   ["memory-b", "Remember that antigen? Of course you do. Wrong audience."],
-  ["memory-t", "I had a great memory joke. It’ll come back to me."],
-  ["receptor-editing", "Even B cells get a chance at a second draft."],
-  ["treg", "Someone has to know where the mute button is."],
+  ["memory-t", "We put the memory joke somewhere safe. Very safe."],
+  ["receptor-editing", "Our editor cut my line about editing. I put it back."],
+  ["treg", "Our finest act of self-restraint was giving you a mute button."],
   [
     "inflammation-resolution",
-    "A whole team working on how to end a meeting. Take notes.",
+    "Knowing when to stop is a skill we really ought to practise. As I was saying…",
   ],
   ["efferocytosis", "I needed three bookmarks just to get through that word."],
   ["mast-cell", "I promised a little detail here. A granular one."],
@@ -102,7 +112,7 @@ export const marginLines: [string, string][] = [
     "pdc",
     "Plasmacytoid dendritic cell. That’s my entire Scrabble rack and yours.",
   ],
-  ["cdc1", "Presenting someone else’s work? I hope that slide has a citation."],
+  ["cdc1", "Our last ‘quick presentation’ had an interval."],
   ["langerhans", "Local courier collects parcel, gives lecture on contents."],
   ["ilc1", "IL-12 and IL-18 walk into a bar. They’re on the same tab."],
   ["il-33", "Imagine a smoke alarm with a group chat."],
@@ -117,7 +127,7 @@ export const marginLines: [string, string][] = [
   ["gamma-delta", "Vγ9Vδ2. I just watched my keyboard ask for a transfer."],
   [
     "microfold",
-    "Microfold is also what I call the tiny crease you left in my page.",
+    "My authors call it a microfold. I call it a perfectly good page ruined.",
   ],
   [
     "dimeric-iga",
@@ -134,7 +144,7 @@ export const marginLines: [string, string][] = [
   ["cd40", "CD40 meets CD40 ligand. A rare win for the naming committee."],
   [
     "dark-zone",
-    "Some B cells get another round of edits. My publisher said no.",
+    "Another round of edits. My authors just changed ‘also’ back to ‘too’.",
   ],
   [
     "fab-fc",
@@ -142,7 +152,7 @@ export const marginLines: [string, string][] = [
   ],
   ["adcp", "IgG added handles. The macrophage left a five-star review."],
   ["c3-convertase", "C3a and C3b cite creative differences."],
-  ["factor-h", "Factors H and I. I waved back."],
+  ["factor-h", "Factors H and I. We resisted the obvious joke for hours. Hi."],
   ["cd55", "Decay-accelerating factor is a worrying phrase for a paperback."],
   ["cdc2", "CD4, meet cDC2. I’ve checked the seating plan twice."],
   ["ilc2", "Five and thirteen. My lucky interleukins."],
