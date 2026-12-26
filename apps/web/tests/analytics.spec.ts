@@ -48,8 +48,12 @@ test("usage is opt-in, bounded and independent of quiz results and delivery", as
   await page.getByRole("button", { name: "Next step" }).click();
   await expect.poll(names).toContain("journey_started");
   await page.getByRole("button", { name: "View evidence" }).click();
+  // The event can arrive before route navigation mounts the dialog.
+  const evidence = page.getByRole("dialog", { name: "Evidence" });
+  await expect(evidence).toBeVisible();
   await expect.poll(names).toContain("evidence_opened");
-  await page.keyboard.press("Escape");
+  await evidence.getByRole("button", { name: "Close" }).click();
+  await expect(evidence).toBeHidden();
   await page.getByRole("button", { name: /Step 5:/ }).click();
   await expect.poll(names).toContain("quiz_viewed");
   await page.getByRole("radio").first().check();
