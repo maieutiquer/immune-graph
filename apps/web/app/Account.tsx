@@ -64,6 +64,7 @@ const messages = {
     "We couldn’t request a reset code. Please try again later.",
   "email-otp/reset-password":
     "We couldn’t reset your password. Check the code or request a new one.",
+  resume: "We couldn’t check your saved view. Please try again.",
   save: "We couldn’t save your place. Try again or sign back in.",
 };
 
@@ -480,6 +481,8 @@ export function Account({
     callbackError ? messages["sign-in/social"] : "",
   );
   const active = useRef<AbortController | null>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const [revision, setRevision] = useState(0);
   const [, setParams] = useSearchParams();
 
   // The dialog already owns the error. Keep reloads and shared URLs clean.
@@ -487,6 +490,49 @@ export function Account({
     if (callbackError)
       setParams(linkState(state), { replace: true, preventScrollReset: true });
   }, [callbackError, setParams, state]);
+
+  // Share only an invalidation, never a profile, bookmark or session tag.
+  // Discard pending results before clearing the dialog and checking the cookie.
+  function invalidate() {
+    active.current?.abort();
+    setAccount(null);
+    setEmail("");
+    setSaved(false);
+    switchForm("sign-in/email");
+    setBusy(true);
+    setRevision((value) => value + 1);
+  }
+
+  useEffect(() => {
+    if (!enabled || typeof BroadcastChannel === "undefined") return;
+    const updates = new BroadcastChannel("immune-routes:account");
+    channel.current = updates;
+    updates.onmessage = invalidate;
+    return () => {
+      channel.current = null;
+      updates.close();
+    };
+  }, [enabled]);
+
+  // A frozen tab can miss broadcasts. Leave anonymous forms alone when
+  // someone returns from looking up their email code in another tab.
+  useEffect(() => {
+    if (!account?.user) return;
+    function returned() {
+      if (!document.hidden) invalidate();
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) invalidate();
+    }
+    document.addEventListener("visibilitychange", returned);
+    window.addEventListener("pageshow", restored);
+    if (!busy) window.addEventListener("focus", returned);
+    return () => {
+      document.removeEventListener("visibilitychange", returned);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("focus", returned);
+    };
+  }, [account, busy]);
 
   // Recheck the cookie when opening or leaving the dialog, including if
   // another tab has switched accounts or a sign-out request was interrupted.
@@ -510,7 +556,7 @@ export function Account({
     }
     void refresh();
     return () => active.current?.abort();
-  }, [enabled, open]);
+  }, [enabled, open, revision]);
 
   function switchForm(next: Form, message = "") {
     setError("");
@@ -573,7 +619,7 @@ export function Account({
           );
         return;
       }
-      if (task !== "save" && task !== "passkeyLogin") {
+      if (task !== "save" && task !== "resume" && task !== "passkeyLogin") {
         const response = await request(
           "/api/auth/" + task,
           signal,
@@ -581,6 +627,8 @@ export function Account({
           sessionTag,
         );
         if (signal.aborted) return;
+        if (task === "email-otp/reset-password")
+          channel.current?.postMessage(null);
         // Hosted email flows exchange codes only through POST bodies.
         if (task === "sign-up/email" && account?.emailService) {
           switchForm(
@@ -630,13 +678,25 @@ export function Account({
           return;
         }
       }
+      if (task === "resume") {
+        // A missed notification must not let a later visitor follow a
+        // cached bookmark, even if the account service is unavailable.
+        setAccount(null);
+        setKeys(null);
+      } else if (task !== "save") channel.current?.postMessage(null);
       const data = await getAccount(
         signal,
         task === "save" ? payload : undefined,
         task === "save" ? sessionTag : undefined,
       );
       if (signal.aborted) return;
-      if (data.user?.email !== account?.user?.email) setKeys(null);
+      if (task === "resume") {
+        if (!sessionTag || data.sessionTag !== sessionTag)
+          throw new AccountError(412);
+        if (data.place !== null)
+          resume(readState(new URLSearchParams(data.place), catalog));
+      }
+      if (data.sessionTag !== sessionTag) setKeys(null);
       setAccount(data);
       if (task === "sign-out") {
         if (!data.user) close();
@@ -746,7 +806,7 @@ export function Account({
                     className="step-link"
                     aria-label="Resume saved view"
                     disabled={busy}
-                    onClick={() => resume(bookmark)}
+                    onClick={() => void run("resume")}
                   >
                     <Bookmark />
                     <div>
