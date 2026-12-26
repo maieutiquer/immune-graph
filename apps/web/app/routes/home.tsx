@@ -357,23 +357,34 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     },
   });
   const commentary = voice?.enabled ?? false;
-  const go = (n: number, route: Study | null | undefined = study) => {
+  const go = (
+    n: number,
+    route: Study | null | undefined = study,
+    explicitStep = false,
+  ) => {
     visit?.("journey_started");
     setExpanded(false);
+    const next = route?.topics[n - 1];
+    const keepSite =
+      explicitStep &&
+      visual.kind === "site" &&
+      next &&
+      visual.place.topics.includes(next);
     change({
       journey: route?.id,
       step: n,
       scene: defaultScene(n),
       view: route
-        ? route === study && !topic
+        ? route === study && (!topic || explicitStep)
           ? view
           : "network"
         : journeyStep(n).view,
       map: undefined,
-      site: undefined,
+      site: keepSite ? visual.place.id : undefined,
       topic: "",
     });
   };
+  const selectStep = (n: number) => go(n, study, true);
   const focus = topic || studyTopic;
   const sceneTopic = focus || "";
   const visual = visualFor(state, sceneTopic);
@@ -423,6 +434,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     hover,
     inspect: (id: string) => inspect(id, true),
     showEdge: (index: number) => setSheet(index),
+    showRegion: (label: string, ids: string[]) => setSheet({ label, ids }),
   };
   const selected = catalog[topic];
   const anatomy = ["location", "priming"].includes(topic);
@@ -630,7 +642,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               active={focus}
               browse={() => show("journeys")}
               select={(id) => {
-                if (study === overview) go(overview.topics.indexOf(id) + 1);
+                if (study === overview)
+                  selectStep(overview.topics.indexOf(id) + 1);
                 else inspect(id);
               }}
             />
@@ -671,7 +684,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     className={step > i ? "filled" : ""}
                     aria-label={"Step " + (i + 1) + ": " + title}
                     aria-current={step === i + 1 ? "step" : undefined}
-                    onClick={() => go(i + 1)}
+                    onClick={() => selectStep(i + 1)}
                   />
                 ))}
                 <span>
@@ -937,7 +950,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                   className="mt-2"
                   key={title}
                   aria-current={step === i + 1 ? "step" : undefined}
-                  onClick={() => go(i + 1)}
+                  onClick={() => selectStep(i + 1)}
                 >
                   <Badge className="step-number">{i + 1}</Badge>
                   {title}

@@ -64,6 +64,7 @@ type CanvasProps = {
   hover: (id: string) => void;
   inspect: (id: string) => void;
   showEdge: (index: number) => void;
+  showRegion: (label: string, ids: string[]) => void;
   switchView: (view: View) => void;
   browse: () => void;
   sources: () => void;
@@ -115,7 +116,10 @@ export function Canvas(props: CanvasProps) {
               ? "Peptide display"
               : "Recognition"));
   const lesson = visual.kind === "linked" || visual.kind === "detail";
-  const key = lesson ? view + scene : visual.kind + focus + site?.id;
+  // Selecting another point in the same scene keeps its camera, SVG and clock.
+  const key = lesson
+    ? view + scene
+    : visual.kind + (site?.id ?? mechanism?.id ?? focus);
   const preview = !children && !expanded && visual.kind === "linked" && !focus;
   return (
     <section
@@ -271,6 +275,7 @@ function Illustration({
   hover,
   inspect,
   showEdge,
+  showRegion,
 }: CanvasProps) {
   switch (visual.kind) {
     case "all":
@@ -278,7 +283,12 @@ function Illustration({
     case "network":
       return <WebNetwork {...{ catalog, focus, inspect, showEdge }} />;
     case "site":
-      return <Sites {...{ catalog, focus, inspect }} site={visual.place} />;
+      return (
+        <Sites
+          {...{ catalog, focus, inspect, showRegion }}
+          site={visual.place}
+        />
+      );
     case "mechanism":
       return <Mechanisms {...{ catalog, focus, inspect }} />;
     case "linked":
