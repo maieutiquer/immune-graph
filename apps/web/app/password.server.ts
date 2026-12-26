@@ -35,7 +35,7 @@ export function commonPassword(password: string, email: string) {
   );
 }
 
-// Limit the three routes that can submit scrypt work. Check capacity before
+// Limit the routes that can submit scrypt work. Check capacity before
 // Better Auth consumes a reset code. Leave headroom in Node's worker pool.
 let active = 0;
 export async function passwordRequest(handle: () => Promise<Response>) {

@@ -417,6 +417,46 @@ await test("OAuth settings reject coerced credentials and substring redirect lis
   }
 });
 
+await test("email signup rejects unreviewed fields and invalid names before database access", async (t) => {
+  configure("staging", {
+    secret,
+    resendKey: "re_" + randomBytes(16).toString("hex"),
+    from: "login@example.org",
+  });
+  const services = createServices();
+  t.after(() => services.pool.end());
+  const guard = t.mock.method(services, "guard", async () =>
+    Response.json(null, { status: 429 }),
+  );
+  const path = "sign-up/email";
+  for (const extra of [
+    { name: " " },
+    { name: "a".repeat(81) },
+    { name: 42 },
+    { image: "profile" },
+    { emailVerified: true },
+    { savedPlace: "step=3" },
+    { callbackURL: "/" },
+  ]) {
+    const request = new Request(staging + "/api/auth/" + path, {
+      method: "POST",
+      headers: { origin: staging, "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Sam",
+        email: "sam@example.org",
+        password: randomBytes(16).toString("hex"),
+        ...extra,
+      }),
+    });
+    const result = await action(
+      { request, params: { "*": path } } as Parameters<typeof action>[0],
+      () => services,
+    );
+    assert.equal(result.status, 400);
+  }
+  assert.equal(guard.mock.callCount(), 0);
+});
+
 await test("busy password routes reject before consuming database quotas", async (t) => {
   configure("staging", {
     secret,
@@ -433,9 +473,9 @@ await test("busy password routes reject before consuming database quotas", async
           method: "POST",
           headers: { origin: staging, "content-type": "application/json" },
           body: JSON.stringify({
-            name: "Sam",
+            ...(path === "sign-up/email" && { name: "Sam" }),
             email: "sam@example.org",
-            otp: "123456",
+            ...(path.startsWith("email-otp/") && { otp: "123456" }),
             password: randomBytes(16).toString("hex"),
           }),
         }),
@@ -463,7 +503,7 @@ await test("busy password routes reject before consuming database quotas", async
   const requests = paths.map(post);
   await occupied;
   try {
-    for (const path of paths) {
+    for (const path of [...paths, "email-otp/verify-email"]) {
       const response = await post(path);
       assert.equal(response.status, 429);
       assert.equal(response.headers.get("Retry-After"), "2");
