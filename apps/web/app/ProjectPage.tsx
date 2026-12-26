@@ -29,14 +29,6 @@ export function ProjectPage({
           />
         </div>
         {children}
-        {title !== "Release history" && (
-          <a
-            className="mt-10 block border-t pt-5 text-sm font-semibold"
-            href="/releases"
-          >
-            Release history
-          </a>
-        )}
       </article>
     </PublicPage>
   );

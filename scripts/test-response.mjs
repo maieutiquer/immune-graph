@@ -87,8 +87,22 @@ export async function testResponses(origin, host, name, analytics) {
     site + "/terms",
     ...journeys,
   ]);
+  const bundles = new Set();
+  /** @param {string} source */
+  function checkAttribution(source) {
+    // Report only the failure, never dump a response or contact value.
+    assert.ok(
+      !/linkedin\.com|maieutiquer|daniel\s+rodriguez|About the creator|project-share\.jpg/i.test(
+        source,
+      ),
+      "Personal attribution in public content",
+    );
+  }
   /** @param {string} html */
   function graph(html) {
+    checkAttribution(html);
+    for (const match of html.matchAll(/"(\/assets\/[\w.-]+\.js)"/g))
+      bundles.add(text(match[1]));
     const scripts = Array.from(
       html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g),
     );
@@ -112,12 +126,10 @@ export async function testResponses(origin, host, name, analytics) {
     "/science",
     "/contact",
     "/evidence",
+    "/privacy",
+    "/terms",
   ]) {
     const document = await (await request(path, 200)).text();
-    assert.doesNotMatch(
-      document,
-      /linkedin\.com|github\.com\/maieutiquer|About the creator|project-share\.jpg/i,
-    );
     assert.equal(graph(document)[0]?.url, site + path);
     for (const match of document.matchAll(/href="(\/repository\/[^"]+)"/g))
       resources.add(text(match[1]));
@@ -221,7 +233,12 @@ export async function testResponses(origin, host, name, analytics) {
     bundle.headers.get("cache-control") ?? "",
     /max-age=31536000, immutable/,
   );
-  await bundle.body?.cancel();
+  checkAttribution(await bundle.text());
+  bundles.delete(asset);
+  if (!host && analytics) {
+    for (const path of bundles)
+      checkAttribution(await (await request(path, 200)).text());
+  }
   for (const view of ["network", "mechanism"]) {
     const document = await request("/?view=" + view, 200);
     assert.doesNotMatch(await document.text(), /<style\b|\sstyle=/);
