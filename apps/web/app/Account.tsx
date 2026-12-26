@@ -867,6 +867,17 @@ export function useAccount({
   const title = user ? "Your account" : forms[mode].title;
   const label = user ? "Account" : "Sign in";
 
+  // Mute immediately. Wait for confirmation before offering replies.
+  const showCommentary =
+    commentaryEnabled === true && pendingCommentary !== false;
+  const commentary =
+    commentaryEnabled === undefined
+      ? null
+      : {
+          enabled: showCommentary,
+          toggle: toggleCommentary,
+          disabled: busy,
+        };
   const controls = (
     <>
       <button
@@ -890,7 +901,7 @@ export function useAccount({
         <Dialog
           key={account ? title : "loading"}
           title={title}
-          mascot={commentaryEnabled ?? false}
+          mascot={showCommentary}
           close={() => {
             active.current?.abort();
             setEmail("");
@@ -1014,17 +1025,5 @@ export function useAccount({
       )}
     </>
   );
-  return {
-    controls,
-    commentary:
-      commentaryEnabled === undefined
-        ? null
-        : {
-            // Mute immediately. Wait for confirmation before offering replies.
-            enabled: commentaryEnabled && pendingCommentary !== false,
-            toggle: toggleCommentary,
-            disabled: busy,
-          },
-    commentaryError,
-  };
+  return { controls, commentary, commentaryError };
 }
