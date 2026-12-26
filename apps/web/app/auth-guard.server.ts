@@ -183,6 +183,33 @@ export function createAuthGuard(
       reset ? "delivery" : "verification",
     );
 
+  async function prune(now: number) {
+    // Claim the slot before yielding. Concurrent requests on this instance
+    // skip cleanup, and a failed statement gets a one-minute cooldown.
+    nextPrune = Infinity;
+    let delay = minute;
+    try {
+      const result = await db.execute<{ backlog: boolean }>(sql`
+        WITH stale AS MATERIALIZED (
+          SELECT id FROM ${rateLimit} WHERE "lastRequest" < ${now - day}
+          ORDER BY "lastRequest" LIMIT 1000 FOR UPDATE SKIP LOCKED
+        ), pruned AS (
+          DELETE FROM ${rateLimit} WHERE id IN (SELECT id FROM stale)
+        ), expired AS MATERIALIZED (
+          SELECT id FROM ${session} WHERE "expiresAt" < now()
+          ORDER BY "expiresAt" LIMIT 500 FOR UPDATE SKIP LOCKED
+        ), revoked AS (
+          DELETE FROM ${session} WHERE id IN (SELECT id FROM expired)
+        )
+        SELECT (SELECT count(*) FROM stale) = 1000
+            OR (SELECT count(*) FROM expired) = 500 AS backlog`);
+      // A full batch suggests more work. Leave it to a later request.
+      delay = result.rows[0]?.backlog ? 5_000 : 60 * minute;
+    } finally {
+      nextPrune = Date.now() + delay;
+    }
+  }
+
   async function guard(
     request: Request,
     path: string,
@@ -218,22 +245,7 @@ export function createAuthGuard(
       );
       if (until > now) return denied("global", until);
     }
-    if (now >= nextPrune) {
-      nextPrune = now + 60 * minute;
-      // Bound the work on a request. Skip locked rows rather than waiting
-      // on another instance updating a counter or refreshing a session.
-      await db.execute(sql`
-        WITH stale AS MATERIALIZED (
-          SELECT id FROM ${rateLimit} WHERE "lastRequest" < ${now - day}
-          ORDER BY "lastRequest" LIMIT 1000 FOR UPDATE SKIP LOCKED
-        ), pruned AS (
-          DELETE FROM ${rateLimit} WHERE id IN (SELECT id FROM stale)
-        ), expired AS MATERIALIZED (
-          SELECT id FROM ${session} WHERE "expiresAt" < now()
-          ORDER BY "expiresAt" LIMIT 500 FOR UPDATE SKIP LOCKED
-        )
-        DELETE FROM ${session} WHERE id IN (SELECT id FROM expired)`);
-    }
+    if (now >= nextPrune) await prune(now);
     const ip =
       environment === "local" ? "local" : clientNetwork(request.headers);
     if (!emailRoute) {

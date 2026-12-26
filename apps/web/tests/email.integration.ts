@@ -480,10 +480,7 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
   const id = randomUUID();
   t.after(async () => {
     try {
-      await pool.query('DELETE FROM "rateLimit" WHERE id IN ($1,$2)', [
-        id,
-        id + "-live",
-      ]);
+      await pool.query('DELETE FROM "rateLimit" WHERE id LIKE $1', [id + "%"]);
       await pool.query('DELETE FROM "user" WHERE id=$1', [id]);
     } finally {
       await pool.end();
@@ -509,7 +506,12 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
     [id],
   );
   const { guard } = createAuthGuard(db, randomUUID(), "local", false);
-  await guard(new Request(baseURL), "sign-out");
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const cleanup = t.mock.method(db, "execute");
+  const attempt = () => guard(new Request(baseURL), "sign-out");
+  await Promise.all([attempt(), attempt()]);
+  assert.equal(cleanup.mock.callCount(), 1);
   const remaining = await pool.query(
     'SELECT id FROM session WHERE "userId"=$1 AND "expiresAt" < now()',
     [id],
@@ -519,11 +521,51 @@ await test("opportunistic cleanup removes expired sessions and counters only", a
     1,
     "one request removes at most 500 expired sessions",
   );
+  await pool.query(
+    `INSERT INTO "rateLimit" (id,key,count,"lastRequest")
+    SELECT $1::text || n, $1::text || n, 1, 0 FROM generate_series(1,1001) n`,
+    [id],
+  );
+  now += 4_999;
+  await attempt();
+  assert.equal(cleanup.mock.callCount(), 1);
+  now++;
+  await attempt();
+  assert.equal(
+    cleanup.mock.callCount(),
+    2,
+    "full session batch schedules cleanup",
+  );
+  const counters = await pool.query(
+    'SELECT id FROM "rateLimit" WHERE id LIKE $1 AND "lastRequest"=0',
+    [id + "%"],
+  );
+  assert.equal(
+    counters.rowCount,
+    1,
+    "one request removes at most 1,000 counters",
+  );
+  now += 5_000;
+  await attempt();
+  assert.equal(
+    cleanup.mock.callCount(),
+    3,
+    "full counter batch schedules cleanup",
+  );
   for (const table of ['"rateLimit"', "session"]) {
-    const rows = await pool.query(
-      `SELECT id FROM ${table} WHERE id IN ($1,$2)`,
-      [id, id + "-live"],
-    );
+    const rows = await pool.query(`SELECT id FROM ${table} WHERE id LIKE $1`, [
+      id + "%",
+    ]);
     assert.deepEqual(rows.rows, [{ id: id + "-live" }]);
   }
+  now += 3_599_999;
+  await attempt();
+  assert.equal(
+    cleanup.mock.callCount(),
+    3,
+    "partial batches restore hourly interval",
+  );
+  now++;
+  await attempt();
+  assert.equal(cleanup.mock.callCount(), 4);
 });
