@@ -21,6 +21,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -33,7 +34,14 @@ import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
 import { Mechanisms } from "./Mechanisms";
-import { diagramFrames, inspectedFrame, Playback } from "./Playback";
+import {
+  applyRate,
+  diagramFrames,
+  inspectedFrame,
+  Playback,
+  SpeedButton,
+  usePlaybackRate,
+} from "./Playback";
 import { Sites } from "./Sites";
 import { NetworkGlyph, WebNetwork } from "./WebNetwork";
 
@@ -223,6 +231,7 @@ export function Canvas(props: CanvasProps) {
           >
             <RotateCcw />
           </Button>
+          <SpeedButton label="Diagram" />
         </div>
       )}
       {visual.kind !== "all" && (
@@ -302,6 +311,11 @@ function Illustration({
 
 function Stage(props: CanvasProps & { play: number }) {
   const { visual, focus, play } = props;
+  const diagram = useRef<HTMLDivElement>(null);
+  const rate = usePlaybackRate();
+  useLayoutEffect(() => {
+    applyRate(diagram.current, rate, true);
+  }, [rate, play]);
   const overview = visual.kind === "all";
   const automatic = !overview && (visual.kind !== "linked" || !!focus);
   const [manualZoom, setZoom] = useState<number>();
@@ -383,6 +397,10 @@ function Stage(props: CanvasProps & { play: number }) {
         }}
       >
         <div
+          ref={diagram}
+          onAnimationStart={(event) =>
+            applyRate(event.target as Element, rate, false)
+          }
           className="diagram"
           data-topic={focus || undefined}
           data-closeup={automatic && manualZoom === undefined}
