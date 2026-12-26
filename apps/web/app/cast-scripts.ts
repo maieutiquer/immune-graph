@@ -51,7 +51,7 @@ export const scripts = [
       ],
     },
     mhc: {
-      line: "Our writers gave me a solo. The helper T cell wants a duet.",
+      line: "Our writers booked me solo. The helper T cell wants the peptide and me.",
       aside: "MHC II pauses for applause.",
       replies: [
         [
@@ -60,7 +60,7 @@ export const scripts = [
           "A peptide. Vintage. You should’ve seen the original folds.",
         ],
         [
-          "Can we get a solo shot?",
+          "What if we crop the photo?",
           "tcell",
           "Sorry, I only recognise the double act.",
         ],
@@ -176,10 +176,10 @@ export const scripts = [
       ],
     },
     mhc: {
-      line: "The helper T cell can sum up who it recognises in two words.",
+      line: "The peptide and I asked the helper T cell, ‘Who do you recognise?’",
       aside: "Our writers lean in, pencils poised.",
       replies: [
-        ["Let’s hear them.", "tcell", "You two."],
+        ["In two words?", "tcell", "You two."],
         [
           "Give the writers a go.",
           "mhc",
