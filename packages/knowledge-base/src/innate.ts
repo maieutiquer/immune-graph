@@ -86,9 +86,9 @@ export const innateRoutes: StudyRoute[] = [
     topics: ["interferons", "antiviral-state", "nk", "missing-self"],
     quiz: {
       prompt:
-        "A cell loses an MHC I molecule recognised by an inhibitory NK receptor. What changes?",
+        "A target cell stops displaying the form of MHC I that an inhibitory NK receptor recognises. What changes?",
       options: [
-        "One signal restraining the NK cell is lost.",
+        "The NK cell loses the inhibitory signal from that interaction.",
         "The NK cell must kill the cell immediately.",
         "The NK cell loses all its activating signals.",
       ],
@@ -289,8 +289,8 @@ export const innateEntries: Record<string, Entry> = {
     title: "Membrane attack complex",
     kind: "Complex",
     description:
-      "The other piece of C5, C5b, starts the assembly of C6 through C9 into a pore. This membrane attack complex can kill susceptible bacteria. A protective protein called CD59 limits pore formation on our own cells.",
-    claims: ["C-121", "C-122", "C-547"],
+      "When complement protein C5 splits, the fragment C5b starts assembling a pore with C6 through C9. This membrane attack complex can kill susceptible bacteria. A protective protein called CD59 limits pore formation on our own cells.",
+    claims: ["C-120", "C-121", "C-122", "C-547"],
     aliases: ["MAC", "C5b-9"],
   },
   interferons: {
@@ -333,7 +333,7 @@ export const innateEntries: Record<string, Entry> = {
     title: "Missing self",
     kind: "Interaction",
     description:
-      "Some NK receptors recognise the body’s own MHC I molecules and restrain the NK cell. Losing a recognised MHC I molecule removes one inhibitory signal. Whether the NK cell kills still depends on the other signals it receives.",
+      "Some receptors restrain a natural killer (NK) cell when they bind particular forms of the body’s own MHC I. If a target cell stops displaying one of those forms, the NK cell loses that inhibitory signal. Other signals still influence whether the NK cell kills the target.",
     claims: ["C-125", "C-126"],
     aliases: [
       "NK inhibition",

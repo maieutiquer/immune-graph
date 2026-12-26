@@ -1,0 +1,1 @@
+The spleen quiz now gives a distinguishing clue. The atlas clarifies natural killer cell signals, allergic reactions and transplant recognition, corrects figure references for blood cells and complement, and links more evidence to the lymph node and allergy lessons.
