@@ -415,7 +415,10 @@ for (const target of ["staging", "production"]) {
               readFileSync(join("scripts/recovery", name)),
             ),
           ) &&
-          readFileSync(join(dir, "..", "postgres.image"), "utf8").trim() ===
+          readFileSync(join(dir, "..", "postgres.image"), "utf8").replace(
+            /\n+$/,
+            "",
+          ) ===
             readFileSync("compose.yaml", "utf8").match(
               /^ +image: (postgres:19-alpine@sha256:[a-f0-9]{64})$/m,
             )?.[1] &&
@@ -429,26 +432,32 @@ for (const target of ["staging", "production"]) {
       },
     );
 }
-if (
-  mac &&
-  existsSync(
-    join(homedir(), "Library/LaunchAgents/org.immuneroutes.dependabot.plist"),
-  )
-) {
+if (mac) {
   await check(
-    "Installed dependency reviewer is loaded and matches the checkout",
+    "Dependency reviewer is disabled or loaded with the reviewed scripts",
     () => {
       if (!process.getuid) throw new Error("Expected a macOS user ID");
+      const label = "org.immuneroutes.dependabot";
+      const installed = existsSync(
+        join(homedir(), "Library/LaunchAgents", label + ".plist"),
+      );
+      const loaded = command("launchctl", ["list"])
+        .split("\n")
+        .some((line) => line.split(/\s+/).at(-1) === label);
+      if (!installed || !loaded) return !installed && !loaded;
       const dir = join(
         homedir(),
         "Library/Application Support/Immune Routes/Dependabot",
       );
       const job = command("launchctl", [
         "print",
-        "gui/" + process.getuid() + "/org.immuneroutes.dependabot",
+        "gui/" + process.getuid() + "/" + label,
       ]);
+      const args = job.split("\n").map((line) => line.trim());
+      const script = args.indexOf(join(dir, "dependabot.mjs"));
       return (
-        job.includes(join(dir, "dependabot.mjs")) &&
+        script !== -1 &&
+        args[script + 1] === "--merge" &&
         [
           "dependabot",
           "dependabot-policy",
