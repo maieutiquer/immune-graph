@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { entries } from "@repo/knowledge-base";
 import { mechanisms } from "@repo/knowledge-base/mechanisms";
 import { edges } from "@repo/knowledge-base/network";
@@ -94,6 +94,69 @@ test("the follicular dendritic cell marker lands on a branching support cell", a
   ).toBe(true);
 });
 
+async function freezePair(page: Page, id: string) {
+  // Freeze the first frame at commit, even if the CI runner is slow.
+  await page.locator(".canvas").evaluate((root, id) => {
+    const observer = new MutationObserver(() => {
+      const next = root.querySelector(`.wn [data-focus="${id}"]`);
+      if (!next) return;
+      observer.disconnect();
+      for (const animation of root
+        .querySelector(".wn")!
+        .getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  }, id);
+}
+
+function samplePair(network: Locator) {
+  return network.evaluate((root) => {
+    const incoming = root.querySelector(".wn-stage [aria-current]")!;
+    const leaving = root.querySelector('.wn-stage [data-emphasis="Previous"]')!;
+    const frame = (node: Element, t: number) => {
+      const move = node.getAnimations()[0]!;
+      move.currentTime = Number(move.effect!.getComputedTiming().duration) * t;
+      const r = node.querySelector(".wn-halo")!.getBoundingClientRect();
+      return {
+        x: r.x + r.width / 2,
+        y: r.y + r.height / 2,
+        radius: r.width / 2,
+      };
+    };
+    return Array.from({ length: 51 }, (_, i) => {
+      const a = frame(incoming, i / 50),
+        b = frame(leaving, i / 50);
+      return {
+        x: b.x,
+        radius: b.radius,
+        gap: Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius,
+      };
+    });
+  });
+}
+
+test("topics pass each other without touching at maximum zoom", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?topic=inflammation");
+  await page.getByTitle("Expand canvas").click();
+  const zoom = page.getByTitle("Zoom in");
+  for (let i = 0; i < 8; i++) await zoom.click();
+  await expect(page.getByTitle("Reset zoom")).toHaveText("300%");
+  const network = page.locator(".wn");
+  await freezePair(page, "c5a");
+  await network
+    .getByRole("button", { name: "C5a", exact: true })
+    .press("Enter");
+  await expect(network.locator('[data-focus="c5a"]')).toBeVisible();
+  const samples = await samplePair(network);
+  expect(Math.min(...samples.map((frame) => frame.gap))).toBeGreaterThan(0);
+});
+
 test("both network topics move from their zoomed positions without fading", async ({
   page,
 }) => {
@@ -117,21 +180,7 @@ test("both network topics move from their zoomed positions without fading", asyn
   const oldCentre = (await network
     .locator("[aria-current] .wn-halo")
     .boundingBox())!;
-  // Freeze the first frame at commit, even if the CI runner is slow.
-  await page.locator(".canvas").evaluate((root) => {
-    const observer = new MutationObserver(() => {
-      const next = root.querySelector('.wn [data-focus="acute-phase"]');
-      if (!next) return;
-      observer.disconnect();
-      for (const animation of root
-        .querySelector(".wn")!
-        .getAnimations({ subtree: true })) {
-        animation.pause();
-        animation.currentTime = 0;
-      }
-    });
-    observer.observe(root, { childList: true, subtree: true });
-  });
+  await freezePair(page, "acute-phase");
   await source.click();
   const focus = network.locator('[data-focus="acute-phase"]');
   await expect(focus).toBeVisible();
@@ -184,32 +233,10 @@ test("both network topics move from their zoomed positions without fading", asyn
   expect(middle!.x).toBeGreaterThan(end!.x);
   const box = (await network.boundingBox())!;
   expect(end!.x).toBeCloseTo(box.x + box.width / 2, 0);
-  const samples = await network.evaluate((root) => {
-    const incoming = root.querySelector(".wn-stage [aria-current]")!;
-    const leaving = root.querySelector('.wn-stage [data-emphasis="Previous"]')!;
-    const frame = (node: Element, t: number) => {
-      const move = node.getAnimations()[0]!;
-      move.currentTime = Number(move.effect!.getComputedTiming().duration) * t;
-      const r = node.querySelector(".wn-halo")!.getBoundingClientRect();
-      return {
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-        radius: r.width / 2,
-      };
-    };
-    return Array.from({ length: 11 }, (_, i) => {
-      const a = frame(incoming, i / 10),
-        b = frame(leaving, i / 10);
-      return {
-        x: b.x,
-        radius: b.radius,
-        gap: Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius,
-      };
-    });
-  });
-  expect(samples[0]!.radius).toBeGreaterThan(samples[5]!.radius);
-  expect(samples[5]!.radius).toBeGreaterThan(samples[10]!.radius);
-  expect(samples[10]!.x).toBeLessThan(samples[0]!.x);
+  const samples = await samplePair(network);
+  expect(samples[0]!.radius).toBeGreaterThan(samples[25]!.radius);
+  expect(samples[25]!.radius).toBeGreaterThan(samples[50]!.radius);
+  expect(samples[50]!.x).toBeLessThan(samples[0]!.x);
   expect(samples.every(({ gap }) => gap > 0)).toBe(true);
   await page.getByTitle("Pause diagram").click();
   expect(await previous.evaluate((node) => node.getAnimations().length)).toBe(
