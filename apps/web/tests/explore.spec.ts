@@ -138,6 +138,50 @@ function samplePair(network: Locator) {
   });
 }
 
+test("Back, Forward and the lesson's Back button move the same live pair as a click", async ({
+  page,
+}) => {
+  const original = "/?journey=complement&step=4";
+  const detour = original + "&topic=phagocytosis";
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(original);
+  const network = page.locator(".wn");
+  const vertex = (id: string) =>
+    network.locator(`.wn-stage [data-inspect="${id}"]`);
+  async function hop(from: string, to: string, action: () => Promise<unknown>) {
+    await freezePair(page, to);
+    await action();
+    await expect(vertex(to)).toHaveAttribute("aria-current", "true");
+    await expect(vertex(from)).toHaveAttribute("data-emphasis", "Previous");
+    const samples = await samplePair(network);
+    expect(samples[0]!.radius).toBeGreaterThan(samples[50]!.radius);
+    expect(Math.min(...samples.map((frame) => frame.gap))).toBeGreaterThan(0);
+    // Finish the finite animations before taking the next measurement.
+    await network.evaluate((svg) => {
+      for (const animation of svg.getAnimations({ subtree: true }))
+        if (animation.effect?.getComputedTiming().endTime !== Infinity)
+          animation.finish();
+    });
+  }
+  await hop("c3b", "phagocytosis", () => vertex("phagocytosis").press("Enter"));
+  await hop("phagocytosis", "macrophage", () =>
+    vertex("macrophage").press("Enter"),
+  );
+  await hop("macrophage", "phagocytosis", () => page.goBack());
+  await expect(page).toHaveURL(detour);
+  await expect(
+    page.getByRole("button", { name: /^Back to C3b/ }),
+  ).toBeVisible();
+  await hop("phagocytosis", "c3b", () => page.goBack());
+  await expect(page).toHaveURL(original);
+  await hop("c3b", "phagocytosis", () => page.goForward());
+  await expect(page).toHaveURL(detour);
+  await hop("phagocytosis", "c3b", () =>
+    page.getByRole("button", { name: /^Back to C3b/ }).click(),
+  );
+  await expect(page).toHaveURL(original);
+});
+
 test("topics pass each other without touching at maximum zoom", async ({
   page,
 }) => {
@@ -270,6 +314,13 @@ test("paused and reduced-motion network selections centre immediately with keybo
     expect(await previous.evaluate((node) => node.getAnimations().length)).toBe(
       0,
     );
+    await expect(page.locator(".wn-exit")).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL("/?topic=inflammation");
+    await expect(previous).toHaveAttribute("data-inspect", "c5a");
+    for (const node of [previous, page.locator(".wn-stage [aria-current]")]) {
+      expect(await node.evaluate((el) => el.getAnimations().length)).toBe(0);
+    }
     await expect(page.locator(".wn-exit")).toHaveCount(0);
   }
 });
