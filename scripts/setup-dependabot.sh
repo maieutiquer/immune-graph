@@ -20,6 +20,7 @@ case "${1:-}" in
   *) echo "Use enable or disable" >&2; exit 2 ;;
 esac
 
+bash scripts/check-install-source.sh </dev/null
 node_path=$(node -p process.execPath)
 [[ $(node -p 'process.versions.node.split(".")[0]') == "$(cat .node-version)" ]]
 gh auth status --hostname github.com >/dev/null
@@ -29,7 +30,7 @@ if launchctl print "$domain/$label" >/dev/null 2>&1; then
   launchctl bootout "$domain/$label"
 fi
 install -m 600 scripts/{dependabot,dependabot-policy,dependabot-review,github-policy,json}.mjs "$root/"
-python3 - "$root" "$label" "$node_path" "$(command -v gh)" "$(command -v codex)" "$plist" <<'PY'
+python3 -I - "$root" "$label" "$node_path" "$(command -v gh)" "$(command -v codex)" "$plist" <<'PY'
 from pathlib import Path
 import plistlib,sys
 root,label,node,gh,codex,plist=sys.argv[1:]
