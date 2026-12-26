@@ -507,7 +507,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const viewEvidence = (
     <Button
       variant="ghost"
-      className="evidence mt-4 min-h-9 text-sm font-[550] text-secondary-foreground hover:text-white"
+      className="evidence mt-4 min-h-9 text-sm font-[550] text-secondary-foreground hover:text-accent-foreground"
       onClick={() => {
         visit?.("evidence_opened");
         change({ evidence: true });
@@ -941,7 +941,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 >
                   <Badge className="step-number">{i + 1}</Badge>
                   {title}
-                  <ChevronRight />
+                  <ChevronRight data-icon="inline-end" />
                 </Button>
               ))}
               <Button

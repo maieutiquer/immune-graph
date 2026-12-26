@@ -176,7 +176,12 @@ export function StudyList({
         aria-current={!current ? "true" : undefined}
         onClick={() => start()}
       >
-        Linked recognition {!current ? <CircleCheck /> : <ArrowRight />}
+        Linked recognition{" "}
+        {!current ? (
+          <CircleCheck data-icon="inline-end" />
+        ) : (
+          <ArrowRight data-icon="inline-end" />
+        )}
       </Button>
       {[...new Set(studies.map((study) => study.section))].map((section) => (
         <div className="mt-6" key={section}>
@@ -197,7 +202,11 @@ export function StudyList({
                     {study.question}
                   </small>
                 </span>
-                {study.id === current?.id ? <CircleCheck /> : <ArrowRight />}
+                {study.id === current?.id ? (
+                  <CircleCheck data-icon="inline-end" />
+                ) : (
+                  <ArrowRight data-icon="inline-end" />
+                )}
               </Button>
             ))}
         </div>

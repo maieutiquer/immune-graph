@@ -17,17 +17,17 @@ nav button {
   font-size: 14px;
 }
 nav button:not(:hover, .active) {
-  color: var(--color-muted-foreground);
+  color: var(--muted-foreground);
 }
 nav button.active {
-  color: var(--color-primary);
+  color: var(--primary);
 }
 nav button.active:after {
   content: "";
   position: absolute;
   inset: auto 0 0;
   height: 2px;
-  background: var(--color-primary);
+  background: var(--primary);
   box-shadow: 0 -4px 14px #37e0cf33;
 }
 main {
@@ -38,7 +38,7 @@ main {
   position: relative;
   background:
     radial-gradient(ellipse at 33% 44%, #0c1929, transparent 68%),
-    var(--color-background);
+    var(--background);
 }
 main:before {
   content: "";
@@ -88,7 +88,7 @@ aside.atlas-panel {
 }
 .journey-head {
   padding: var(--pad) var(--pad) 19px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
 }
 .eyebrow {
   display: flex;
@@ -98,7 +98,7 @@ aside.atlas-panel {
   letter-spacing: 1.45px;
   text-transform: uppercase;
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--primary);
   gap: 9px;
 }
 .eyebrow .lucide {
@@ -114,7 +114,7 @@ aside.atlas-panel {
   content: "";
   height: 5px;
   flex: 1;
-  background: linear-gradient(var(--color-primary) 0 0) left / 0% 100% no-repeat
+  background: linear-gradient(var(--primary) 0 0) left / 0% 100% no-repeat
     #334359;
   border-radius: 10px;
 }
@@ -143,11 +143,11 @@ aside.atlas-panel {
   width: 34px;
   height: 34px;
   margin: -4px -6px -4px 0;
-  color: var(--color-muted-foreground);
+  color: var(--muted-foreground);
   border-radius: 8px;
 }
 .cast-toggle[aria-pressed="true"] {
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .cast-toggle:hover {
   background: #23344b;
@@ -436,7 +436,7 @@ dialog::backdrop {
   display: inline;
 }
 .error-view a {
-  color: var(--color-primary);
+  color: var(--primary);
   text-decoration: underline;
 }
 

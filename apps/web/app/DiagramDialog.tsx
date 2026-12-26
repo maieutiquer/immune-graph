@@ -186,7 +186,7 @@ export function DiagramDialog({
           return (
             <div className="scene-choice" key={item.id}>
               <Button variant="index" onClick={() => open(id)}>
-                <Icon />
+                <Icon data-icon="inline-start" />
                 <span>
                   {item.title}
                   <small>
@@ -194,7 +194,7 @@ export function DiagramDialog({
                     {requiredItem(catalog, id).title}
                   </small>
                 </span>
-                <ChevronRight />
+                <ChevronRight data-icon="inline-end" />
               </Button>
               <details>
                 <summary aria-label={`${count} in ${item.title}`}>

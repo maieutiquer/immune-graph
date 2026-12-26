@@ -273,7 +273,7 @@ export function Playback({
           <Button
             variant="control"
             type="button"
-            className="bg-primary text-primary-foreground enabled:hover:bg-primary-hover [&>svg]:w-3.75 [&>svg]:fill-current"
+            className="bg-primary text-primary-foreground enabled:hover:bg-primary/90 [&>svg]:w-3.75 [&>svg]:fill-current"
             aria-label={playing ? "Pause animation" : "Play animation"}
             title={playing ? "Pause" : "Play"}
             onClick={() => preference(!playing)}

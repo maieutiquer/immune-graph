@@ -149,10 +149,17 @@ export async function getAccount(
 const introClasses = "account-intro mt-0 mb-5 wrap-anywhere";
 const labelClasses = "block font-[550]";
 const detailClasses = "block text-caption text-muted-foreground";
-const alertClasses =
-  "mb-0 rounded-lg bg-destructive-surface p-3 text-destructive-foreground";
+const alertClasses = "mb-0 rounded-lg bg-error p-3 text-error-foreground";
 
-function PasswordField({ mode }: { mode: Form }) {
+type PasswordRejection = { message: string; clear: () => void };
+
+function PasswordField({
+  mode,
+  rejection,
+}: {
+  mode: Form;
+  rejection: PasswordRejection | undefined;
+}) {
   const [visible, setVisible] = useState(false);
   const newPassword =
     mode === "sign-up/email" || mode === "email-otp/reset-password";
@@ -165,14 +172,25 @@ function PasswordField({ mode }: { mode: Form }) {
             ? "Confirm your signup password"
             : "Password"}
       </label>
-      <div className="password-field relative">
+      <div
+        className="password-field relative"
+        data-invalid={rejection ? true : undefined}
+      >
         <Input
           id="account-password"
           className="mb-2 pr-14 font-normal"
           name="password"
           type={visible ? "text" : "password"}
           autoComplete={newPassword ? "new-password" : "current-password"}
-          aria-describedby={newPassword ? "password-hint" : undefined}
+          aria-invalid={rejection ? true : undefined}
+          aria-describedby={
+            rejection
+              ? "password-error password-hint"
+              : newPassword
+                ? "password-hint"
+                : undefined
+          }
+          onChange={rejection?.clear}
           minLength={15}
           maxLength={128}
           required
@@ -187,6 +205,15 @@ function PasswordField({ mode }: { mode: Form }) {
           {visible ? <EyeOff /> : <Eye />}
         </Button>
       </div>
+      {rejection && (
+        <p
+          id="password-error"
+          role="alert"
+          className="mt-0 mb-2 text-destructive"
+        >
+          {rejection.message}
+        </p>
+      )}
       {newPassword && (
         <small className={detailClasses} id="password-hint">
           Use 15–128 characters.
@@ -204,6 +231,7 @@ function Credentials({
   email,
   setEmail,
   submissionFailed,
+  passwordRejection,
   submit,
   social,
   switchForm,
@@ -215,6 +243,7 @@ function Credentials({
   email: string;
   setEmail: (value: string) => void;
   submissionFailed: boolean;
+  passwordRejection: PasswordRejection | undefined;
   submit: (task: Task, payload: object) => void;
   social: () => void;
   switchForm: (mode: Form) => void;
@@ -333,13 +362,21 @@ function Credentials({
                 type="email"
                 autoComplete="username"
                 value={email}
-                onChange={(event) => setEmail(event.currentTarget.value)}
+                onChange={(event) => {
+                  // Screening also checks the email address and its local part.
+                  passwordRejection?.clear();
+                  setEmail(event.currentTarget.value);
+                }}
                 required
               />
             </label>
           )}
           {(login || create || needsCode) && (
-            <PasswordField key={mode} mode={mode} />
+            <PasswordField
+              key={mode}
+              mode={mode}
+              rejection={passwordRejection}
+            />
           )}
           {login && account.emailService && (
             <Button
@@ -557,7 +594,7 @@ export function useAccount({
   const busy = working || pendingCommentary !== undefined;
   const [saved, setSaved] = useState(false);
   const [keys, setKeys] = useState<PasskeyLabel[] | null>(null);
-  const [error, setError] = useState(
+  const [error, setError] = useState<string | { passwordMessage: string }>(
     callbackError ? messages["sign-in/social"] : "",
   );
   const active = useRef<AbortController | null>(null);
@@ -837,10 +874,15 @@ export function useAccount({
         setError(
           "Your session changed. Check the account before trying again.",
         );
-      } else if (reason instanceof AccountError && reason.commonPassword)
-        setError(
-          "That password is too easy to guess. Choose a unique password or use a password manager.",
-        );
+      } else if (
+        reason instanceof AccountError &&
+        reason.commonPassword &&
+        (task === "sign-up/email" || task === "email-otp/reset-password")
+      )
+        setError({
+          passwordMessage:
+            "That password is too easy to guess. Choose a unique password or use a password manager.",
+        });
       else if (reason instanceof AccountError && reason.status === 429)
         setError("Too many attempts. Please wait before trying again.");
       else if (
@@ -978,7 +1020,7 @@ export function useAccount({
             aria-busy={busy}
           >
             {notice && (
-              <output className="account-notice mb-3.5 block rounded-lg bg-success-surface p-3 text-success">
+              <output className="account-notice mb-3.5 block rounded-lg bg-success p-3 text-success-foreground">
                 {notice}
               </output>
             )}
@@ -1002,7 +1044,10 @@ export function useAccount({
                     disabled={busy}
                     onClick={toggleCommentary}
                   >
-                    <MessageCircleMore className="w-4.25 text-primary" />
+                    <MessageCircleMore
+                      data-icon="inline-start"
+                      className="w-4.25"
+                    />
                     <span>
                       <strong>Cast commentary</strong>
                       <small className={detailClasses}>
@@ -1020,7 +1065,7 @@ export function useAccount({
                     disabled={busy}
                     onClick={() => void run("resume")}
                   >
-                    <Bookmark className="w-4.25 text-primary" />
+                    <Bookmark data-icon="inline-start" className="w-4.25" />
                     <div>
                       <strong>Resume saved view</strong>
                       <small className={detailClasses}>
@@ -1031,7 +1076,7 @@ export function useAccount({
                           journeyStep(bookmark.step).title}
                       </small>
                     </div>
-                    <ChevronRight />
+                    <ChevronRight data-icon="inline-end" />
                   </Button>
                 ) : (
                   <p>
@@ -1078,6 +1123,14 @@ export function useAccount({
                 email={email}
                 setEmail={setEmail}
                 submissionFailed={Boolean(error)}
+                passwordRejection={
+                  typeof error === "string"
+                    ? undefined
+                    : {
+                        message: error.passwordMessage,
+                        clear: () => setError(""),
+                      }
+                }
                 busy={busy}
                 submit={(task, credentials) => void run(task, credentials)}
                 switchForm={switchForm}
@@ -1092,7 +1145,7 @@ export function useAccount({
                 }}
               />
             )}
-            {error && account && (
+            {typeof error === "string" && error && account && (
               <p role="alert" className={alertClasses}>
                 {error}
               </p>

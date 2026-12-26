@@ -490,9 +490,27 @@ test("common passwords get actionable feedback before signup", async ({
   await dialog.getByRole("button", { name: "Create account" }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Sam");
   await dialog.getByLabel("Email", { exact: true }).fill("sam@example.org");
-  await dialog.getByLabel("Password", { exact: true }).fill("PasswordPassword");
+  const password = dialog.getByLabel("Password", { exact: true });
+  await password.fill("PasswordPassword");
   await dialog.getByRole("button", { name: "Create account" }).click();
-  await expect(dialog.getByText(/too easy to guess/)).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("too easy to guess");
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAccessibleDescription(
+    /too easy to guess.*15–128 characters/,
+  );
+  await password.fill("");
+  await expect(password).not.toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAccessibleDescription("Use 15–128 characters.");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+
+  const email = dialog.getByLabel("Email", { exact: true });
+  await email.fill("samuel.example@example.org");
+  await password.fill("samuel.example123!");
+  await dialog.getByRole("button", { name: "Create account" }).click();
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await email.fill("other@example.org");
+  await expect(password).not.toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
 test("signup instructions work for a new or existing address", async ({

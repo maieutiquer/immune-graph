@@ -1,7 +1,7 @@
 .ir-playback {
   --beat: 6s;
   --running: paused;
-  --light: var(--color-primary);
+  --light: var(--primary);
 }
 .ir-playback[data-playing="true"] {
   --running: running;
@@ -304,7 +304,7 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   align-self: center;
   width: 86px;
   height: 86px;
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .tour:has(.kind-icon) {
   --beat: 12s;

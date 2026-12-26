@@ -59,3 +59,40 @@ test("primary actions and keyboard focus share the atlas theme", async ({
   await expect(copy).toHaveCSS("background-color", accent);
   await expect(copy).toHaveCSS("height", "48px");
 });
+
+test("the atlas keeps its dark theme and honours scoped shadcn tokens", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await withAccountRefresh(page, () => page.goto("/"));
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  const next = page.getByRole("button", { name: "Next step" });
+  await next.evaluate((el) => {
+    el.style.setProperty("--primary", "rgb(100, 220, 203)");
+    el.style.setProperty("--radius", "14px");
+  });
+  await expect(next).toHaveCSS("background-color", "rgb(100, 220, 203)");
+  await expect(next).toHaveCSS("border-radius", "14px");
+  await next.hover();
+  const hover = await next.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  expect(hover).not.toBe("rgb(100, 220, 203)");
+  await next.evaluate((el) =>
+    el.style.setProperty("--primary", "rgb(11, 40, 100)"),
+  );
+  await expect(next).not.toHaveCSS("background-color", hover);
+
+  await page.getByRole("button", { name: "All steps" }).click();
+  const first = page
+    .getByRole("dialog")
+    .locator('[data-variant="row"]')
+    .first();
+  const trailing = first.locator('[data-icon="inline-end"]');
+  await expect(trailing).toHaveCSS("width", "17px");
+  expect(
+    await trailing.evaluate((el) =>
+      parseFloat(getComputedStyle(el).marginLeft),
+    ),
+  ).toBeGreaterThan(0);
+});
