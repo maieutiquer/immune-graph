@@ -15,7 +15,6 @@
 !apps/web/app/**/*.css
 !apps/web/public/**/*.svg
 !apps/web/public/atlas-share.jpg
-!apps/web/public/project-share.jpg
 !apps/web/public/shadcn-license.txt
 !packages/*/package.json
 !packages/typescript-config/base.json

@@ -13,18 +13,33 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-import { pageMeta } from "../discovery";
+import { citation, pageMeta } from "../discovery";
 import { type RecordItem, search, searchable } from "../evidence-search";
 import { evidenceIndex } from "../evidence.server";
 import { PublicPage } from "../Notices";
 import { SourceLink } from "../SourceLink";
 import type { Route } from "./+types/evidence";
 
-export function meta() {
+export function meta({ loaderData, location }: Route.MetaArgs) {
+  if (!loaderData) return [];
+  const claimId = new URLSearchParams(location.search).get("claim");
+  const visible =
+    claimId === null
+      ? loaderData.slice(0, pageSize)
+      : loaderData.filter((item) => item.id === claimId);
+  const sources = visible.flatMap((item) =>
+    item.category === "Claims" ? [citation(item.claim)] : [],
+  );
   return pageMeta(
     "/evidence",
     "Scientific evidence index · Immune Routes",
     "Search the sources behind atlas topics and diagrams. Follow each claim to the supporting passage and see where it appears in the atlas.",
+    {
+      "@type": "CollectionPage",
+      citation: [
+        ...new Map(sources.map((source) => [source.url, source])).values(),
+      ],
+    },
   );
 }
 

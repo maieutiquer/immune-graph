@@ -37,7 +37,7 @@ export function redirectApexDocument(request: Request) {
       return;
     }
     const notice =
-      /^\/(privacy|terms|contact|science|evidence|guide|about|engineering|releases)\/*$/.exec(
+      /^\/(privacy|terms|contact|science|evidence|guide|engineering|releases)\/*$/.exec(
         path,
       );
     if (!notice) return;

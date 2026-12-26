@@ -20,4 +20,4 @@ These samples describe one machine and one interaction. They cannot establish th
 
 ## Maintaining the public history
 
-The [release timeline](../apps/web/app/routes/releases.tsx) lists selected deployments. Add entries only after the production browser check passes. Use its UTC completion time and the public workflow run. Link to the reader-visible change when possible. Social cards use the original B-cell and helper T-cell drawings and Manrope at 1200 × 630 pixels. When replacing one, check the image dimensions, alt text and Docker allowlist together.
+The [release timeline](../apps/web/app/routes/releases.tsx) lists selected deployments. Add entries only after the production browser check passes. Use its UTC completion time and the public workflow run. Link to the reader-visible change when possible. The shared preview uses the original B-cell drawing and Manrope at 1200 × 630 pixels. When replacing one, check the image dimensions, alt text and Docker allowlist together.

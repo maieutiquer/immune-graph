@@ -5,6 +5,7 @@ export function loader() {
     [
       "User-agent: *",
       "Disallow: /api/",
+      "Disallow: /repository/",
       "Disallow: /health",
       "Disallow: /readyz",
       "",

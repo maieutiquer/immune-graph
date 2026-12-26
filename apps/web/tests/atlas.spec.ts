@@ -420,7 +420,8 @@ test("production documents use a fresh script nonce and hydrate under CSP", asyn
     expect(nonce).toBeTruthy();
     expect(headers["cache-control"]).toContain("no-store");
     const nonces = await page
-      .locator("script:not([src])")
+      // React Router emits inert JSON-LD data blocks separately from executable scripts.
+      .locator('script:not([src]):not([type="application/ld+json"])')
       .evaluateAll((nodes) =>
         nodes.map((node) => (node as HTMLScriptElement).nonce),
       );

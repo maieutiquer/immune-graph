@@ -299,14 +299,21 @@ for (const target of ["staging", "production"]) {
         return false;
       const body = await result.text();
       const expiry = /^Expires: (\S+)$/m.exec(body);
+      if (!expiry || !(Date.parse(expiry[1]) > Date.now() + 14 * 86400000))
+        return false;
+      const expected =
+        "https://github.com/" + repo + "/security/advisories/new";
+      const lines = body.split(/\r?\n/);
+      // The preceding production revision linked directly during rollout.
+      if (lines.includes("Contact: " + expected)) return true;
+      const contact = "https://" + host + "/repository/security";
+      if (!lines.includes("Contact: " + contact)) return false;
+      const target = await fetch(contact, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(15000),
+      });
       return (
-        body
-          .split(/\r?\n/)
-          .includes(
-            "Contact: https://github.com/" + repo + "/security/advisories/new",
-          ) &&
-        !!expiry &&
-        Date.parse(expiry[1]) > Date.now() + 14 * 86400000
+        target.status === 302 && target.headers.get("location") === expected
       );
     },
   );

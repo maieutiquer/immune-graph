@@ -2,15 +2,29 @@ import { studies } from "@repo/knowledge-base";
 
 import { Card } from "@/components/ui/card";
 
-import { journeyPath, pageMeta } from "../discovery";
+import { journeyPath, pageMeta, publicOrigin } from "../discovery";
 import { PublicPage } from "../Notices";
 import type { Route } from "./+types/guide";
 
-export function meta() {
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) return [];
   return pageMeta(
     "/guide",
     "Immunology study guide · Immune Routes",
     "Choose a question about the immune system, explore an illustrated journey and check the sources behind each explanation.",
+    {
+      "@type": "CollectionPage",
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: [
+          { name: "Linked recognition", url: publicOrigin + "/" },
+          ...loaderData.map((study) => ({
+            name: study.title,
+            url: publicOrigin + journeyPath(study.id),
+          })),
+        ].map((item, i) => ({ "@type": "ListItem", position: i + 1, ...item })),
+      },
+    },
   );
 }
 
@@ -76,8 +90,7 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
             our <a href="/science">scientific standards</a>.
           </p>
           <p>
-            <a href="/about">Daniel Rodriguez</a> directs Immune Routes with AI
-            assistance. Explore the{" "}
+            AI agents assist with code and content preparation. Explore the{" "}
             <a href="/engineering">engineering decisions and tests</a> behind
             the atlas.
           </p>

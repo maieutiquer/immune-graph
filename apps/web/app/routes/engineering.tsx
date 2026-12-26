@@ -3,8 +3,6 @@ import { Card } from "@/components/ui/card";
 import { pageMeta } from "../discovery";
 import { ProjectPage } from "../ProjectPage";
 
-const repo = "https://github.com/maieutiquer/immune-routes";
-
 export function meta() {
   return pageMeta(
     "/engineering",
@@ -34,11 +32,14 @@ export default function Engineering() {
       </Card>
       <h2>Keep the return point in the link</h2>
       <p>
-        The <a href={repo + "/blob/main/apps/web/app/journey.ts"}>URL parser</a>{" "}
+        The{" "}
+        <a rel="nofollow noreferrer" href="/repository/journey">
+          URL parser
+        </a>{" "}
         keeps the journey and step separate from the selected topic, view and
         scene. The link needs no account or server-side session. The trade-off
         is that old topic IDs become a public interface.{" "}
-        <a href={repo + "/blob/main/apps/web/tests/journey.test.ts"}>
+        <a rel="nofollow noreferrer" href="/repository/links">
           Compatibility tests
         </a>{" "}
         check legacy links, invalid inputs and the return path.
@@ -52,11 +53,11 @@ export default function Engineering() {
       <h2>Trace a drawing back to a source</h2>
       <p>
         A change to a label can change a scientific claim. The{" "}
-        <a href={repo + "/blob/main/apps/web/app/evidence.server.ts"}>
+        <a rel="nofollow noreferrer" href="/repository/index">
           evidence index
         </a>{" "}
         follows references from the same catalog used to draw the lesson.{" "}
-        <a href={repo + "/blob/main/apps/web/tests/evidence.test.ts"}>
+        <a rel="nofollow noreferrer" href="/repository/coverage">
           Coverage tests
         </a>{" "}
         check that the index includes each claim and its source and links back
@@ -66,24 +67,26 @@ export default function Engineering() {
       <h2>Test the experience that ships</h2>
       <p>
         A correct URL alone cannot tell a keyboard user where they landed.{" "}
-        <a href={repo + "/blob/main/apps/web/tests/navigation.spec.ts"}>
+        <a rel="nofollow noreferrer" href="/repository/navigation">
           Browser tests
         </a>{" "}
         follow focus through the detour. The{" "}
-        <a href={repo + "/blob/main/docs/accessibility.md"}>
+        <a rel="nofollow noreferrer" href="/repository/accessibility">
           screen reader assessment
         </a>{" "}
         records what was heard and where the assessment has limits.
       </p>
       <p>
         The{" "}
-        <a href={repo + "/actions/workflows/ci.yml"}>
+        <a rel="nofollow noreferrer" href="/repository/ci">
           continuous integration workflow
         </a>{" "}
         exercises a Linux container with disposable PostgreSQL. The release
         pipeline promotes the tested image by digest. This keeps the build
         identical across environments. A{" "}
-        <a href={repo + "/blob/main/docs/release.md"}>separate browser check</a>{" "}
+        <a rel="nofollow noreferrer" href="/repository/release">
+          separate browser check
+        </a>{" "}
         exercises the public deployment, where routing and runtime configuration
         can still differ.
       </p>

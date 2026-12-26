@@ -29,22 +29,14 @@ export function ProjectPage({
           />
         </div>
         {children}
-        <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t pt-5 text-sm font-semibold">
-          {(
-            [
-              ["/about", "About the creator"],
-              ["/engineering", "Engineering case study"],
-              ["/science", "Scientific standards"],
-              ["/releases", "Release history"],
-            ] as const
-          ).map(([href, label]) =>
-            label === title ? null : (
-              <a key={href} href={href}>
-                {label}
-              </a>
-            ),
-          )}
-        </div>
+        {title !== "Release history" && (
+          <a
+            className="mt-10 block border-t pt-5 text-sm font-semibold"
+            href="/releases"
+          >
+            Release history
+          </a>
+        )}
       </article>
     </PublicPage>
   );
