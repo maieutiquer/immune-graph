@@ -59,13 +59,14 @@
   right: calc(var(--inset) + 78px);
 }
 .diagram-sources {
-  right: calc(var(--inset) + 150px);
+  right: calc(var(--inset) + 196px);
   font-size: 13px;
   color: #b6cadd;
 }
 .canvas:has(.expand .book-icon) .diagram-sources {
-  right: calc(var(--inset) + 178px);
+  right: calc(var(--inset) + 222px);
 }
+body:has(dialog[open]) .canvas .diagram *,
 .canvas[data-paused="true"] .diagram,
 .canvas[data-paused="true"] .diagram * {
   animation-play-state: paused !important;
@@ -212,13 +213,13 @@
   .diagram[data-closeup="true"] > svg {
     animation: approach 540ms var(--settle);
   }
-  .network .wire,
+  /* Edges show relationships. Highlight both endpoints together. */
   .atlas-map line.emphasis {
-    animation: along 1.1s linear infinite;
+    animation: map-glow 2.8s ease-in-out infinite;
   }
   .ir-callout[aria-current] rect,
   .ir-cell[aria-current] > circle {
-    animation: locate 2.8s ease-in-out infinite;
+    animation: locate 2.8s ease-in-out infinite var(--running, paused);
   }
   .map-node {
     transition: opacity 200ms;
@@ -226,9 +227,9 @@
   .atlas-preview:hover .specimens svg {
     animation: pop 500ms var(--spring);
   }
-  @keyframes along {
-    to {
-      stroke-dashoffset: -24;
+  @keyframes map-glow {
+    50% {
+      opacity: 0.55;
     }
   }
   @keyframes approach {
@@ -316,12 +317,12 @@
   .playback {
     right: calc(var(--inset) + 43px);
   }
-  .playback button {
+  .playback button:not(.speed) {
     width: 30px;
     height: 29px;
   }
   .diagram-sources {
-    right: calc(var(--inset) + 120px);
+    right: calc(var(--inset) + 166px);
   }
   aside.directory .body {
     display: block;
@@ -350,7 +351,8 @@
   }
   .canvas .diagram-sources {
     width: 29px;
-    left: calc(var(--inset) + 145px);
+    top: 49px;
+    left: 6px;
     right: auto;
   }
   .atlas-preview {
@@ -371,9 +373,21 @@
   .canvas .switch button {
     padding-inline: 1px;
   }
-  .canvas .diagram-sources {
-    top: 49px;
+  .canvas .zoom {
     left: 6px;
+  }
+  .canvas .expand {
+    right: 5px;
+  }
+  .canvas .expand .book-icon {
+    display: none;
+  }
+  .canvas .expand:has(.book-icon) {
+    width: 36px;
+  }
+  .canvas .playback,
+  .canvas:has(.expand .book-icon) .playback {
+    right: 46px;
   }
   .canvas .place {
     max-width: 78%;

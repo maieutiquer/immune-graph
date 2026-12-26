@@ -138,3 +138,28 @@ test("topic tour and sources stay reachable on small screens", async ({
     page.getByRole("dialog", { name: "Diagram sources" }),
   ).toBeVisible();
 });
+
+test("playback follows the selected speed across Explore diagrams", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?journey=complement&step=4");
+  const canvas = page.locator(".canvas");
+  const speed = canvas.getByRole("button", { name: /^Diagram speed/ });
+  await speed.click();
+  await expect(speed).toHaveText("1.5×");
+  await canvas.getByRole("button", { name: "Mechanism", exact: true }).click();
+  const dial = canvas.locator(".mech-target[data-focus] .mech-dial");
+  await expect
+    .poll(() => dial.evaluate((el) => el.getAnimations()[0]?.playbackRate))
+    .toBe(1.5);
+  await canvas.getByRole("button", { name: "Diagram sources" }).click();
+  await expect(dial).toHaveCSS("animation-play-state", "paused");
+  await page.keyboard.press("Escape");
+  await expect(dial).toHaveCSS("animation-play-state", "running");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await speed.click();
+  await expect(speed).toHaveText("2×");
+  await canvas.getByRole("button", { name: "Pause diagram" }).click();
+  await expect(dial).toHaveCSS("animation-play-state", "paused");
+});

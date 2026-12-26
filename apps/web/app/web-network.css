@@ -33,7 +33,7 @@
     transform: scale(1.055);
   }
   .wn-node[aria-current] .wn-track {
-    animation: wn-orbit 4.5s cubic-bezier(0.16, 0.88, 0.22, 1);
+    animation: wn-orbit 24s linear infinite;
   }
   .wn-node[aria-current] .wn-glyph {
     animation: wn-beat 2.1s 2 ease-in-out;
@@ -52,7 +52,7 @@
 }
 @keyframes wn-orbit {
   from {
-    transform: rotate(-120deg);
+    transform: rotate(-360deg);
   }
 }
 @keyframes wn-beat {

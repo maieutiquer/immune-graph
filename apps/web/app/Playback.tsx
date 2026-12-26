@@ -154,6 +154,38 @@ export function PlaybackSettings({ children }: { children: ReactNode }) {
   );
 }
 
+export function usePlaybackRate() {
+  return speeds[useContext(Settings)!.speed]!;
+}
+
+export function SpeedButton({ label }: { label: "Animation" | "Diagram" }) {
+  const settings = useContext(Settings)!;
+  const rate = speeds[settings.speed]!;
+  return (
+    <Button
+      variant="control"
+      type="button"
+      className="speed w-11.5 text-caption whitespace-nowrap"
+      title="Change playback speed"
+      aria-label={`${label} speed, ${rate}×`}
+      onClick={settings.changeSpeed}
+    >
+      {rate}×
+    </Button>
+  );
+}
+
+export function applyRate(
+  element: Element | null,
+  rate: number,
+  subtree: boolean,
+) {
+  for (const animation of element?.getAnimations({ subtree }) ?? []) {
+    if (animation instanceof CSSAnimation && animation.playbackRate !== rate)
+      animation.playbackRate = rate;
+  }
+}
+
 export function Playback({
   frames = network,
   children,
@@ -234,12 +266,7 @@ export function Playback({
   // Adjust the rate instead of shortening a running animation. Shortening
   // a paused frame past its playhead would finish the countdown prematurely.
   useLayoutEffect(() => {
-    for (const animation of container.current?.getAnimations({
-      subtree: true,
-    }) ?? []) {
-      if (animation instanceof CSSAnimation && animation.playbackRate !== rate)
-        animation.playbackRate = rate;
-    }
+    applyRate(container.current, rate, true);
   }, [cycle, manual, playing, quiz, rate, phase]);
   if (quiz) return <>{children}</>;
   return (
@@ -316,16 +343,7 @@ export function Playback({
           >
             <RotateCcw />
           </Button>
-          <Button
-            variant="control"
-            type="button"
-            className="w-11.5 whitespace-nowrap"
-            title="Change playback speed"
-            aria-label={`Animation speed, ${rate}×`}
-            onClick={settings.changeSpeed}
-          >
-            {rate}×
-          </Button>
+          <SpeedButton label="Animation" />
         </div>
       </fieldset>
     </div>
