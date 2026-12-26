@@ -6,6 +6,7 @@
   touch-action: none;
 }
 .viewport {
+  touch-action: pan-y;
   position: absolute;
   inset: calc(var(--inset) + 52px) 0 calc(var(--inset) + 47px);
   overflow: hidden;

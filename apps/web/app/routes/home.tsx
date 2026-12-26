@@ -978,6 +978,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 other scenes.
               </p>
               <p>
+                Pinch with two fingers or use the zoom buttons. Drag a zoomed
+                diagram to pan, and use Fit view to reset it.
+              </p>
+              <p>
                 Lines on the map link related topics. Select a labelled
                 connection in the close-up to read the evidence. Positions in
                 Network have no anatomical meaning. Colours, sizes, timing and

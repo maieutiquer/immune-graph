@@ -53,8 +53,6 @@ export function AtlasMap({
       />
     );
   });
-  const label = highlight && requiredItem(catalog, highlight).title;
-  const point = layout[highlight];
   const ids = Object.keys(catalog);
   return (
     <svg
@@ -112,32 +110,6 @@ export function AtlasMap({
           </g>
         );
       })}
-      {label && point && (
-        <g
-          aria-hidden="true"
-          pointerEvents="none"
-          transform={`translate(${Math.min(635, Math.max(205, point.x))} ${point.y < 80 ? point.y + 54 : point.y - 52})`}
-        >
-          <rect
-            x="-198"
-            y="-22"
-            width="396"
-            height="44"
-            rx="13"
-            fill="#121f32"
-            stroke="#57ebd9"
-          />
-          <text
-            fill="white"
-            textAnchor="middle"
-            fontSize="18"
-            fontWeight="600"
-            y="6"
-          >
-            {label}
-          </text>
-        </g>
-      )}
     </svg>
   );
 }

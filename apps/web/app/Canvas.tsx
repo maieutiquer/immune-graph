@@ -43,6 +43,7 @@ import {
   usePlaybackRate,
 } from "./Playback";
 import { Sites } from "./Sites";
+import { useDiagramZoom } from "./use-diagram-zoom";
 import { NetworkGlyph, WebNetwork } from "./WebNetwork";
 
 const modes = [
@@ -310,7 +311,35 @@ function Illustration({
 }
 
 function Stage(props: CanvasProps & { play: number }) {
-  const { visual, focus, play } = props;
+  const { visual, focus, play, highlight, catalog } = props;
+  return (
+    <Viewport
+      visual={visual}
+      focus={focus}
+      play={play}
+      highlight={highlight}
+      label={catalog[highlight]?.title}
+    >
+      <Illustration key={play} {...props} />
+    </Viewport>
+  );
+}
+
+function Viewport({
+  visual,
+  focus,
+  play,
+  highlight,
+  label,
+  children,
+}: {
+  visual: Visual;
+  focus: string;
+  play: number;
+  highlight: string;
+  label: string | undefined;
+  children: ReactNode;
+}) {
   const diagram = useRef<HTMLDivElement>(null);
   const rate = usePlaybackRate();
   useLayoutEffect(() => {
@@ -318,44 +347,77 @@ function Stage(props: CanvasProps & { play: number }) {
   }, [rate, play]);
   const overview = visual.kind === "all";
   const automatic = !overview && (visual.kind !== "linked" || !!focus);
-  const [manualZoom, setZoom] = useState<number>();
-  const zoom =
-    manualZoom ?? (automatic ? (visual.kind === "detail" ? 103 : 110) : 100);
   const max = overview ? 500 : 300;
-
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const { viewport, camera, zoom, scale, pan } = useDiagramZoom(
+    automatic ? (visual.kind === "detail" ? 103 : 110) : 100,
+    max,
+  );
+  const mapLabel = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const tag = mapLabel.current;
+    const box = viewport.current;
+    const node =
+      overview &&
+      highlight &&
+      diagram.current?.querySelector(
+        `[data-inspect="${CSS.escape(highlight)}"] > circle`,
+      );
+    if (!tag || !box || !node) return;
+    const anchor = node;
+    const place = () => {
+      const bounds = box.getBoundingClientRect();
+      const rect = anchor.getBoundingClientRect();
+      const x = rect.left - bounds.left + (rect.width - tag.offsetWidth) / 2;
+      const top = rect.top - bounds.top - tag.offsetHeight - 8;
+      const y = top < 6 ? rect.bottom - bounds.top + 8 : top;
+      tag.style.left =
+        Math.max(6, Math.min(x, bounds.width - tag.offsetWidth - 6)) + "px";
+      tag.style.top =
+        Math.max(6, Math.min(y, bounds.height - tag.offsetHeight - 6)) + "px";
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    box.addEventListener("transitionend", place);
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("transitionend", place);
+    };
+  }, [overview, highlight, camera, viewport]);
   const [ping, setPing] = useState<{
     x: number;
     y: number;
     sequence: number;
   } | null>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
-  function scale(n: number) {
-    setZoom(n);
-    setPan({ x: 0, y: 0 });
-  }
+  const moved = useRef(false);
   function move(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.pointerId !== e.pointerId) return;
-    const box = e.currentTarget;
-    const clamp = (n: number, bound: number) =>
-      Math.max(-bound, Math.min(n, bound));
-    setPan({
-      x: clamp(
-        e.clientX - drag.current.x,
-        (box.clientWidth * (zoom - 100)) / 200,
-      ),
-      y: clamp(
-        e.clientY - drag.current.y,
-        (box.clientHeight * (zoom - 100)) / 200,
-      ),
-    });
+    const x = e.clientX - drag.current.x;
+    const y = e.clientY - drag.current.y;
+    if (
+      !moved.current &&
+      Math.hypot(x - (camera?.x ?? 0), y - (camera?.y ?? 0)) < 5
+    )
+      return;
+    moved.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pan(x, y);
+  }
+  function stop(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId === e.pointerId) drag.current = null;
   }
   return (
     <>
       <div
+        ref={viewport}
         data-view={visual.kind}
-        className={(manualZoom ?? 100) > 100 ? "viewport zoomed" : "viewport"}
+        className={(camera?.zoom ?? 100) > 100 ? "viewport zoomed" : "viewport"}
         onClickCapture={(e) => {
+          if (e.detail && moved.current) {
+            e.stopPropagation();
+            return;
+          }
           if (
             !e.detail ||
             !window.matchMedia("(prefers-reduced-motion: no-preference)")
@@ -371,29 +433,24 @@ function Stage(props: CanvasProps & { play: number }) {
           }));
         }}
         onPointerDown={(e) => {
-          // Capturing a pointer also redirects its click. Only pan from the
-          // background, leaving both controls and their artwork interactive.
-          if (
-            (manualZoom ?? 100) <= 100 ||
-            !e.isPrimary ||
-            e.button !== 0 ||
-            (e.target as Element).closest("[role=button], [data-inspect]")
-          )
+          // Delay capture until a real drag. A tap still reaches the drawing.
+          moved.current = !e.isPrimary;
+          if (!e.isPrimary) {
+            drag.current = null;
             return;
+          }
+          if (!camera || camera.zoom <= 100 || e.button !== 0) return;
           drag.current = {
             pointerId: e.pointerId,
-            x: e.clientX - pan.x,
-            y: e.clientY - pan.y,
+            x: e.clientX - camera.x,
+            y: e.clientY - camera.y,
           };
-          e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={move}
+        onPointerUp={stop}
+        onPointerCancel={stop}
         onLostPointerCapture={(e) => {
-          if (
-            e.target === e.currentTarget &&
-            drag.current?.pointerId === e.pointerId
-          )
-            drag.current = null;
+          if (e.target === e.currentTarget) stop(e);
         }}
       >
         <div
@@ -403,18 +460,28 @@ function Stage(props: CanvasProps & { play: number }) {
           }
           className="diagram"
           data-topic={focus || undefined}
-          data-closeup={automatic && manualZoom === undefined}
+          data-closeup={automatic && !camera}
+          data-gesture={camera?.gesture}
           style={
-            zoom === 100 || manualZoom === undefined
+            !camera || camera.zoom === 100
               ? undefined
               : {
-                  translate: `${pan.x}px ${pan.y}px`,
-                  scale: zoom / 100,
+                  translate: `${camera.x}px ${camera.y}px`,
+                  scale: camera.zoom / 100,
                 }
           }
         >
-          <Illustration key={play} {...props} />
+          {children}
         </div>
+        {overview && highlight && label && (
+          <span
+            ref={mapLabel}
+            aria-hidden="true"
+            className="map-label pointer-events-none absolute max-w-[calc(100%-12px)] rounded-lg border border-primary bg-card px-3 py-1.5 text-center text-sm font-semibold wrap-anywhere shadow-lg"
+          >
+            {label}
+          </span>
+        )}
         {ping && (
           <span
             key={ping.sequence}
@@ -432,7 +499,7 @@ function Stage(props: CanvasProps & { play: number }) {
           title="Zoom out"
           aria-label="Zoom out"
           disabled={zoom <= 75}
-          onClick={() => scale(Math.ceil(zoom / 25) * 25 - 25)}
+          onClick={() => scale(Math.max(75, Math.ceil(zoom / 25) * 25 - 25))}
         >
           <Minus />
         </Button>
