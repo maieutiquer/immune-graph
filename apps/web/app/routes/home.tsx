@@ -19,6 +19,7 @@ import {
   Route as RouteIcon,
   Search,
   Share2,
+  Trophy,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -185,6 +186,11 @@ function Quiz({
       </fieldset>
       {result && (
         <output className="result">
+          {result.correct && (
+            <span className="award" aria-hidden="true">
+              <Trophy />
+            </span>
+          )}
           {result.correct !== null && (
             <strong>{result.correct ? "Correct! " : "Try again "}</strong>
           )}
@@ -319,6 +325,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     ),
   ];
 
+  const lesson = focus || `${study?.id ?? contextTopic}-${step}`;
   const query = normalizeLabel(filter);
   const matching = Object.entries(catalog)
     .filter(
@@ -504,7 +511,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </button>
               )}
               <div className="step-heading">
-                <h2 aria-live="polite">{detail?.title || titles[step - 1]}</h2>
+                <h2 aria-live="polite">
+                  <span key={lesson}>{detail?.title || titles[step - 1]}</span>
+                </h2>
                 {!selected && !alternateView && current?.speaker && (
                   <Cast
                     speaker={current.speaker}
@@ -531,7 +540,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                       {requiredItem(catalog, contextTopic).title}
                     </h3>
                   )}
-                  <p>
+                  <p key={lesson}>
                     {detail?.description ||
                       (alternateView
                         ? requiredItem(catalog, contextTopic).description
