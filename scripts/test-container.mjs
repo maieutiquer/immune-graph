@@ -124,8 +124,14 @@ try {
             APP_ENV: environment,
             BETTER_AUTH_URL: "https://" + host,
             RELEASE_SHA: "a".repeat(40),
+            GOOGLE_CLOUD_PROJECT: "atlas-example",
           }
-        : { ...app, COMMENTARY_ENABLED: commentary },
+        : {
+            ...app,
+            COMMENTARY_ENABLED: commentary,
+            POSTHOG_PROJECT_TOKEN:
+              commentary === "true" ? "phc_" + "a".repeat(40) : "",
+          },
       "--pull=never",
       "-d",
       "--name",
@@ -140,7 +146,7 @@ try {
       execFileSync(process.execPath, ["scripts/smoke.mjs", origin, host], {
         stdio: "inherit",
       });
-      await testResponses(origin, host, name);
+      await testResponses(origin, host, name, commentary === "true");
       if (!host && process.argv.includes("--browser")) {
         execFileSync("pnpm", ["--filter", "web", "run", "test:e2e"], {
           stdio: "inherit",

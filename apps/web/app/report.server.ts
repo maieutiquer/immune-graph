@@ -30,6 +30,7 @@ type RequestMetadata = {
   traceparent?: string | undefined;
   cloudTrace?: string | undefined;
   release?: string | undefined;
+  project?: string | undefined;
 };
 
 // Use only the trace ID for correlation. Callers can supply both headers, so
@@ -53,12 +54,17 @@ export function withRequest<T>(
 ) {
   const traceId = readTrace(metadata);
   const requestId = randomUUID();
-  const release = metadata.release;
+  const { release, project } = metadata;
+  // Match Cloud Run's native request log exactly for Logs Explorer nesting.
+  const trace =
+    traceId && project && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)
+      ? `projects/${project}/traces/${traceId}`
+      : traceId;
   return requests.run(
     {
       requestId,
       traceId,
-      "logging.googleapis.com/trace": traceId,
+      "logging.googleapis.com/trace": trace,
       release: release && /^[a-f0-9]{40}$/.test(release) ? release : undefined,
     },
     run,

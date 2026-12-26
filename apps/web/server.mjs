@@ -110,6 +110,7 @@ app.use((req, res, next) =>
       traceparent: req.get("traceparent"),
       cloudTrace: req.get("X-Cloud-Trace-Context"),
       release: process.env.RELEASE_SHA,
+      project: process.env.GOOGLE_CLOUD_PROJECT,
     },
     (id) => {
       res.set("X-Request-ID", id);

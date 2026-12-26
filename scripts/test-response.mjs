@@ -11,8 +11,9 @@ import { object, objects, text } from "./json.mjs";
  * @param {string} origin
  * @param {string} host
  * @param {string} name
+ * @param {boolean} analytics
  */
-export async function testResponses(origin, host, name) {
+export async function testResponses(origin, host, name, analytics) {
   const marker = randomUUID();
   /**
    * @param {string} path
@@ -66,6 +67,10 @@ export async function testResponses(origin, host, name) {
   assert.match(csp, /script-src 'self' 'nonce-[A-Za-z0-9+/]+'/);
   assert.match(csp, /style-src 'self';/);
   assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.deepEqual(
+    csp.split("; ").filter((rule) => rule.startsWith("connect-src")),
+    analytics ? ["connect-src 'self' https://us.i.posthog.com/i/v0/e/"] : [],
+  );
   assert.equal(csp.includes("upgrade-insecure-requests"), Boolean(host));
   assert.equal(
     page.headers.get("referrer-policy"),
@@ -230,7 +235,11 @@ export async function testResponses(origin, host, name) {
     const incident = object(JSON.parse(line));
     assert.equal(incident.event, "auth_service_error");
     assert.equal(incident.requestId, callbackId);
-    assert.equal(incident["logging.googleapis.com/trace"], traceId);
+    assert.equal(incident.traceId, traceId);
+    assert.equal(
+      incident["logging.googleapis.com/trace"],
+      "projects/atlas-example/traces/" + traceId,
+    );
     assert.equal(incident.release, "a".repeat(40));
   }
 }

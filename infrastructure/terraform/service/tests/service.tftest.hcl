@@ -23,13 +23,14 @@ run "bounded_public_service" {
       for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
       env.name => env.value if env.value != null
       } == {
-      RELEASE_SHA        = var.source_sha
-      APP_ENV            = "production"
-      BETTER_AUTH_URL    = output.service_url
-      PASSKEYS_ENABLED   = "true"
-      COMMENTARY_ENABLED = tostring(var.commentary_enabled.production)
+      RELEASE_SHA          = var.source_sha
+      GOOGLE_CLOUD_PROJECT = var.project_id
+      APP_ENV              = "production"
+      BETTER_AUTH_URL      = output.service_url
+      PASSKEYS_ENABLED     = "true"
+      COMMENTARY_ENABLED   = tostring(var.commentary_enabled.production)
     }
-    error_message = "Only the public source SHA, environment, canonical authentication URL and public feature flags may be plaintext."
+    error_message = "Only the public source SHA, project, environment, canonical authentication URL and public feature flags may be plaintext."
   }
   assert {
     condition = {
@@ -86,6 +87,25 @@ run "staging_service" {
     )
     error_message = "The staging service must run with its own identity and environment."
   }
+}
+
+run "public_capture_token" {
+  command = plan
+  variables {
+    posthog_project_token = "phc_abcdefghijklmnopqrstuvwxyz"
+  }
+  assert {
+    condition     = one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "POSTHOG_PROJECT_TOKEN"]) == var.posthog_project_token
+    error_message = "Pass the configured public token only at runtime."
+  }
+}
+
+run "reject_private_token" {
+  command = plan
+  variables {
+    posthog_project_token = "private-api-key"
+  }
+  expect_failures = [var.posthog_project_token]
 }
 
 run "reject_unknown_environment" {

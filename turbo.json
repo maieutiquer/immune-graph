@@ -26,6 +26,8 @@
         "GOOGLE_OAUTH_JSON",
         "PASSKEYS_ENABLED",
         "COMMENTARY_ENABLED",
+        "POSTHOG_PROJECT_TOKEN",
+        "GOOGLE_CLOUD_PROJECT",
         "TEST_DATABASE"
       ]
     },
@@ -46,6 +48,8 @@
         "GOOGLE_OAUTH_JSON",
         "PASSKEYS_ENABLED",
         "COMMENTARY_ENABLED",
+        "POSTHOG_PROJECT_TOKEN",
+        "GOOGLE_CLOUD_PROJECT",
         "TEST_DATABASE"
       ]
     },
