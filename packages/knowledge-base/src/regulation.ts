@@ -215,8 +215,8 @@ export const regulationEntries: Record<string, Entry> = {
     title: "Type I hypersensitivity",
     kind: "Interaction",
     description:
-      "In an immediate allergic reaction, an allergen binds IgE antibodies already attached to mast cells or basophils. The cells quickly release substances that can cause swelling or narrow the airways.",
-    claims: ["C-309", "C-310"],
+      "In a type I allergic reaction, an allergen can link neighbouring IgE antibodies already attached to a mast cell or basophil. This can trigger the rapid release of substances that cause swelling or narrow the airways.",
+    claims: ["C-309", "C-220", "C-310"],
     aliases: [
       "Immediate hypersensitivity",
       "Allergy",
@@ -321,7 +321,7 @@ export const regulationEntries: Record<string, Entry> = {
     title: "Direct allorecognition",
     kind: "Interaction",
     description:
-      "A dendritic cell from the donor can display a peptide on its own MHC molecule. A recipient T cell can recognise this intact donor peptide–MHC pair.",
+      "A donor dendritic cell displays a peptide on its own MHC molecule. A recipient T cell can recognise the peptide and donor MHC together, directly on the donor cell.",
     claims: ["C-320"],
     aliases: ["Direct graft recognition"],
   },
@@ -329,7 +329,7 @@ export const regulationEntries: Record<string, Entry> = {
     title: "Indirect allorecognition",
     kind: "Interaction",
     description:
-      "A recipient cell can break down a donor protein and present a peptide from it on the recipient’s own MHC. A recipient T cell recognises this combination.",
+      "An antigen-presenting cell from the recipient can break down a donor protein, such as a donor MHC molecule. It displays a peptide from that protein on its own MHC for a recipient T cell to recognise.",
     claims: ["C-321"],
     aliases: ["Indirect graft recognition"],
   },

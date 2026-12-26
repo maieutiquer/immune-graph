@@ -49,7 +49,8 @@ export const foundationRoutes: StudyRoute[] = [
       "Where can lymphocytes encounter material from a cut, the bloodstream or the gut?",
     topics: ["lymph", "node", "recirculation", "spleen", "malt"],
     quiz: {
-      prompt: "Which organ collects antigens directly from circulating blood?",
+      prompt:
+        "Which organ samples antigens from blood and removes ageing red blood cells in its red pulp?",
       options: ["Thymus", "Spleen", "A lymph node draining the skin"],
       answer: 1,
       topic: "spleen",
@@ -62,7 +63,7 @@ export const foundationEntries: Record<string, Entry> = {
     title: "Innate immunity",
     kind: "Defence",
     description:
-      "A barrier can stop a microbe at the surface. If it gets through, cells can quickly detect familiar molecular patterns shared by many microbes. These early responses also help shape adaptive immunity.",
+      "A barrier can stop a microbe at the surface. Innate immune cells can quickly detect molecular patterns shared by many microbes, even on a first encounter. These early responses also help shape adaptive immunity.",
     aliases: ["Innate defences", "Innate defenses"],
     claims: ["C-010"],
   },
@@ -94,7 +95,7 @@ export const foundationEntries: Record<string, Entry> = {
     title: "Blood cell formation",
     kind: "Process",
     description:
-      "In adult bone marrow, blood-forming stem cells give rise to many cell types. These include the white blood cells of the immune system, as well as red blood cells and the cells that produce platelets.",
+      "In adult bone marrow, blood-forming stem cells give rise to many types of white blood cells. They also give rise to red blood cells and the cells that produce platelets.",
     aliases: [
       "Haematopoiesis",
       "Hematopoiesis",
@@ -237,7 +238,7 @@ export const foundationClaims: Record<string, Claim> = {
   },
   "C-014": {
     ...organs,
-    locator: "§1-1, opening paragraph and Figure 1.1",
+    locator: "§1-1, opening two paragraphs and Figure 1.3",
     text: "Blood cells of several lineages, including leukocytes, can arise from marrow stem cells.",
     limit:
       "This account of adult blood formation does not trace the embryonic origins of tissue-resident populations.",
@@ -286,7 +287,7 @@ export const foundationClaims: Record<string, Claim> = {
     url: "https://www.immunology.org/public-information/bitesized-immunology/organs-tissues/lymph-node",
     locator:
       "Lymph node structure, Figure 1 and Co-ordinated movement of cells in lymph nodes",
-    text: "Lymphocytes can enter a node through high endothelial venules, visit distinct T- and B-cell areas and exit through efferent lymphatics.",
+    text: "In a lymph node, B cells gather in follicles, while T cells and dendritic cells are common in the paracortex. Many lymphocytes enter through high endothelial venules and leave through efferent lymphatic vessels.",
     limit:
       "The areas are enriched for particular cells. Their boundaries allow movement and contact.",
   },

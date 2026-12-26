@@ -389,7 +389,7 @@ export const adaptiveClaims: Record<string, Claim> = {
       "This groups several signals together. Their individual effects differ.",
   },
   "C-208": {
-    text: "Th17 cells produce IL-17. They can cooperate with Th1 cells to support fungal killing by neutrophils and macrophages.",
+    text: "Th17 cells produce IL-17. Both Th17 and Th1 cells can help neutrophils and macrophages kill fungi.",
     source:
       "Drummond · British Society for Immunology, Immune responses to fungal pathogens",
     locator:
@@ -491,7 +491,7 @@ export const adaptiveClaims: Record<string, Claim> = {
       "This describes transport of dimeric IgA at mucosal surfaces. Other forms of IgA exist.",
   },
   "C-220": {
-    text: "Cross-linking IgE held by high-affinity receptors on mast cells can trigger release of chemical mediators from their granules.",
+    text: "Cross-linking IgE held by high-affinity receptors on mast cells or basophils can trigger release of chemical mediators from their granules.",
     source: "El-Shanawany · British Society for Immunology, Anaphylaxis",
     locator: "Paragraph introducing Table 1, on IgE and degranulation",
     url: "https://www.immunology.org/public-information/bitesized-immunology/immune-dysfunction/anaphylaxis",

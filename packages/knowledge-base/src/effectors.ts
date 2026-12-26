@@ -158,7 +158,7 @@ export const effectorClaims: Record<string, Claim> = {
   "C-544": {
     source,
     url: complement,
-    locator: "§2-10, first paragraph and Figure 2.19",
+    locator: "§2-10, opening paragraphs and Figure 2.11 on C3b deposition",
     text: "Different C3 convertases split C3 into C3a and C3b. Newly generated C3b can bind to nearby surfaces.",
     limit: "Only a fraction of C3b attaches before its reactive site is lost.",
   },

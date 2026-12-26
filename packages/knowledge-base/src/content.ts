@@ -136,7 +136,7 @@ export const entries: Record<string, Entry> = {
     kind: "Location",
     description:
       "In a lymph node, the B cell and helper T cell can meet where a B-cell follicle borders the T-cell zone.",
-    claims: ["C-007", "C-008"],
+    claims: ["C-007", "C-008", "C-020"],
     aliases: [
       "Follicle",
       "T-cell zone",
@@ -193,7 +193,7 @@ export const claims: Record<string, Claim> = {
       "The illustrated patch and peptide are examples. They need not be separate in every response.",
   },
   "C-003": {
-    text: "Surface antibodies helped human B cells take up antigen and process it before presenting it to T cells.",
+    text: "Surface antibodies helped human B cells take up and concentrate antigen. The cells then processed it before presenting it to T cells.",
     source: "Lanzavecchia · Nature (1985)",
     locator: "Abstract, final three sentences on uptake and processing",
     url: "https://www.nature.com/articles/314537a0",
@@ -221,7 +221,7 @@ export const claims: Record<string, Claim> = {
     text: "After recognition, helper T cells can send signals that promote B-cell division.",
     source: janeway,
     locator:
-      "Chapter 9, opening discussion of B-cell activation and §9-1, paragraph 2",
+      "§9-3, opening paragraphs and Figure 9.5 on signals that stimulate B-cell proliferation",
     url: activation,
     limit:
       "The recognition step enables help. Binding alone does not guarantee that the B cell divides.",
