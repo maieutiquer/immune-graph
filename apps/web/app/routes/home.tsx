@@ -31,6 +31,7 @@ import {
 import { Account } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { Canvas } from "../Canvas";
+import { Cast } from "../Cast";
 import { requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
 import {
@@ -192,6 +193,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       : null,
   );
   const [filter, setFilter] = useState("");
+  const [commentary, setCommentary] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const show = (next: Panel) => {
@@ -286,6 +288,13 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [state.evidence, panel]);
+  const viewEvidence = (
+    <button className="evidence" onClick={() => change({ evidence: true })}>
+      <BookOpen />
+      View evidence
+      <ChevronRight />
+    </button>
+  );
   const menu = (
     <>
       <button
@@ -413,9 +422,21 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                   Return to step {step}
                 </button>
               )}
-              <h2 aria-live="polite">{selected?.title || current.title}</h2>
+              <div className="step-heading">
+                <h2 aria-live="polite">{selected?.title || current.title}</h2>
+                {!selected && !alternateView && current.concepts[0] && (
+                  <Cast
+                    concept={current.concepts[0]}
+                    enabled={commentary}
+                    toggle={() => setCommentary(!commentary)}
+                  />
+                )}
+              </div>
               {last && !selected ? (
-                <Quiz restart={() => go(1)} />
+                <>
+                  <Quiz restart={() => go(1)} />
+                  {viewEvidence}
+                </>
               ) : (
                 <>
                   {alternateView && !selected && (
@@ -459,24 +480,19 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                       <ArrowRight />
                     </button>
                   )}
-                  <h3>
-                    {selected
-                      ? "Related concepts"
-                      : step === 1 && view === "network"
-                        ? "In this view"
-                        : "Explore further"}
-                  </h3>
+                  <div className="between topic-heading">
+                    <h3>
+                      {selected
+                        ? "Related concepts"
+                        : step === 1 && view === "network"
+                          ? "In this view"
+                          : "Explore further"}
+                    </h3>
+                    {viewEvidence}
+                  </div>
                   <Topics ids={ids} catalog={catalog} select={inspect} />
                 </>
               )}
-              <button
-                className="evidence"
-                onClick={() => change({ evidence: true })}
-              >
-                <BookOpen />
-                View evidence
-                <ChevronRight />
-              </button>
             </div>
             <div className="footer">
               {selected ? (

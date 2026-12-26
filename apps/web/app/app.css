@@ -480,6 +480,56 @@ h1 {
   scrollbar-width: thin;
   scrollbar-color: #405268 transparent;
 }
+.step-heading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.cast-toggle {
+  width: 34px;
+  height: 34px;
+  margin: -4px -6px -4px 0;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.cast-toggle[aria-pressed="true"] {
+  color: var(--mint);
+}
+.cast-toggle:hover {
+  background: #23344b;
+}
+.cast {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cast svg {
+  flex: none;
+  transform: rotate(-6deg);
+}
+.cast figcaption {
+  position: relative;
+  padding: 8px 12px;
+  background: #29364b;
+  border-radius: 14px;
+}
+.cast figcaption::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  left: -7px;
+  border: solid transparent;
+  border-width: 6px 8px 6px 0;
+  border-right-color: #29364b;
+}
+.cast b {
+  color: #ffca7b;
+  margin-right: 3px;
+}
 .body > .eyebrow {
   margin-bottom: 8px;
 }
@@ -498,6 +548,14 @@ h3 {
   color: #93a6bf;
   margin: 27px 0 10px;
   letter-spacing: 1.4px;
+}
+.topic-heading {
+  margin: 16px 0 6px;
+  flex-wrap: wrap;
+}
+.topic-heading h3,
+.topic-heading .evidence {
+  margin: 0;
 }
 .topics {
   display: grid;
@@ -931,6 +989,34 @@ article p {
     padding-bottom: 5px;
   }
 }
+@media (min-width: 901px) and (max-height: 800px) {
+  aside {
+    --pad: 15px;
+  }
+  .journey-head {
+    padding-bottom: 10px;
+  }
+  h1 {
+    margin: 6px 0;
+  }
+  .topic-heading {
+    margin: 0 0 4px;
+  }
+  .cast {
+    margin-top: 8px;
+  }
+  .body p {
+    line-height: 1.55;
+    margin: 7px 0 6px;
+  }
+  .body .topics {
+    gap: 6px;
+  }
+  .body .topics button {
+    min-height: 52px;
+    padding: 4px 10px;
+  }
+}
 @media (max-width: 1100px) {
   nav {
     gap: 19px;
@@ -1118,11 +1204,8 @@ article p {
   .body {
     display: contents;
   }
-  .body > :is(h3, .topics, .evidence) {
+  .body > :is(.topic-heading, .topics, .evidence) {
     order: 2;
-  }
-  .body > .context-heading {
-    order: 0;
   }
   .body > :is(.evidence, .subaction) {
     align-self: flex-start;
