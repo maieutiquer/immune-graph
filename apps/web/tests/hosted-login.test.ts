@@ -48,7 +48,7 @@ await test("idle connection errors are private warnings without request metadata
   t.mock.method(console, "warn", (line: string) => warnings.push(line));
   const incidents = t.mock.method(console, "error", () => {});
   // An idle client's socket can outlive the request that opened it.
-  withRequest("0123456789abcdef0123456789abcdef", () => {
+  withRequest({ cloudTrace: "0123456789abcdef0123456789abcdef" }, () => {
     queueMicrotask(() =>
       pool.emit(
         "error",

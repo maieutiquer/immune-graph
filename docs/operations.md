@@ -4,6 +4,8 @@ Use a trusted device and reviewed checkout. Privately record UTC times, environm
 
 ## Triage
 
+For a single affected request, follow the [request ID and release lookup](./observability.md#trace-a-request). Check the response class and revision before interpreting a latency spike.
+
 Repeat from a second network for routing problems. Hosted readiness can wake the database. Run [Availability](https://github.com/maieutiquer/immune-routes/actions/workflows/availability.yml) from main to check it. A direct anonymous request to `/readyz` now returns 403. For production, change the host to `www.immuneroutes.org`.
 
 ```bash

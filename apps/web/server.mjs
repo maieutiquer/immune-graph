@@ -35,6 +35,7 @@ const {
   hostedOrigin,
   reportIncident,
   setBaselineHeaders,
+  timeRequest,
   withRequest,
 } = build.entry.module.httpRuntime;
 
@@ -104,10 +105,19 @@ app.use(staticError);
 // Cloud Run already creates request logs. Don't duplicate URLs (including
 // OAuth codes and state) in the container's stdout or error handler.
 app.use((req, res, next) =>
-  withRequest(req.get("X-Cloud-Trace-Context"), (id) => {
-    res.set("X-Request-ID", id);
-    next();
-  }),
+  withRequest(
+    {
+      traceparent: req.get("traceparent"),
+      cloudTrace: req.get("X-Cloud-Trace-Context"),
+      release: process.env.RELEASE_SHA,
+    },
+    (id) => {
+      res.set("X-Request-ID", id);
+      const finish = timeRequest(req.path);
+      if (finish) res.once("finish", () => finish(res.statusCode));
+      next();
+    },
+  ),
 );
 app.use(
   createRequestHandler({

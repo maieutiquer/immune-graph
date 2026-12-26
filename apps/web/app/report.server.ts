@@ -22,18 +22,101 @@ type Operation =
 const requests = new AsyncLocalStorage<{
   requestId: string;
   traceId: string | undefined;
+  "logging.googleapis.com/trace": string | undefined;
+  release: string | undefined;
 }>();
 
+type RequestMetadata = {
+  traceparent?: string | undefined;
+  cloudTrace?: string | undefined;
+  release?: string | undefined;
+};
+
+// Use only the trace ID for correlation. Callers can supply both headers, so
+// never trust them for identity, request uniqueness or sampling decisions.
+function readTrace({ traceparent, cloudTrace }: RequestMetadata) {
+  const parent =
+    /^00-(?!0{32}-)([0-9a-f]{32})-(?!0{16}-)[0-9a-f]{16}-[0-9a-f]{2}$/.exec(
+      traceparent ?? "",
+    );
+  return (
+    parent?.[1] ??
+    /^(?!0{32})([0-9a-f]{32})(?:\/\d{1,20})?(?:;o=[01])?$/.exec(
+      cloudTrace ?? "",
+    )?.[1]
+  );
+}
+
 export function withRequest<T>(
-  trace: string | undefined,
+  metadata: RequestMetadata,
   run: (id: string) => T,
 ) {
-  // Treat incoming trace context as untrusted correlation metadata only.
-  const traceId = /^([0-9a-f]{32})(?:\/\d{1,20})?(?:;o=[01])?$/.exec(
-    trace ?? "",
-  )?.[1];
+  const traceId = readTrace(metadata);
   const requestId = randomUUID();
-  return requests.run({ requestId, traceId }, run, requestId);
+  const release = metadata.release;
+  return requests.run(
+    {
+      requestId,
+      traceId,
+      "logging.googleapis.com/trace": traceId,
+      release: release && /^[a-f0-9]{40}$/.test(release) ? release : undefined,
+    },
+    run,
+    requestId,
+  );
+}
+
+function requestOperation(path: string) {
+  if (path === "/" || path === "/_.data") return "atlas";
+  if (path === "/api/account") return "account";
+  if (path === "/readyz") return "readyz";
+  if (path.startsWith("/api/auth/")) return "auth";
+}
+
+// Cloud Run counts all requests. Keep only a diagnostic example per operation
+// per minute on each instance, without logging arbitrary paths or query data.
+const nextSlowWarning = new Map<Operation, number>();
+
+export function timeRequest(path: string) {
+  const operation = requestOperation(path);
+  if (!operation) return;
+  // Mail actions intentionally wait four seconds to protect account privacy.
+  const threshold = operation === "auth" ? 6000 : 3000;
+  const start = performance.now();
+  // The response can finish outside the async context of the route.
+  const metadata = requests.getStore();
+  return (status: number) => {
+    if (status < 200 || status >= 400) return;
+    const now = performance.now();
+    const elapsed = now - start;
+    if (elapsed < threshold || now < (nextSlowWarning.get(operation) ?? 0))
+      return;
+    nextSlowWarning.set(operation, now + 60_000);
+    console.warn(
+      JSON.stringify({
+        severity: "WARNING",
+        event: "slow_response",
+        operation,
+        durationMs: Math.round(elapsed),
+        ...metadata,
+      }),
+    );
+  };
+}
+
+export function reportAccountWarning(
+  ...[event, scope]:
+    | ["auth_rate_limited", "ip" | "destination" | "global"]
+    | ["auth_mail_reserve" | "auth_mail_exhausted"]
+) {
+  console.warn(
+    JSON.stringify({
+      severity: "WARNING",
+      event,
+      scope,
+      ...requests.getStore(),
+    }),
+  );
 }
 
 const codes = new Set([

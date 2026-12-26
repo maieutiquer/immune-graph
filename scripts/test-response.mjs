@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { get } from "node:http";
 
-import { objects, text } from "./json.mjs";
+import { object, objects, text } from "./json.mjs";
 
 // Exercise the complete listener, including middleware that unit tests of
 // route handlers can't see. Send synthetic secrets only to the local image.
@@ -167,6 +167,7 @@ export async function testResponses(origin, host, name) {
   assert.equal(ready.headers.get("referrer-policy"), "no-referrer");
   await ready.body?.cancel();
   let callbackId;
+  const traceId = randomUUID().replaceAll("-", "");
   if (host) {
     const canonical = await new Promise((resolve, reject) => {
       get(
@@ -188,6 +189,11 @@ export async function testResponses(origin, host, name) {
     const callback = await request(
       "/api/auth/callback/google?code=" + marker,
       302,
+      {
+        traceparent: "00-" + traceId + "-0123456789abcdef-01",
+        "X-Cloud-Trace-Context": "b".repeat(32) + "/42;o=1",
+        "X-Request-ID": marker,
+      },
     );
     callbackId = callback.headers.get("x-request-id");
     await callback.body?.cancel();
@@ -206,10 +212,15 @@ export async function testResponses(origin, host, name) {
   if (host) {
     const rejected = ready.headers.get("x-request-id");
     assert.ok(rejected && !logs.stderr.includes(rejected));
-    const id = callbackId;
-    assert.ok(
-      id && logs.stderr.includes(id),
-      "Missing callback incident correlation",
-    );
+    assert.ok(callbackId && callbackId !== marker);
+    const line = logs.stderr
+      .split("\n")
+      .find((line) => line.includes(callbackId));
+    assert.ok(line, "Missing callback incident correlation");
+    const incident = object(JSON.parse(line));
+    assert.equal(incident.event, "auth_service_error");
+    assert.equal(incident.requestId, callbackId);
+    assert.equal(incident["logging.googleapis.com/trace"], traceId);
+    assert.equal(incident.release, "a".repeat(40));
   }
 }

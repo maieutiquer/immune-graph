@@ -19,6 +19,7 @@ The [reading guide](./packages/knowledge-base/README.md) lists the subjects and 
 | Share a view without sharing an account | [URL state](./apps/web/app/journey.ts) preserves the scene, selection and return step. [Chrome tests](./apps/web/tests/atlas.spec.ts) exercise deep links, keyboard controls, zoom and recovery after a failed quiz request. |
 | Keep private actions bound to the person who opened the dialog | [Session checks](./apps/web/app/auth.server.ts) reject stale saves and passkey changes. [Two-tab tests](./apps/web/tests/account.spec.ts) switch accounts mid-session and check that bookmarks stay separate. |
 | Deploy the exact image that passed tests | [CI](./.github/workflows/ci.yml) runs Chrome against the Linux container. [Promotion](./scripts/promote.sh) exercises a tagged Cloud Run revision with zero normal traffic before the service switches. |
+| Diagnose a slow release without recording study sessions | The [dashboard](./infrastructure/terraform/bootstrap/monitoring.tf) compares latency, errors and capacity. [Request tests](./apps/web/tests/report.test.ts) exercise trace isolation and bounded logging. [Follow an incident](./docs/observability.md) from a support report to the serving commit. |
 | Prove the data can be recovered | [Restore drills](./scripts/recovery/README.md) load encrypted account data into disposable PostgreSQL with the real schema, journal, constraints and restricted grants. Sessions and one-time codes stay out of the backup. |
 
 ### Commits and release notes

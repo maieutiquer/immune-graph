@@ -118,7 +118,13 @@ try {
     // Docker may still be removing the previous --rm container after stop.
     const name = "immune-routes-test-" + randomUUID();
     start(
-      host ? { APP_ENV: environment, BETTER_AUTH_URL: "https://" + host } : app,
+      host
+        ? {
+            APP_ENV: environment,
+            BETTER_AUTH_URL: "https://" + host,
+            RELEASE_SHA: "a".repeat(40),
+          }
+        : app,
       "--pull=never",
       "-d",
       "--name",
