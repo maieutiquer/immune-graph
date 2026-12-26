@@ -99,13 +99,17 @@ test("a network neighbour moves from its zoomed position into the centre", async
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/?topic=inflammation");
+  await page.getByTitle("Expand canvas").click();
   await page.getByTitle("Zoom in").click();
   const network = page.locator(".wn");
   const source = network
     .getByRole("button", { name: "Acute-phase response", exact: true })
     .locator(".wn-halo");
   await source.hover();
-  const before = (await source.boundingBox())!;
+  // Measure the circle without the extra stroke painted on hover.
+  const before = await source.evaluate((halo) =>
+    halo.getBoundingClientRect().toJSON(),
+  );
   // Freeze the first frame at commit, even if the CI runner is slow.
   await page.locator(".canvas").evaluate((root) => {
     const observer = new MutationObserver(() => {
@@ -124,6 +128,18 @@ test("a network neighbour moves from its zoomed position into the centre", async
   await source.click();
   const focus = network.locator('[data-focus="acute-phase"]');
   await expect(focus).toBeVisible();
+  await expect(page.getByTitle("Show journey")).toBeVisible();
+  expect(
+    await focus.evaluate((node) => {
+      const rect = node.querySelector(".wn-halo")!.getBoundingClientRect();
+      return node.contains(
+        document.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        ),
+      );
+    }),
+  ).toBe(true);
   const exit = network.locator(".wn-exit");
   await expect(exit.locator("[tabindex], [role=button]")).toHaveCount(0);
   await expect(exit).toHaveCSS("opacity", "1");
@@ -151,12 +167,15 @@ test("a network neighbour moves from its zoomed position into the centre", async
   expect(middle!.x).toBeGreaterThan(end!.x);
   const box = (await network.boundingBox())!;
   expect(end!.x).toBeCloseTo(box.x + box.width / 2, 0);
-  await network.evaluate((svg) => {
-    for (const animation of svg.getAnimations({ subtree: true }))
-      animation.play();
+  await focus.evaluate((node) => {
+    node.getAnimations()[0]!.currentTime = 100;
   });
+  await page.getByTitle("Pause diagram").click();
+  expect(await focus.evaluate((node) => node.getAnimations().length)).toBe(0);
   await expect(exit).toHaveCount(0);
   await expect(network.locator(".wn-connections")).toHaveCSS("opacity", "1");
+  await focus.click();
+  await expect(page.getByTitle("Expand canvas")).toBeVisible();
 });
 
 test("paused and reduced-motion network selections centre immediately with keyboard focus", async ({

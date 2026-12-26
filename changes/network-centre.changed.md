@@ -1,1 +1,1 @@
-Select a neighbouring topic in the network and watch it glide into the centre as its connections appear. With reduced motion enabled, the view updates instantly.
+Select a neighbouring topic to watch it glide into the centre as the old connections fade out and new ones appear. The expanded network stays open as you explore. Select the centre to read about the topic.

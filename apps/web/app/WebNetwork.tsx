@@ -719,20 +719,28 @@ export function useNetworkTransition(
       box.top + box.height / 2,
     ).matrixTransform(inverse);
     const scale = box.width / target.width;
-    node.animate(
+    const move = node.animate(
       [
         { transform: `translate(${x}px, ${y}px) scale(${scale})` },
         { transform: `translate(${centre.x}px, ${centre.y}px) scale(1)` },
       ],
       { duration: 480, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" },
     );
-    stage.querySelector(".wn-connections")?.animate(
+    const enter = stage.querySelector(".wn-connections")?.animate(
       [
         { opacity: 0, pointerEvents: "none" },
         { opacity: 1, pointerEvents: "auto" },
       ],
       { delay: 145, duration: 300, easing: "ease-out", fill: "backwards" },
     );
+
+    // A pause or another selection should settle the live diagram immediately.
+    return () => {
+      exit.cancel();
+      backdrop.remove();
+      move.cancel();
+      enter?.cancel();
+    };
   }, [root, focus, paused]);
 
   return (id: string) => {
