@@ -19,6 +19,42 @@ async function expectArtwork(scope: Locator, id: string, minimumSize: number) {
   expect(size, id).toBeGreaterThan(minimumSize);
 }
 
+test("cast commentary follows the lesson and can be muted without changing the science", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const cast = page.getByRole("figure", { name: "Cast commentary" });
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  const next = page.getByRole("button", { name: "Next step" });
+  await expect(cast).toContainText("Protein");
+  await next.click();
+  await expect(cast).toContainText("B cell");
+  await toggle.press("Space");
+  await expect(cast).toHaveCount(0);
+  await expect(page).toHaveURL("/?step=2");
+  await next.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(cast).toHaveCount(0);
+  const explanation = page.getByText(/The B cell breaks the captured protein/);
+  await expect(explanation).toBeVisible();
+  await toggle.click();
+  await expect(cast).toContainText("Peptide");
+  await expect(explanation).toBeVisible();
+  await page.getByRole("button", { name: "Anatomy", exact: true }).click();
+  await expect(cast).toHaveCount(0);
+  await page.getByRole("button", { name: "Return to step 3" }).click();
+  await next.click();
+  await expect(cast).toContainText("MHC II");
+  await page.getByRole("button", { name: /T-cell priming/ }).click();
+  await expect(cast).toHaveCount(0);
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(cast).toContainText("MHC II");
+  await next.click();
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await expect(toggle).toHaveCount(0);
+  await expect(cast).toHaveCount(0);
+});
+
 test("inspect the B cell, return to the journey and answer the question", async ({
   page,
 }) => {

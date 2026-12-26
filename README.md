@@ -4,6 +4,8 @@ An interactive immunology atlas. Follow one protein from B-cell capture to recog
 
 [Explore the atlas](https://www.immuneroutes.org/) · [Try a shared view](https://www.immuneroutes.org/?step=4&view=anatomy) · [See the release pipeline](https://github.com/maieutiquer/immune-routes/actions/workflows/deploy.yml) · [Review the security controls](./HOSTING.md)
 
+The speech bubble beside a step title toggles [cast commentary](./docs/voice.md) for the current visit. The biological explanation stays visible either way.
+
 ## Engineering highlights
 
 | Design decision | What you can verify |
