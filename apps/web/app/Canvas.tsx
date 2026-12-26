@@ -15,6 +15,7 @@ import { type PointerEvent, useRef, useState } from "react";
 
 import { BookIcon } from "./AtlasBook";
 import type { AtlasState, View } from "./journey";
+import { diagramFrames, Playback } from "./Playback";
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -24,12 +25,14 @@ const modes = [
 
 export function Canvas({
   mascot,
+  quiz,
   state,
   change,
   expanded,
   toggle,
 }: {
   mascot: boolean;
+  quiz: boolean;
   state: AtlasState;
   change: (next: Partial<AtlasState>) => void;
   expanded: boolean;
@@ -62,16 +65,22 @@ export function Canvas({
           Lymph node
         </button>
       </div>
-      <Stage
+      <Playback
         key={view + scene}
-        step={scene}
-        view={view}
-        topic={topic}
-        inspect={(id) => {
-          if (expanded) toggle();
-          change({ topic: id });
-        }}
-      />
+        frames={diagramFrames(view, scene)}
+        inspecting={topic}
+        quiz={quiz && !topic}
+      >
+        <Stage
+          step={scene}
+          view={view}
+          topic={topic}
+          inspect={(id) => {
+            if (expanded) toggle();
+            change({ topic: id });
+          }}
+        />
+      </Playback>
       <button
         className="square box expand"
         title={expanded ? "Show journey" : "Expand canvas"}

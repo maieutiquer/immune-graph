@@ -1,0 +1,286 @@
+import { Artwork, KindIcon } from "@repo/visualisations/Artwork";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import type { View } from "./journey";
+
+import "./playback.css";
+import "./detail-motion.css";
+
+type Frame = { title: string; caption: string; kind?: string };
+
+const network = [
+  {
+    title: "Capture",
+    caption: "A B-cell receptor binds a patch on the folded protein.",
+  },
+  {
+    title: "Display",
+    caption:
+      "The B cell breaks down the protein and displays a peptide on MHC II.",
+  },
+  {
+    title: "Help",
+    caption:
+      "A helper T cell that recognises the pair can signal back to the B cell.",
+  },
+];
+
+const scenes = {
+  anatomy: [
+    ["Follicle", "B cells gather in follicles in the lymph node."],
+    ["T-cell zone", "The T-cell zone borders the follicle."],
+    ["Meeting place", "The two cells can meet at the T–B border."],
+  ],
+  2: [
+    ["Antigen", "The antigen here is a folded protein."],
+    ["Receptor", "A receptor extends from the B-cell surface."],
+    ["Capture", "The receptor binds a patch on the intact protein."],
+  ],
+  3: [
+    ["Processing", "The B cell breaks the protein into peptides."],
+    ["Binding", "MHC II holds one of these peptides."],
+    ["Display", "The B cell displays the pair on its surface."],
+  ],
+  4: [
+    ["Display", "The B cell displays a peptide on MHC II."],
+    ["Recognition", "The T-cell receptor recognises the pair."],
+    ["Help", "The helper T cell can now send signals to the B cell."],
+  ],
+} as const;
+
+export function diagramFrames(view: View, scene: number): Frame[] {
+  if (view === "network") return network;
+  const lines =
+    view === "anatomy"
+      ? scenes.anatomy
+      : scene === 2
+        ? scenes[2]
+        : scene === 3
+          ? scenes[3]
+          : scenes[4];
+  return lines.map(([title, caption]) => ({ title, caption }));
+}
+
+// Use the contact coordinates from Detail. The network itself encodes
+// relationships, so a peptide never travels down an arrow to the other cell.
+function CloseUp({ phase }: { phase: number }) {
+  return (
+    <svg
+      className="close-up"
+      aria-hidden="true"
+      viewBox={
+        phase === 0
+          ? "-20 -260 525 450"
+          : phase === 1
+            ? "-60 -100 320 200"
+            : "-20 -115 410 230"
+      }
+    >
+      {phase === 0 ? (
+        <>
+          <Artwork name="bcr" />
+          <Artwork name="antigen" x={240} y={-232} size={234} />
+        </>
+      ) : (
+        <>
+          <Artwork name="mhc" />
+          <Artwork name="peptide" transform="translate(177 0)" />
+          {phase === 2 && (
+            <Artwork name="tcr" transform="translate(369 0) scale(-1 1)" />
+          )}
+        </>
+      )}
+    </svg>
+  );
+}
+
+const speeds = [1, 1.5, 2, 0.5] as const;
+
+// Keep manual choices across scene changes without storing them in links
+// or writing animation state into account data.
+const Settings = createContext<{
+  speed: number;
+  changeSpeed: () => void;
+  paused: boolean;
+  setPaused: (value: boolean) => void;
+} | null>(null);
+export function PlaybackSettings({ children }: { children: ReactNode }) {
+  const [speed, setSpeed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  function changeSpeed() {
+    setSpeed((i) => (i + 1) % speeds.length);
+  }
+  return (
+    <Settings.Provider value={{ speed, changeSpeed, paused, setPaused }}>
+      {children}
+    </Settings.Provider>
+  );
+}
+
+export function Playback({
+  frames = network,
+  children,
+  inspecting = "",
+  illustration,
+  tour = false,
+  quiz = false,
+  initial = 0,
+}: {
+  frames?: readonly Frame[];
+  children?: ReactNode;
+  inspecting?: string;
+  illustration?: ReactNode;
+  tour?: boolean;
+  quiz?: boolean;
+  initial?: number;
+}) {
+  const settings = useContext(Settings)!;
+  const container = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState(initial);
+  const [cycle, setCycle] = useState(0);
+  const [mode, setMode] = useState<"auto" | "play" | "pause" | "step">("auto");
+  const [reduced, setReduced] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  const frame = frames[phase]!;
+  const auto = !reduced && !inspecting && (tour || !settings.paused);
+  const playing = mode === "auto" ? auto : mode === "play";
+  const manual = mode === "step" || (mode === "auto" && !auto);
+
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const visibility = () => setHidden(document.hidden);
+    function start() {
+      setReduced(motion.matches);
+      setMode("auto");
+    }
+    start();
+    visibility();
+    motion.addEventListener("change", start);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      motion.removeEventListener("change", start);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [inspecting, quiz]);
+
+  function seek(index: number) {
+    setPhase(index);
+    setCycle((n) => n + 1);
+  }
+  function preference(run: boolean) {
+    if (!tour) settings.setPaused(!run);
+    setMode(run ? "play" : "pause");
+  }
+  function replay() {
+    // When already on the first frame its CSS animations would otherwise
+    // retain their old time. Preserve focus, zoom and pan while rewinding.
+    if (phase === initial) {
+      for (const animation of container.current?.getAnimations({
+        subtree: true,
+      }) ?? []) {
+        if (
+          animation instanceof CSSAnimation &&
+          animation.playState !== "finished"
+        )
+          animation.currentTime = 0;
+      }
+    }
+    preference(true);
+    seek(initial);
+  }
+  const rate = speeds[settings.speed]!;
+  if (quiz) return <>{children}</>;
+  return (
+    <div
+      ref={container}
+      className={tour ? "playback tour" : "playback"}
+      data-phase={phase}
+      data-speed={rate}
+      data-playing={playing && !hidden}
+      data-manual={manual}
+    >
+      {children}
+      <fieldset className="playback-panel" aria-label="Animation controls">
+        <div className="explanation">
+          {illustration ??
+            (frames === network ? (
+              <CloseUp key={phase} phase={phase} />
+            ) : frame.kind ? (
+              <KindIcon key={phase} kind={frame.kind} />
+            ) : null)}
+          <div className="script" aria-live={playing ? "off" : "polite"}>
+            <div className="cue">
+              {frame.title}
+              <span>
+                {phase + 1} / {frames.length}
+              </span>
+            </div>
+            <div>{frame.caption}</div>
+          </div>
+        </div>
+        <div className="transport">
+          <button
+            type="button"
+            className="run"
+            aria-label={playing ? "Pause animation" : "Play animation"}
+            title={playing ? "Pause" : "Play"}
+            onClick={() => preference(!playing)}
+          >
+            {playing ? <Pause /> : <Play />}
+          </button>
+          <div className="chapters">
+            {frames.map(({ title }, i) => (
+              <button
+                type="button"
+                key={i}
+                title={title}
+                aria-label={`Frame ${i + 1}: ${title}`}
+                aria-pressed={i === phase}
+                onClick={() => {
+                  setMode("step");
+                  seek(i);
+                }}
+              >
+                <span>
+                  {i === phase && !manual && (
+                    <i
+                      key={cycle}
+                      onAnimationEnd={() => {
+                        if (playing) seek((phase + 1) % frames.length);
+                      }}
+                    />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Replay animation"
+            title="Replay from the start"
+            onClick={replay}
+          >
+            <RotateCcw />
+          </button>
+          <button
+            type="button"
+            className="speed"
+            title="Change playback speed"
+            aria-label={`Animation speed, ${rate}×`}
+            onClick={settings.changeSpeed}
+          >
+            {rate}×
+          </button>
+        </div>
+      </fieldset>
+    </div>
+  );
+}

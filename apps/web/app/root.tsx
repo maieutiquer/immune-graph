@@ -9,6 +9,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { PlaybackSettings } from "./Playback";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 
@@ -42,7 +43,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <ArtworkProvider>
-      <Outlet />
+      <PlaybackSettings>
+        <Outlet />
+      </PlaybackSettings>
     </ArtworkProvider>
   );
 }

@@ -1,0 +1,1 @@
+Watch linked recognition unfold in Explore, try illustrated processes in study journeys and replay explanations after a correct answer. Pause on a frame, restart or change speed. If you prefer reduced motion, each explanation starts still.
