@@ -8,7 +8,7 @@ import { siteClaims, sites } from "@repo/knowledge-base/sites";
 
 import { search, searchable } from "../app/evidence-search.ts";
 import { evidenceIndex } from "../app/evidence.server.ts";
-import { visualFor } from "../app/explore.ts";
+import { diagramClaims, visualFor } from "../app/explore.ts";
 import { readState, steps } from "../app/journey.ts";
 import { linkedQuiz } from "../app/quiz.server.ts";
 
@@ -47,6 +47,13 @@ await test("the public index covers every source and citation in the current rel
     ids("Mechanisms"),
     mechanisms.map((m) => m.id),
   );
+  assert.deepEqual(ids("Illustrations"), [
+    "step=1",
+    "step=2",
+    "step=3",
+    "step=4",
+    "view=anatomy",
+  ]);
   for (const item of items) {
     if (item.category === "Connections") {
       const edge = edges.find((e) => e.from === item.from && e.to === item.to)!;
@@ -88,6 +95,14 @@ await test("index links resolve to the intended topic, diagram or graded quiz", 
       assert.equal(visual.kind, "site");
       assert.equal(visual.place.id, item.id);
       assert.deepEqual(item.claims, visual.place.claims);
+      assert.deepEqual(
+        item.regions.flatMap((r) => r.topics.map((t) => t.title)),
+        visual.place.topics.map((id) => entries[id]!.title),
+      );
+    } else if (item.category === "Illustrations") {
+      assert.ok(visual.kind === "linked" || visual.kind === "detail");
+      assert.deepEqual(item.claims, diagramClaims(visual));
+      assert.ok(item.claims.length);
     } else {
       assert.equal(visual.kind, "mechanism");
       assert.equal(visual.mechanism.id, item.id);
@@ -103,6 +118,15 @@ await test("index links resolve to the intended topic, diagram or graded quiz", 
 await test("search finds aliases, citations, locators, scope and accented terms", () => {
   assert.equal(search(index, " bCr ")[0]?.id, "bcr");
   assert.ok(search(index, "BCR").some((item) => item.id === "C-002"));
+  for (const id of ["node", "binding", "step=2"]) {
+    assert.ok(
+      search(index, "BCR").some((item) => item.id === id),
+      id,
+    );
+  }
+  assert.ok(
+    search(index, "CD4+ T cell").some((item) => item.id === "tcell/bcell"),
+  );
   assert.equal(search(index, "c 716")[0]?.id, "C-716");
   assert.ok(search(index, "C-716").some((item) => item.id === "follicle"));
   assert.ok(search(index, "janeway").some((item) => item.id === "C-001"));

@@ -27,10 +27,19 @@ test("guests can search locally, follow a claim and return to their results", as
   await expect(page).toHaveURL("/evidence?claim=C-003");
   await expect(page.getByRole("heading", { name: "C-003" })).toBeFocused();
   await expect(
+    page.getByRole("link", { name: "C-003", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Capture the protein" }),
+  ).toBeVisible();
+  await expect(
     page.getByRole("heading", { name: "B-cell receptor", exact: true }),
   ).toBeVisible();
   await page.goBack();
   await expect(input).toHaveValue("Lanzavecchia");
+  await expect(
+    source.getByRole("link", { name: /View claim C-003/ }),
+  ).toBeFocused();
   await input.fill("unknown-claim-xyz");
   await expect(page.getByRole("status")).toHaveText("0 results");
   await page.getByRole("button", { name: "Reset search" }).click();
@@ -54,6 +63,9 @@ test("narrow screens can browse mechanisms and reveal quiz explanations", async 
   await categories.selectOption("Mechanisms");
   const first = page.getByRole("article").first();
   await expect(first).toContainText("B-cell capture");
+  await expect(
+    first.getByRole("link", { name: "B-cell receptor", exact: true }),
+  ).toHaveAttribute("href", "/?view=mechanism&map=focus&topic=bcr");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
