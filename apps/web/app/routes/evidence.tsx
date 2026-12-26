@@ -130,17 +130,23 @@ function Reading({
               Show answer and alternatives
             </summary>
             <ul className="my-2 pl-5 text-sm text-secondary-foreground">
-              {item.options.map((option) => (
+              {item.options.map((option, i) => (
                 <li className="py-1" key={option}>
                   {option === item.correct ? (
                     <strong className="text-primary">Correct · {option}</strong>
                   ) : (
-                    option
+                    <>
+                      {option}
+                      <span className="block text-muted-foreground">
+                        Hint · {item.hints[i]}
+                      </span>
+                    </>
                   )}
                 </li>
               ))}
             </ul>
             <p>{item.explanation}</p>
+            <p>{item.summary}</p>
           </details>
         </>
       )}
@@ -344,6 +350,12 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
             </h1>
             {selected ? (
               <>
+                <p className="text-sm text-secondary-foreground">
+                  Independent scientific review is pending.{" "}
+                  <a className="text-primary underline" href="/science">
+                    Read our standards
+                  </a>
+                </p>
                 <Result item={selected} current={selected.id} />
                 <h2 className="mt-8 mb-4">
                   Where this claim is used ({results.length})
@@ -371,8 +383,8 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
               Scientific evidence index
             </h1>
             <p>
-              Search by topic, author or claim ID. Open a claim to see where the
-              atlas uses it.
+              Search by topic, author or claim ID. Results include individual
+              claims and the lessons, diagrams and quizzes that use them.
             </p>
             <a className="text-sm text-primary hover:underline" href="/science">
               Independent scientific review is pending

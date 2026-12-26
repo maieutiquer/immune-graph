@@ -479,6 +479,37 @@ test("join a journey, inspect its evidence and resume from a different subject",
 
 const quizIntros = new Map(quizLines);
 
+test("the complement quiz distinguishes the two C5 fragments and suggests a related question", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/?journey=complement&step=7");
+  const submit = page.getByRole("button", { name: "Check answer" });
+  for (const [choice, hint] of [
+    ["C5a", "C5a helps recruit phagocytes"],
+    ["C5b", "C5b starts assembly of a membrane pore"],
+  ] as const) {
+    await page.getByRole("radio", { name: choice }).check();
+    await submit.click();
+    await expect(page.getByRole("status")).toContainText(hint);
+    await expect(page.getByRole("status")).not.toContainText("C3b");
+    await expect(page.getByRole("heading", { name: "Takeaway" })).toHaveCount(
+      0,
+    );
+  }
+  await page.getByRole("radio", { name: "C3b" }).check();
+  await submit.click();
+  await expect(
+    page.getByText(/A tag alone does not guarantee uptake/),
+  ).toBeVisible();
+  const next = page.getByRole("button", {
+    name: /Next · Keeping complement in check/,
+  });
+  await expect(next).toContainText("How do our cells limit damage");
+  await next.click();
+  await expect(page).toHaveURL("/?journey=complement-control");
+});
+
 // Keep each section within the browser test budget as the atlas grows.
 for (const section of new Set(studies.map((study) => study.section))) {
   test(
@@ -557,7 +588,7 @@ test("a basophil search opens the cell and its mouse study keeps its scope", asy
     .click();
   await expect(page).toHaveURL("/?journey=innate-signals&step=4");
   await panel.getByRole("button", { name: "Next step" }).click();
-  await expect(panel.locator(".body > p")).toContainText("mouse");
+  await expect(panel.locator(".lesson-explanation")).toContainText("mouse");
   await panel.getByRole("button", { name: "View evidence" }).click();
   const evidence = page.getByRole("dialog", { name: "Evidence" });
   await expect(evidence.getByRole("article")).toContainText("mouse");

@@ -22,6 +22,15 @@ export const lymphocyteRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "positive-selection",
+      hints: [
+        "Developing conventional T cells need a receptor signal to survive. What strength of recognition can provide it?",
+        null,
+        "Strong self-recognition can trigger cell death. How much recognition would help a cell pass positive selection?",
+      ],
+      summary:
+        "Positive selection favours some self-recognition. The class of MHC recognised can also influence whether a conventional T cell develops into a CD4 or CD8 cell.",
+      feedbackClaims: ["C-443"],
+      next: "tolerance",
     },
   },
   {
@@ -39,6 +48,15 @@ export const lymphocyteRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "mait",
+      hints: [
+        "A peptide on MHC II is a conventional pairing. Which example involves a product of microbial metabolism?",
+        "Invariant NKT cells can recognise glycolipids on CD1d. Which display molecule goes with a MAIT cell?",
+        null,
+      ],
+      summary:
+        "Different T cells can recognise different cargo. MAIT cells can recognise a microbial metabolite on MR1 and invariant NKT cells a glycolipid on CD1d.",
+      feedbackClaims: ["C-447"],
+      next: "defences",
     },
   },
 ];

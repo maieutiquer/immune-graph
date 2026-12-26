@@ -122,6 +122,55 @@ test("saved views are private and survive signing out and back in", async ({
     passkeys: true,
   });
 
+  // Progress has its own opt-in. Visits must never replace a manual bookmark.
+  const sync = page.getByRole("button", { name: "Sync my progress" });
+  await sync.click();
+  const stop = page.getByRole("button", { name: "Stop and clear progress" });
+  await expect(stop).toBeVisible();
+  const progressURL = endpoint + "?progress";
+  const progressHeaders = {
+    Origin: new URL(page.url()).origin,
+    "X-Account-Session": sessionTag,
+  };
+  const readProgress = async () => {
+    const response = await page.request.get(progressURL, {
+      headers: progressHeaders,
+    });
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  const { generation } = await readProgress();
+  const visit = {
+    generation,
+    change: { topic: "c3b", journey: "complement", step: 4 },
+  };
+  const save = (data: object) =>
+    page.request.post(progressURL, { headers: progressHeaders, data });
+  expect((await page.request.get(progressURL)).status()).toBe(412);
+  expect((await save({ ...visit, answer: 1 })).status()).toBe(400);
+  expect(
+    (await save({ generation, change: { topic: "unknown" } })).status(),
+  ).toBe(400);
+  expect((await save(visit)).status()).toBe(200);
+  const responses = await Promise.all(
+    ["bcell", "tcell"].map((topic) => save({ generation, change: { topic } })),
+  );
+  expect(responses.map((r) => r.status())).toEqual([200, 200]);
+  await expect(readProgress()).resolves.toMatchObject({
+    seen: { c3b: 1, bcell: 1, tcell: 1 },
+    journeys: { complement: { step: 4, topic: "c3b", finished: false } },
+  });
+  await expect(readAccount(page)).resolves.toMatchObject(saved);
+  await stop.click();
+  await page.getByRole("button", { name: "Erase progress" }).click();
+  await expect(sync).toBeVisible();
+  expect(await readProgress()).toBeNull();
+  expect((await save(visit)).status()).toBe(409);
+  await sync.click();
+  await expect(stop).toBeVisible();
+  expect((await save(visit)).status()).toBe(409);
+  await expect(readAccount(page)).resolves.toMatchObject(saved);
+
   if (!baseURL) throw new Error("Missing test origin");
   const otherSession = await browser.newContext({ baseURL, viewport });
   try {

@@ -66,6 +66,22 @@ await test("every reading journey has distinct topics and a sourced quiz explana
       id,
     );
     assert.ok(quiz.options[quiz.answer], id);
+    assert.equal(quiz.hints.length, quiz.options.length, id);
+    assert.equal(new Set(quiz.hints).size, quiz.options.length, id);
+    quiz.hints.forEach((hint, index) => {
+      if (index === quiz.answer) assert.equal(hint, null, id);
+      else assert.ok(hint?.trim(), id);
+    });
+    assert.ok(quiz.summary.trim(), id);
+    assert.ok(
+      studies.some((s) => s.id !== id && s.id === quiz.next),
+      id,
+    );
+    const journeyClaims = items.flatMap((key) => entries[key]!.claims);
+    for (const ref of quiz.feedbackClaims) {
+      assert.ok(journeyClaims.includes(ref), id + " " + ref);
+      assert.ok(!entries[quiz.topic]!.claims.includes(ref), id + " " + ref);
+    }
   }
   assert.deepEqual(
     Object.keys(entries)

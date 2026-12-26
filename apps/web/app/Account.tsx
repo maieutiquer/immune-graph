@@ -20,11 +20,11 @@ import { Switch } from "@/components/ui/switch";
 
 import {
   type AccountData,
-  isAccount,
   isPasskeyList,
   isRecord,
   type PasskeyLabel,
 } from "./account-data";
+import { AccountError, getAccount, request } from "./account-request";
 import { Dialog } from "./Controls";
 import { readGuestCommentary, saveGuestCommentary } from "./guest-commentary";
 import {
@@ -34,6 +34,7 @@ import {
   readState,
   type Study,
 } from "./journey";
+import { useProgress } from "./ProgressControls";
 
 type Props = {
   enabled: boolean;
@@ -96,55 +97,6 @@ const forms = {
   },
 };
 type Form = keyof typeof forms;
-
-class AccountError extends Error {
-  status: number;
-  commonPassword: boolean;
-  constructor(status: number, commonPassword = false) {
-    super("Account request failed");
-    this.status = status;
-    this.commonPassword = commonPassword;
-  }
-}
-
-async function request(
-  path: string,
-  signal: AbortSignal,
-  body?: object,
-  sessionTag?: string,
-) {
-  const response = await fetch(path, {
-    signal,
-    mode: "same-origin",
-    redirect: "error",
-    cache: "no-store",
-    headers: {
-      ...(body && { "Content-Type": "application/json" }),
-      ...(sessionTag && { "X-Account-Session": sessionTag }),
-    },
-    ...(body && {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  });
-  if (!response.ok)
-    throw new AccountError(
-      response.status,
-      response.headers.get("X-Password-Rejected") === "common",
-    );
-  return response;
-}
-
-export async function getAccount(
-  signal: AbortSignal,
-  save?: object,
-  sessionTag?: string,
-): Promise<AccountData> {
-  const response = await request("/api/account", signal, save, sessionTag);
-  const data: unknown = await response.json();
-  if (!isAccount(data)) throw new Error("Invalid account response");
-  return data;
-}
 
 const introClasses = "account-intro mt-0 mb-5 wrap-anywhere";
 const labelClasses = "block font-[550]";
@@ -453,10 +405,11 @@ function AccountPrivacy() {
       <p>
         Guest commentary choices stay in this browser. For accounts, we store
         your name, email, sign-in details, cast commentary preference and any
-        bookmark you save. Depending on how you sign in, this includes a
-        password hash, Google account ID and profile image URL, or passkey
-        public keys and device details. Older accounts may still have Google
-        sign-in tokens.
+        bookmark you save. If you opt in to progress sync we also store visited
+        topics, revisions, journey steps and completion. Depending on how you
+        sign in, this includes a password hash, Google account ID and profile
+        image URL, or passkey public keys and device details. Older accounts may
+        still have Google sign-in tokens.
       </p>
       <p>
         A cookie keeps you signed in. Sessions may include your browser and
@@ -915,6 +868,9 @@ export function useAccount({
     }
   }
 
+  const progress = useProgress(
+    !enabled ? "guest" : account ? (account.sessionTag ?? "guest") : null,
+  );
   const user = account?.user;
   function toggleCommentary() {
     if (busy) return;
@@ -1108,6 +1064,7 @@ export function useAccount({
                     <Check /> Place saved.
                   </output>
                 )}
+                {progress.settings}
                 {account.passkeys && (
                   <Passkeys
                     keys={keys}
@@ -1170,5 +1127,5 @@ export function useAccount({
       )}
     </>
   );
-  return { controls, commentary, commentaryError };
+  return { controls, commentary, commentaryError, progress };
 }

@@ -16,6 +16,15 @@ export const foundationRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "cell-mediated",
+      hints: [
+        "Trapping particles is a barrier defence. Which choice involves a cell recognising an infected target?",
+        "Complement proteins act in body fluids. Which choice uses a lymphocyte to target another cell?",
+        null,
+      ],
+      summary:
+        "Early defences can shape adaptive responses. B and T cells bring receptors that recognise specific targets.",
+      feedbackClaims: ["C-010", "C-011", "C-012"],
+      next: "barriers",
     },
   },
   {
@@ -40,6 +49,15 @@ export const foundationRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "clonal-selection",
+      hints: [
+        null,
+        "Leaving the thymus changes where a cell is. What would increase the number of cells with its specificity?",
+        "Travel moves a cell from place to place. How could one activated lymphocyte produce many descendants?",
+      ],
+      summary:
+        "B cells develop first in bone marrow and T cells develop in the thymus. Rearrangement of receptor genes gives both groups a wide range of specificities.",
+      feedbackClaims: ["C-015", "C-016", "C-017"],
+      next: "thymic-selection",
     },
   },
   {
@@ -54,6 +72,15 @@ export const foundationRoutes: StudyRoute[] = [
       options: ["Thymus", "Spleen", "A lymph node draining the skin"],
       answer: 1,
       topic: "spleen",
+      hints: [
+        "The clue is red pulp. Which organ uses it to clear ageing cells from circulating blood?",
+        null,
+        "A skin-draining node receives material in lymph. Which organ samples blood directly?",
+      ],
+      summary:
+        "A cut can send antigen to a draining node. The spleen samples blood, and Peyer’s patches receive samples from the gut.",
+      feedbackClaims: ["C-019", "C-023"],
+      next: "dendritic-specialists",
     },
   },
 ];

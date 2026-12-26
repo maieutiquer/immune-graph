@@ -3,7 +3,10 @@ import { studies } from "@repo/knowledge-base";
 import { Card } from "@/components/ui/card";
 
 import { journeyPath, pageMeta, publicOrigin } from "../discovery";
+import { checkpoint } from "../learning";
+import { ContinueReading, ReadingStatus } from "../LearningStatus";
 import { PublicPage } from "../Notices";
+import { useGuideProgress } from "../ProgressControls";
 import type { Route } from "./+types/guide";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -18,7 +21,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         "@type": "ItemList",
         itemListElement: [
           { name: "Linked recognition", url: publicOrigin + "/" },
-          ...loaderData.map((study) => ({
+          ...loaderData.routes.map((study) => ({
             name: study.title,
             url: publicOrigin + journeyPath(study.id),
           })),
@@ -29,49 +32,71 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export function loader() {
-  return studies.map(({ id, section, title, question }) => ({
-    id,
-    section,
-    title,
-    question,
-  }));
+  return {
+    accountsEnabled: Boolean(process.env.DATABASE_URL),
+    routes: studies.map(({ id, section, title, question, topics }) => ({
+      topics,
+      id,
+      section,
+      title,
+      question,
+    })),
+  };
 }
 
 export default function Guide({ loaderData }: Route.ComponentProps) {
+  const { routes, accountsEnabled } = loaderData;
+  const { data, settings } = useGuideProgress(accountsEnabled);
   return (
     <PublicPage>
       <article className="relative mx-auto max-w-4xl px-6 py-10 leading-relaxed wrap-anywhere text-secondary-foreground">
         <h1 className="text-foreground">Immunology study guide</h1>
         <p className="max-w-2xl">
-          Start with{" "}
+          New to immunology? Start with Two arms of immunity, then try Immune
+          meeting places. Follow one protein through{" "}
           <a className="text-primary underline" href="/">
             linked recognition
           </a>{" "}
-          to follow a protein from B-cell capture to recognition by a helper T
-          cell. Or pick a question below. Each journey ends with a quiz.
+          to see how B and T cells work together. Each journey ends with a quiz.
+        </p>
+        <ContinueReading data={data} studies={routes} />
+        <div className="max-w-2xl">{settings}</div>
+        <p className="max-w-2xl text-sm">
+          Choose Network for connections, Anatomy for an example location or
+          Mechanism to see how something works. Steps can compare alternatives
+          as well as show a sequence.
         </p>
         {Array.from(
-          new Set(loaderData.map((study) => study.section)),
+          new Set(routes.map((study) => study.section)),
           (section) => (
             <section key={section} className="mt-10">
               <h2 className="mb-4 text-foreground">{section}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
-                {loaderData
+                {routes
                   .filter((study) => study.section === section)
-                  .map((study) => (
-                    <a
-                      key={study.id}
-                      href={journeyPath(study.id)}
-                      className="group rounded-2xl"
-                    >
-                      <Card className="h-full p-5 text-secondary-foreground group-hover:bg-accent">
-                        <strong className="mb-1 block text-primary group-hover:underline">
-                          {study.title} →
-                        </strong>
-                        {study.question}
-                      </Card>
-                    </a>
-                  ))}
+                  .map((study) => {
+                    const saved = checkpoint(data, study);
+                    return (
+                      <a
+                        key={study.id}
+                        href={
+                          journeyPath(study.id) +
+                          (saved && !saved.finished && saved.step > 1
+                            ? "&step=" + saved.step
+                            : "")
+                        }
+                        className="group rounded-2xl"
+                      >
+                        <Card className="h-full p-5 text-secondary-foreground group-hover:bg-accent">
+                          <strong className="mb-1 block text-primary group-hover:underline">
+                            {study.title} →
+                          </strong>
+                          {study.question}
+                          <ReadingStatus data={data} study={study} />
+                        </Card>
+                      </a>
+                    );
+                  })}
               </div>
             </section>
           ),

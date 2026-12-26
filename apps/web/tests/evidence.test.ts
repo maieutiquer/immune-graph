@@ -84,7 +84,13 @@ await test("index links resolve to the intended topic, diagram or graded quiz", 
       assert.equal(item.prompt, quiz.prompt);
       assert.equal(item.correct, quiz.options[quiz.answer]);
       assert.equal(item.explanation, entries[quiz.topic]!.description);
-      assert.deepEqual(item.claims, entries[quiz.topic]!.claims);
+      assert.deepEqual(item.hints, quiz.hints);
+      assert.equal(item.summary, quiz.summary);
+      assert.deepEqual(item.claims, [
+        ...entries[quiz.topic]!.claims,
+        ...quiz.feedbackClaims,
+      ]);
+      for (const claim of item.claims) assert.ok(claims[claim], claim);
       continue;
     }
     const visual = visualFor(state, state.topic);

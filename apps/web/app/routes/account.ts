@@ -5,6 +5,7 @@ import { readAuthBody } from "../auth-guard.server";
 import { getServices, isSameOrigin, reply, unavailable } from "../auth.server";
 import { features } from "../features.server";
 import { linkState, readState } from "../journey";
+import { accountProgress } from "../progress.server";
 import { user as users } from "../schema.server";
 import type { Route } from "./+types/account";
 
@@ -12,13 +13,15 @@ async function account(request: Request, save: boolean) {
   try {
     const { accountSession, baseURL, methods, db } = getServices();
     if (save && !isSameOrigin(request, baseURL)) return reply(null, 403);
-    const session = await accountSession(request, save);
+    const progress = new URL(request.url).searchParams.has("progress");
+    const session = await accountSession(request, save || progress);
     if (session instanceof Response) return session;
     if (!session)
-      return save
+      return save || progress
         ? reply(null, 401)
         : reply({ user: null, place: null, ...methods });
     const { id, name, email, savedPlace, commentary } = session.user;
+    if (progress) return await accountProgress(request, id);
     const data = {
       user: { name, email, commentary: commentary ?? true },
       sessionTag: session.sessionTag,

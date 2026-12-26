@@ -36,10 +36,12 @@ import { Button } from "@/components/ui/button";
 
 import { BookIcon } from "./AtlasBook";
 import { AtlasMap } from "./AtlasMap";
+import { Connections } from "./Connections";
 import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
 import { Mechanisms } from "./Mechanisms";
+import { neighbourhood, type Neighbours } from "./neighbourhood";
 import {
   applyRate,
   diagramFrames,
@@ -59,6 +61,8 @@ const modes = [
 ] as const;
 
 type CanvasProps = {
+  previousTopic?: string | undefined;
+  lessonTopics?: readonly string[] | undefined;
   mascot: boolean;
   quiz: boolean;
   state: AtlasState;
@@ -94,11 +98,19 @@ export function Canvas(props: CanvasProps) {
   const root = useRef<HTMLElement>(null);
   const moveFocus = useRef(false);
   const [paused, setPaused] = useState(false);
+  const [highlightLesson, setHighlightLesson] = useState(true);
+  const links =
+    visual.kind === "network"
+      ? neighbourhood(focus, props.previousTopic, props.lessonTopics)
+      : [];
   const rememberNode = useNetworkTransition(root, focus, paused);
   function inspect(id: string) {
     if (visual.kind === "network" && id !== focus) rememberNode(id);
     moveFocus.current =
-      id !== focus && !!root.current?.querySelector(".diagram :focus-visible");
+      id !== focus &&
+      !!root.current?.querySelector(
+        ".diagram :focus-visible, .network-actions dialog :focus-visible",
+      );
     props.inspect(id);
   }
   useEffect(() => {
@@ -136,6 +148,16 @@ export function Canvas(props: CanvasProps) {
     ? view + scene
     : visual.kind + (site?.id ?? mechanism?.id ?? focus);
   const preview = !children && !expanded && visual.kind === "linked" && !focus;
+  const stage = (
+    <Stage
+      key={key}
+      {...props}
+      links={links}
+      highlightLesson={highlightLesson}
+      play={play}
+      inspect={inspect}
+    />
+  );
   return (
     <section
       ref={root}
@@ -208,10 +230,21 @@ export function Canvas(props: CanvasProps) {
           selection={inspectedFrame(view, scene, focus)}
           quiz={props.quiz}
         >
-          <Stage {...props} play={play} inspect={inspect} />
+          {stage}
         </Playback>
       ) : (
-        <Stage key={key} {...props} play={play} inspect={inspect} />
+        stage
+      )}
+      {visual.kind === "network" && (
+        <Connections
+          key={focus}
+          links={links}
+          focus={focus}
+          catalog={catalog}
+          inspect={inspect}
+          highlight={highlightLesson}
+          toggle={() => setHighlightLesson(!highlightLesson)}
+        />
       )}
       {visual.kind === "all" && (
         <div className="map-key">
@@ -272,7 +305,14 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
+type DrawingProps = CanvasProps & {
+  links: Neighbours;
+  highlightLesson: boolean;
+};
+
 function Illustration({
+  links,
+  highlightLesson,
   visual,
   state,
   catalog,
@@ -283,12 +323,16 @@ function Illustration({
   inspect,
   showEdge,
   showRegion,
-}: CanvasProps) {
+}: DrawingProps) {
   switch (visual.kind) {
     case "all":
       return <AtlasMap {...{ catalog, layout, highlight, hover, inspect }} />;
     case "network":
-      return <WebNetwork {...{ catalog, focus, inspect, showEdge }} />;
+      return (
+        <WebNetwork
+          {...{ catalog, focus, inspect, showEdge, links, highlightLesson }}
+        />
+      );
     case "site":
       return (
         <Sites
@@ -327,7 +371,7 @@ function Illustration({
   }
 }
 
-function Stage(props: CanvasProps & { play: number }) {
+function Stage(props: DrawingProps & { play: number }) {
   const { visual, focus, play, highlight, catalog } = props;
   return (
     <Viewport

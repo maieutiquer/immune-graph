@@ -1,0 +1,1 @@
+Follow a labelled connection without losing the previous topic. Explore direct connections in a searchable list, retrace a detour or resume the original journey. Phones now show the learning question above the diagram.

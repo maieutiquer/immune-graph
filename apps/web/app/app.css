@@ -112,6 +112,15 @@ aside.atlas-panel {
   height: 19px;
   stroke-width: 2;
 }
+.step-heading > :is(.cast-tools, .cast-toggle) {
+  grid-area: 1 / 2;
+}
+.step-heading > .lesson-explanation {
+  margin-bottom: 0;
+}
+.step-heading:has(.cast) {
+  margin-bottom: 12px;
+}
 button.eyebrow {
   min-height: 32px;
 }

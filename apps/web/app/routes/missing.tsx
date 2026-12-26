@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { data } from "react-router";
 
-import { getAccount } from "../Account";
+import { getAccount } from "../account-request";
 import { BookIcon } from "../AtlasBook";
 import { features } from "../features.server";
 import { readGuestCommentary } from "../guest-commentary";
@@ -46,7 +46,8 @@ export default function Missing({ loaderData }: Route.ComponentProps) {
       {commentary && <BookIcon size={72} />}
       <h1>View not found</h1>
       <p>Check the link or start from the first view.</p>
-      <a href="/">Open Immune Routes</a>
+      <a href="/">Open Immune Routes</a> ·{" "}
+      <a href="/guide">Find a journey in the study guide</a>
       {commentary && (
         <details>
           <summary>Ask Atlas what happened</summary>

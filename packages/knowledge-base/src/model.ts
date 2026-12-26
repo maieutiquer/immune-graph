@@ -31,5 +31,11 @@ export type StudyRoute = {
     options: string[];
     answer: number;
     topic: string;
+    // The correct choice has no hint. Its explanation comes from the topic.
+    hints: (string | null)[];
+    summary: string;
+    // Additional evidence for the hints and summary, beyond the topic's claims.
+    feedbackClaims: string[];
+    next: string;
   };
 };

@@ -23,6 +23,15 @@ export const adaptiveRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "cross-presentation",
+      hints: [
+        "A cell can display its own proteins on MHC I. What distinguishes the source of the protein in cross-presentation?",
+        "The location tells you where cells can meet. To identify cross-presentation, ask where the dendritic cell got the protein.",
+        null,
+      ],
+      summary:
+        "An infected cell can display a viral peptide on MHC I. A cytotoxic CD8 T cell that recognises the complex can trigger death of the infected cell.",
+      feedbackClaims: ["C-200", "C-203", "C-204"],
+      next: "antiviral",
     },
   },
   {
@@ -36,6 +45,15 @@ export const adaptiveRoutes: StudyRoute[] = [
       options: ["A follicular helper T cell", "A Th1 cell", "A Th17 cell"],
       answer: 0,
       topic: "tfh",
+      hints: [
+        null,
+        "A Th1 cell can boost a macrophage’s antimicrobial activity. Which helper works with B cells in a follicle?",
+        "Th17 cells can help phagocytes kill fungi. Which helper supplies B cells with signals in germinal centres?",
+      ],
+      summary:
+        "Helper T cells work with different partners. A Th1 cell can boost a macrophage’s activity, while a follicular helper can support B-cell division.",
+      feedbackClaims: ["C-206", "C-208"],
+      next: "follicle-selection",
     },
   },
   {
@@ -59,6 +77,15 @@ export const adaptiveRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "affinity",
+      hints: [
+        "Some mutations disrupt the receptor. What could favour cells whose mutations improved binding?",
+        null,
+        "Class switching preserves the antigen-binding region. Which process gives a better binder an advantage over its neighbours?",
+      ],
+      summary:
+        "Mutation creates variation in binding. Selection can then favour the B cells whose receptors bind more tightly.",
+      feedbackClaims: ["C-210"],
+      next: "memory",
     },
   },
   {
@@ -72,6 +99,15 @@ export const adaptiveRoutes: StudyRoute[] = [
       options: ["IgD", "IgE", "IgA"],
       answer: 2,
       topic: "iga",
+      hints: [
+        "Naïve B cells often carry IgD on their surface. Little IgD is secreted. Which class crosses the gut lining?",
+        "IgE can trigger mediator release from mast cells. Which class predominates in intestinal secretions?",
+        null,
+      ],
+      summary:
+        "Where an antibody acts matters. IgA can block toxins at mucosal surfaces, while IgG can coat microbes for uptake in tissue fluid.",
+      feedbackClaims: ["C-217", "C-218", "C-220"],
+      next: "hypersensitivity",
     },
   },
   {
@@ -85,6 +121,15 @@ export const adaptiveRoutes: StudyRoute[] = [
       options: ["Memory B cells", "Memory CD8 T cells", "Dendritic cells"],
       answer: 0,
       topic: "memory-b",
+      hints: [
+        null,
+        "Memory CD8 T cells can produce cytokines quickly. Which memory population can generate new plasma cells?",
+        "Think about the source of antibody-secreting plasma cells. Which memory cells belong to that same lineage?",
+      ],
+      summary:
+        "Existing antibodies and memory cells can give immunity a head start. A booster can strengthen that response as antibody levels decline.",
+      feedbackClaims: ["C-222", "C-224"],
+      next: "antibodies",
     },
   },
 ];

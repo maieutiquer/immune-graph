@@ -22,6 +22,15 @@ export const follicleRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "pigr",
+      hints: [
+        null,
+        "Microfold cells can move particles from the lumen into tissue. Which cargo travels in the opposite direction?",
+        "A J chain links the two IgA units. What happens when the paired antibody reaches an epithelial cell?",
+      ],
+      summary:
+        "Microfold cells can carry particles into gut lymphoid tissue. The epithelial receptor carries paired IgA back towards the lumen.",
+      feedbackClaims: ["C-501", "C-502"],
+      next: "organs",
     },
   },
   {
@@ -39,6 +48,15 @@ export const follicleRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "light-zone",
+      hints: [
+        "The B cell captures intact antigen. What happens to the protein inside the B cell before the T cell sees it?",
+        "A peptide is part of the display. What holds it on the B-cell surface?",
+        null,
+      ],
+      summary:
+        "In one model, tighter binding lets a B cell collect more antigen and display more peptide–MHC II complexes. That can improve its chances of receiving help.",
+      feedbackClaims: ["C-509"],
+      next: "b-cell-fates",
     },
   },
 ];
