@@ -14,7 +14,9 @@ import {
   ServerRouter,
 } from "react-router";
 
+import { captureURL } from "./analytics";
 import { closeServices } from "./auth.server";
+import { features } from "./features.server";
 import { hostedOrigin } from "./origin.server";
 import { redirectApexDocument } from "./redirect.server";
 import { reportIncident, timeRequest, withRequest } from "./report.server";
@@ -68,6 +70,7 @@ export default function handleRequest(
       [
         "default-src 'self'",
         "script-src 'self' 'nonce-" + nonce + "'",
+        ...(features.analytics ? ["connect-src 'self' " + captureURL] : []),
         "style-src 'self'",
         "img-src 'self' data:",
         "font-src 'self' data:",
