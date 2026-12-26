@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { entries } from "@repo/knowledge-base";
+import { entries, studies } from "@repo/knowledge-base";
 
-import { requiredItem } from "../app/catalog.ts";
+import { relatedTopics, requiredItem } from "../app/catalog.ts";
 import {
   journeyStep,
   linkState,
@@ -66,4 +66,43 @@ await test("missing internal references fail instead of hiding evidence", () => 
     /Missing atlas reference/,
   );
   assert.throws(() => journeyStep(steps.length + 1), /Unknown journey step/);
+});
+
+await test("study steps, quizzes and illustrated detours survive sharing", () => {
+  for (const study of studies) {
+    for (let step = 1; step <= study.topics.length + 1; step++) {
+      const state = {
+        journey: study.id,
+        step,
+        view: "mechanism" as const,
+        topic: "mhc",
+        scene: 3,
+        evidence: true,
+      };
+      assert.deepEqual(readState(linkState(state), entries, studies), state);
+      const simple = new URLSearchParams({
+        journey: study.id,
+        step: String(step),
+      });
+      const parsed = readState(simple, entries, studies);
+      assert.equal(parsed.view, "network");
+      if (step === 1) simple.delete("step");
+      assert.equal(linkState(parsed).toString(), simple.toString());
+    }
+  }
+  const parse = (query: string) =>
+    readState(new URLSearchParams(query), entries, studies);
+  assert.deepEqual(parse("journey=__proto__&step=7"), parse(""));
+  assert.deepEqual(parse("journey=defences&step=6"), parse("journey=defences"));
+});
+
+await test("suggested reading links across journeys only reference known topics", () => {
+  for (const id of Object.keys(entries)) {
+    for (const peer of relatedTopics(id, [])) {
+      assert.ok(
+        id !== peer && entries[peer]?.claims.length,
+        id + " to " + peer,
+      );
+    }
+  }
 });

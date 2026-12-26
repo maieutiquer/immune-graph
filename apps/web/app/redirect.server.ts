@@ -3,7 +3,14 @@ import { setResponseHeaders } from "./response-headers.server.ts";
 
 // Only the atlas document has public links. Never replay a form submission,
 // forward an OAuth callback, or copy arbitrary query parameters to another host.
-const atlasKeys = new Set(["step", "view", "topic", "scene", "evidence"]);
+const atlasKeys = new Set([
+  "journey",
+  "step",
+  "view",
+  "topic",
+  "scene",
+  "evidence",
+]);
 
 export function redirectApexDocument(request: Request) {
   if (

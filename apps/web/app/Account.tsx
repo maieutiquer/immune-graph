@@ -21,7 +21,13 @@ import {
   type PasskeyLabel,
 } from "./account-data";
 import { Dialog } from "./Controls";
-import { type AtlasState, journeyStep, linkState, readState } from "./journey";
+import {
+  type AtlasState,
+  journeyStep,
+  linkState,
+  readState,
+  type Study,
+} from "./journey";
 
 type Props = {
   enabled: boolean;
@@ -30,6 +36,7 @@ type Props = {
   close: () => void;
   state: AtlasState;
   catalog: Record<string, Entry>;
+  studies: Study[];
   resume: (state: AtlasState) => void;
   callbackError: boolean;
 };
@@ -458,6 +465,7 @@ export function Account({
   close,
   state,
   catalog,
+  studies,
   resume,
   callbackError,
 }: Props) {
@@ -685,7 +693,7 @@ export function Account({
   const bookmark =
     account?.place == null
       ? null
-      : readState(new URLSearchParams(account.place), catalog);
+      : readState(new URLSearchParams(account.place), catalog, studies);
   const title = user ? "Your account" : forms[mode].title;
   const label = user ? "Account" : "Sign in";
 
@@ -746,6 +754,8 @@ export function Account({
                       <small>
                         Step {bookmark.step} ·{" "}
                         {catalog[bookmark.topic]?.title ||
+                          studies.find((study) => study.id === bookmark.journey)
+                            ?.title ||
                           journeyStep(bookmark.step).title}
                       </small>
                     </div>

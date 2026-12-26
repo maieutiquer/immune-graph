@@ -1,5 +1,13 @@
+import type { StudyRoute } from "@repo/knowledge-base";
+
+export type Study = Omit<StudyRoute, "quiz"> & {
+  section: string;
+  quiz: Pick<StudyRoute["quiz"], "prompt" | "options">;
+};
+
 export type View = "network" | "anatomy" | "mechanism";
 export type AtlasState = {
+  journey?: string | undefined;
   view: View;
   step: number;
   topic: string;
@@ -55,20 +63,26 @@ export function journeyStep(number: number) {
 export function readState(
   params: URLSearchParams,
   catalog: object,
+  studies: Study[] = [],
 ): AtlasState {
+  const journey = params.get("journey");
+  const study = studies.find((item) => item.id === journey);
+  const count = study ? study.topics.length + 1 : steps.length;
   const num = Number(params.get("step"));
-  const step =
-    Number.isInteger(num) && num >= 1 && num <= steps.length ? num : 1;
+  const step = Number.isInteger(num) && num >= 1 && num <= count ? num : 1;
   const requested = params.get("view");
   const view =
     requested === "network" ||
     requested === "mechanism" ||
     requested === "anatomy"
       ? requested
-      : journeyStep(step).view;
+      : study
+        ? "network"
+        : journeyStep(step).view;
   const scene = Number(params.get("scene"));
   const topic = params.get("topic") || "";
   return {
+    ...(study && { journey: study.id }),
     step,
     scene: [2, 3, 4].includes(scene) ? scene : defaultScene(step),
     view,
@@ -83,8 +97,9 @@ export function defaultScene(step: number) {
 
 export function linkState(state: AtlasState) {
   const params = new URLSearchParams();
+  if (state.journey) params.set("journey", state.journey);
   if (state.step !== 1) params.set("step", String(state.step));
-  if (state.view !== journeyStep(state.step).view)
+  if (state.view !== (state.journey ? "network" : journeyStep(state.step).view))
     params.set("view", state.view);
   if (state.scene !== defaultScene(state.step))
     params.set("scene", String(state.scene));

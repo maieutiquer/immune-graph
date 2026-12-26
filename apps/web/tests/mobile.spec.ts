@@ -49,3 +49,19 @@ test("a narrow mechanism detour restores commentary and keeps evidence within re
   await page.getByRole("button", { name: "View evidence" }).click();
   await expect(page.getByRole("dialog", { name: "Evidence" })).toBeVisible();
 });
+
+test("a narrow journey supports a detour from the illustrated lesson", async ({
+  page,
+}) => {
+  await page.goto("/?step=3&topic=mhc-i");
+  await expect(
+    page.getByRole("heading", { name: "MHC I", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL("/?step=3");
+});

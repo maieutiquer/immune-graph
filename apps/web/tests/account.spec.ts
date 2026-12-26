@@ -127,7 +127,7 @@ test("saved views are private and survive signing out and back in", async ({
   const otherSession = await browser.newContext({ baseURL, viewport });
   try {
     const other = await otherSession.newPage();
-    await other.goto("/?step=2");
+    await other.goto("/?journey=complement&step=7");
     await expect(readAccount(other)).resolves.toMatchObject({
       user: null,
       place: null,
@@ -136,7 +136,7 @@ test("saved views are private and survive signing out and back in", async ({
     await savePlace(other);
     await expect(readAccount(other)).resolves.toMatchObject({
       user: { email: second.email },
-      place: "step=2",
+      place: "journey=complement&step=7",
     });
     await expect(readAccount(page)).resolves.toMatchObject(saved);
   } finally {

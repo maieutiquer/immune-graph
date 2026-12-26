@@ -1,7 +1,19 @@
+import { adaptiveClaims, adaptiveEntries, adaptiveRoutes } from "./adaptive.ts";
+import {
+  foundationClaims,
+  foundationEntries,
+  foundationRoutes,
+} from "./foundations.ts";
+import { innateClaims, innateEntries, innateRoutes } from "./innate.ts";
 import type { Claim, Entry } from "./model.ts";
-export { type Claim, type Entry, normalizeLabel } from "./model.ts";
+import {
+  regulationClaims,
+  regulationEntries,
+  regulationRoutes,
+} from "./regulation.ts";
+export { type Claim, type Entry, type StudyRoute } from "./model.ts";
 
-// Scope: one illustrative T-dependent response to a protein in a lymph node.
+// The original illustrated journey follows one T-dependent response in a lymph node.
 // The passages have been checked, but independent scientific review is pending.
 export const entries: Record<string, Entry> = {
   bcell: {
@@ -106,7 +118,6 @@ export const entries: Record<string, Entry> = {
       "In a lymph node, the B cell and helper T cell can meet where a B-cell follicle borders the T-cell zone.",
     claims: ["C-007", "C-008"],
     aliases: [
-      "Lymph node",
       "Follicle",
       "T-cell zone",
       "T-B border",
@@ -128,13 +139,12 @@ export const entries: Record<string, Entry> = {
     description:
       "Earlier, a dendritic cell presented antigen to a naïve CD4 T cell in the T-cell zone. This encounter helped prepare the T cell to support a B cell.",
     claims: ["C-007"],
-    aliases: [
-      "Dendritic cell",
-      "Naive T cell",
-      "Naïve T cell",
-      "T cell priming",
-    ],
+    aliases: ["Naive T cell", "Naïve T cell", "T cell priming"],
   },
+  ...foundationEntries,
+  ...innateEntries,
+  ...adaptiveEntries,
+  ...regulationEntries,
 };
 
 const janeway = "Janeway et al. · Immunobiology, 5th ed. (2001)";
@@ -208,4 +218,21 @@ export const claims: Record<string, Claim> = {
     limit:
       "The researchers imaged excised mouse lymph nodes. The diagram does not depict a measured human lymph node.",
   },
+  ...foundationClaims,
+  ...innateClaims,
+  ...adaptiveClaims,
+  ...regulationClaims,
 };
+
+export const studies = [
+  ...foundationRoutes.map((route) => ({ ...route, section: "Foundations" })),
+  ...innateRoutes.map((route) => ({ ...route, section: "Innate defence" })),
+  ...adaptiveRoutes.map((route) => ({
+    ...route,
+    section: "Adaptive immunity",
+  })),
+  ...regulationRoutes.map((route) => ({
+    ...route,
+    section: "Regulation and disease",
+  })),
+];

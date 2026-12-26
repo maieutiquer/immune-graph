@@ -8,7 +8,8 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/content.ts"
+    ".": "./src/content.ts",
+    "./model": "./src/model.ts"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

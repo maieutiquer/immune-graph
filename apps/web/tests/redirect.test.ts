@@ -8,7 +8,8 @@ const canonical = "https://www.immuneroutes.org";
 
 await test("the production apex preserves shared atlas links on GET and HEAD", () => {
   process.env.APP_ENV = "production";
-  const view = "/?step=4&view=anatomy&topic=location&scene=3&evidence=1";
+  const view =
+    "/?journey=complement&step=4&view=anatomy&topic=location&scene=3&evidence=1";
   for (const method of ["GET", "HEAD"]) {
     const response = redirectApexDocument(
       new Request(apex + view, {
