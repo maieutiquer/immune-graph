@@ -1,0 +1,92 @@
+import { Card } from "@/components/ui/card";
+
+import { pageMeta } from "../discovery";
+import { ProjectPage } from "../ProjectPage";
+
+const repo = "https://github.com/maieutiquer/immune-routes";
+
+export function meta() {
+  return pageMeta(
+    "/engineering",
+    "Engineering case study · Immune Routes",
+    "Follow one shared immunology lesson through URL state, evidence checks, browser tests and the deployment pipeline.",
+  );
+}
+
+export default function Engineering() {
+  return (
+    <ProjectPage title="Engineering case study" illustration="tcell">
+      <p className="text-xl leading-8 text-foreground">
+        A reader pauses a complement lesson at C3b, follows a link to
+        phagocytosis and sends the view to a classmate. What should the
+        classmate see when they press Resume journey?
+      </p>
+      <Card className="mt-6 p-6">
+        <strong>Try the round trip</strong>
+        <p>
+          <a href="/?journey=complement&step=4&topic=phagocytosis">
+            Open the detour
+          </a>{" "}
+          and select <strong>Resume journey</strong>. The lesson returns to C3b,
+          the fourth step in Complement. Reload the original link in a fresh tab
+          and the same return point is available.
+        </p>
+      </Card>
+      <h2>Keep the return point in the link</h2>
+      <p>
+        The <a href={repo + "/blob/main/apps/web/app/journey.ts"}>URL parser</a>{" "}
+        keeps the journey and step separate from the selected topic, view and
+        scene. The link needs no account or server-side session. The trade-off
+        is that old topic IDs become a public interface.{" "}
+        <a href={repo + "/blob/main/apps/web/tests/journey.test.ts"}>
+          Compatibility tests
+        </a>{" "}
+        check legacy links, invalid inputs and the return path.
+      </p>
+      <p>
+        Search engines get one canonical URL per journey. Readers still share
+        the full view. The server renders the initial page, then React Router
+        reuses the loaded catalog during navigation. This costs more on first
+        load but keeps switching topics independent of another catalog request.
+      </p>
+      <h2>Trace a drawing back to a source</h2>
+      <p>
+        A change to a label can change a scientific claim. The{" "}
+        <a href={repo + "/blob/main/apps/web/app/evidence.server.ts"}>
+          evidence index
+        </a>{" "}
+        follows references from the same catalog used to draw the lesson.{" "}
+        <a href={repo + "/blob/main/apps/web/tests/evidence.test.ts"}>
+          Coverage tests
+        </a>{" "}
+        check that readers can reach the cited material and return to the
+        correct view. Whether a source supports the drawing remains a question
+        for <a href="/science">scientific review</a>.
+      </p>
+      <h2>Test the experience that ships</h2>
+      <p>
+        A correct URL alone cannot tell a keyboard user where they landed.{" "}
+        <a href={repo + "/blob/main/apps/web/tests/navigation.spec.ts"}>
+          Browser tests
+        </a>{" "}
+        follow focus through the detour. The{" "}
+        <a href={repo + "/blob/main/docs/accessibility.md"}>
+          screen reader assessment
+        </a>{" "}
+        records what was heard and where the assessment has limits.
+      </p>
+      <p>
+        The{" "}
+        <a href={repo + "/actions/workflows/ci.yml"}>
+          continuous integration workflow
+        </a>{" "}
+        exercises a Linux container with disposable PostgreSQL. The release
+        pipeline promotes the tested image by digest. This keeps the build
+        identical across environments. A{" "}
+        <a href={repo + "/blob/main/docs/release.md"}>separate browser check</a>{" "}
+        exercises the public deployment, where routing and runtime configuration
+        can still differ.
+      </p>
+    </ProjectPage>
+  );
+}

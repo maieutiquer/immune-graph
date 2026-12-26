@@ -36,9 +36,10 @@ export function redirectApexDocument(request: Request) {
     } catch {
       return;
     }
-    const notice = /^\/(privacy|terms|contact|science|evidence|guide)\/*$/.exec(
-      path,
-    );
+    const notice =
+      /^\/(privacy|terms|contact|science|evidence|guide|about|engineering|releases)\/*$/.exec(
+        path,
+      );
     if (!notice) return;
     target.pathname = "/" + notice[1];
     const claim = source.searchParams.get("claim");

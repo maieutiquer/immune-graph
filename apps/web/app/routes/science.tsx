@@ -46,6 +46,25 @@ export default function Science() {
         from isolated cells alone cannot establish where an interaction happens
         in the body.
       </p>
+      <h2>From a paper to a drawing</h2>
+      <p>
+        In the <a href="/?step=2">capture scene</a>, a B cell takes up a
+        protein. <a href="/evidence?claim=C-003">Claim C-003</a> cites a human
+        cell culture experiment on uptake and processing. The abstract supports
+        that part of the drawing. It cannot tell us where the cells meet in a
+        lymph node.
+      </p>
+      <p>
+        The <a href="/?step=4&view=anatomy">anatomy view</a> needs separate
+        evidence. <a href="/evidence?claim=C-008">Claim C-008</a> cites images
+        of B cells gathering near a boundary in excised mouse lymph nodes. That
+        observation helps explain the choice of setting. Positions in the
+        illustration are schematic.
+      </p>
+      <p>
+        The <a href="/engineering">engineering case study</a> shows how the
+        atlas keeps these sources linked to their uses.
+      </p>
       <h2>Read the drawings</h2>
       <p>
         Network positions organise connections. Anatomy shows an example

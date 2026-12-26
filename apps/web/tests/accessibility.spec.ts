@@ -149,6 +149,7 @@ test("public notices are readable from the atlas without an account", async ({
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   for (const [label, path, heading] of [
+    ["About the creator", "/about", "About the creator"],
     ["Study guide", "/guide", "Immunology study guide"],
     ["Privacy", "/privacy", "Privacy Policy"],
     ["Cookie settings", "/privacy#storage", "Cookies and browser storage"],
@@ -166,7 +167,8 @@ test("public notices are readable from the atlas without an account", async ({
       page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
     await expect(page.locator("head title")).toHaveCount(1);
-    if (!path.includes("#"))
+    if (path === "/about") await expect(page).toHaveTitle(/Daniel Rodriguez/);
+    else if (!path.includes("#"))
       await expect(page).toHaveTitle(heading + " · Immune Routes");
     else await expect(page.locator("#storage")).toBeInViewport();
     expect(
@@ -372,4 +374,26 @@ test("study guide links open the corresponding atlas journeys", async ({
   );
   await expect(page).toHaveURL("/?journey=complement");
   await expect(page.locator("h1")).toHaveText("Complement");
+});
+
+test("readers can follow the engineering case study back to the saved step", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/about");
+  for (const title of ["Release history", "Engineering case study"]) {
+    await page.getByRole("link", { name: title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await audit(page, title);
+  }
+  await withAccountRefresh(page, () =>
+    page.getByRole("link", { name: "Open the detour" }).click(),
+  );
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL("/?journey=complement&step=4");
 });

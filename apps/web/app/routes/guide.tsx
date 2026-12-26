@@ -76,12 +76,10 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
             our <a href="/science">scientific standards</a>.
           </p>
           <p>
-            Daniel Rodriguez directs Immune Routes with AI assistance. Explore
-            the{" "}
-            <a href="https://github.com/maieutiquer/immune-routes#engineering-highlights">
-              engineering decisions and tests
-            </a>{" "}
-            behind the atlas.
+            <a href="/about">Daniel Rodriguez</a> directs Immune Routes with AI
+            assistance. Explore the{" "}
+            <a href="/engineering">engineering decisions and tests</a> behind
+            the atlas.
           </p>
         </section>
       </article>
