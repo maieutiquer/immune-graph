@@ -12,8 +12,10 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
 .canvas > .ir-playback {
   display: contents;
 }
-.canvas .ir-playback[data-phase] .viewport {
-  bottom: calc(var(--inset) + 124px);
+@media (min-width: 901px) {
+  .canvas .ir-playback[data-phase] .viewport {
+    bottom: calc(var(--inset) + 124px);
+  }
 }
 .canvas .ir-playback[data-phase="0"] {
   --light: #ffc475;
@@ -233,14 +235,11 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   }
 }
 @media (max-width: 900px) {
-  main:not(.expanded) .canvas:has(.playback-panel) {
-    height: clamp(484px, calc(70vw + 272px), 780px);
-  }
-  .canvas .ir-playback[data-phase] .viewport {
-    bottom: 202px;
-  }
   .canvas > .ir-playback > .playback-panel {
-    inset: auto var(--inset) 55px;
+    position: static;
+    grid-area: 3 / 1 / 4 / -1;
+    margin: 6px auto 8px;
+    width: min(100%, 640px);
     gap: 8px;
   }
   .canvas > .ir-playback > .playback-panel .explanation {
@@ -252,6 +251,10 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   .canvas > .ir-playback > .playback-panel .transport {
     width: min(100%, 420px);
     margin: 0;
+  }
+  .canvas .transport button {
+    height: 40px;
+    min-width: 40px;
   }
   .canvas .close-up {
     width: 62px;
@@ -391,17 +394,12 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
 }
 
 /* Leave room for the lesson itself when the phone turns sideways. */
-@media (max-width: 900px) {
-  .expanded .canvas:has(.playback-panel) {
-    min-height: 484px;
-  }
-}
 @media (min-width: 560px) and (max-width: 900px) and (max-height: 540px) {
-  .expanded .canvas:has(.playback-panel) {
-    min-height: 308px;
+  .expanded .canvas {
+    --drawing-height: 180px;
     --caption-width: clamp(256px, 40vw, 340px);
   }
-  .expanded .canvas:has(.playback-panel) .top-controls {
+  .expanded .canvas .top-controls {
     flex-direction: row;
     justify-content: space-between;
   }
@@ -409,11 +407,16 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
     max-width: 34%;
   }
   .expanded .canvas .ir-playback[data-phase] .viewport {
-    inset: 62px calc(var(--caption-width) + 24px) 55px 0;
+    margin-right: calc(var(--caption-width) + 8px);
   }
   .expanded .canvas > .ir-playback > .playback-panel {
-    inset: 62px var(--inset) 55px auto;
-    align-content: center;
+    grid-row: 2;
+    align-self: center;
     width: var(--caption-width);
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .expanded .canvas .transport button {
+    min-width: 28px;
   }
 }

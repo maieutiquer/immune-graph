@@ -1063,8 +1063,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 other scenes.
               </p>
               <p>
-                Pinch with two fingers or use the zoom buttons. Drag a zoomed
-                diagram to pan, and use Fit view to reset it.
+                Pinch on the diagram, use Ctrl and the mouse wheel, or choose
+                Zoom in. Once zoomed in, drag the diagram or select Pan controls
+                to reveal direction buttons. Select Pan controls again to return
+                to zoom. You can also use the arrow keys while a zoom control
+                has focus. Fit view resets the diagram.
               </p>
               <p>
                 Lines on the map link related topics. Select a labelled

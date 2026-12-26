@@ -16,9 +16,12 @@ test("sign-in and signup fit a narrow screen without horizontal scrolling", asyn
     await page.getByRole("button", { name, exact: true }).click();
     const dialog = page.getByRole("dialog", { name });
     await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
-    await expect(
-      dialog.getByRole("button", { name, exact: true }),
-    ).toBeEnabled();
+    const submit = dialog.getByRole("button", { name, exact: true });
+    await expect(submit).toBeEnabled();
+    expect((await submit.boundingBox())!.width).toBeCloseTo(
+      (await dialog.getByLabel("Email", { exact: true }).boundingBox())!.width,
+      0,
+    );
     expect(
       await dialog.evaluate(
         (el) =>
@@ -106,6 +109,91 @@ test("long cell names, icons and study commentary fit without motion", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test.describe("touch controls", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("expanded controls leave room for taps, panning and sources", async ({
+    page,
+  }) => {
+    await withAccountRefresh(page, () => page.goto("/"));
+    await page.getByTitle("Expand canvas").tap();
+    const canvas = page.locator(".canvas");
+    for (const width of [320, 375, 390, 430, 501, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await canvas.getByTitle("Zoom in").tap();
+      const drawing = canvas.locator(".diagram");
+      const before = (await drawing.boundingBox())!;
+      const pan = canvas.getByRole("button", { name: "Pan controls" });
+      await pan.tap();
+      await canvas.getByTitle("Pan right").tap();
+      expect((await drawing.boundingBox())!.x).toBeLessThan(before.x);
+      await pan.tap();
+      await canvas.getByTitle("Fit view").tap();
+      await expect(canvas.getByTitle("Reset zoom")).toHaveText("100%");
+      await canvas.getByRole("button", { name: "Diagram sources" }).tap();
+      await page.getByRole("button", { name: "Close", exact: true }).tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+    await canvas.getByTitle("Show journey").tap();
+    await expect(page.getByRole("complementary")).toBeVisible();
+  });
+
+  test("quiz, map, topic and study controls do not overlap", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const route of [
+      "/?step=5",
+      "/?map=all",
+      "/?topic=allograft",
+      "/?journey=organs",
+    ]) {
+      await withAccountRefresh(page, () => page.goto(route));
+      const canvas = page.locator(".canvas");
+      for (const width of [320, 390, 501, 844]) {
+        await page.setViewportSize({
+          width,
+          height: width === 844 ? 390 : 720,
+        });
+        const issues = await canvas.evaluate(async (el) => {
+          await document.fonts.ready;
+          const buttons = Array.from(el.querySelectorAll("button")).filter(
+            (b) => b.offsetWidth && !b.closest(".study-grid"),
+          );
+          return buttons
+            .filter((b) => {
+              const r = b.getBoundingClientRect();
+              return (
+                r.width < 24 ||
+                r.height < 24 ||
+                r.left < 0 ||
+                r.right > innerWidth ||
+                buttons.some((other) => {
+                  if (other === b) return false;
+                  const o = other.getBoundingClientRect();
+                  return (
+                    o.left < r.right &&
+                    o.right > r.left &&
+                    o.top < r.bottom &&
+                    o.bottom > r.top
+                  );
+                })
+              );
+            })
+            .map((b) => b.getAttribute("aria-label") || b.innerText);
+        });
+        expect(issues, route + " at " + width).toEqual([]);
+      }
+      await canvas.getByTitle("Expand canvas").tap();
+      await canvas.getByTitle("Zoom in").tap();
+      await expect(canvas.getByTitle("Show journey")).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(canvas.getByTitle("Fit view")).toBeInViewport({ ratio: 1 });
+    }
+  });
 });
 
 test("diagram sources are reachable on a phone and the expanded lesson fits in landscape", async ({

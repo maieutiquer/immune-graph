@@ -112,6 +112,9 @@ aside.atlas-panel {
   height: 19px;
   stroke-width: 2;
 }
+button.eyebrow {
+  min-height: 32px;
+}
 .progress button {
   height: 24px;
   flex: 1;
@@ -203,6 +206,11 @@ aside.atlas-panel {
 .topic-heading .evidence {
   margin: 0;
 }
+.topics button,
+.step-heading,
+.index-items {
+  overflow-wrap: anywhere;
+}
 .topics [data-artwork] {
   flex-shrink: 0;
 }
@@ -214,6 +222,9 @@ aside.atlas-panel {
   padding: 18px var(--pad) var(--pad);
 }
 dialog {
+  overscroll-behavior: contain;
+  scroll-padding-top: 80px;
+  overflow-wrap: anywhere;
   box-shadow: 0 24px 60px #01061055;
   scrollbar-width: thin;
 }
@@ -317,17 +328,6 @@ dialog::backdrop {
     flex-direction: column;
     overflow: visible;
   }
-  .canvas {
-    flex: none;
-    height: clamp(360px, calc(70vw + 110px), 620px);
-  }
-  .expanded .canvas {
-    height: calc(100dvh - var(--header));
-  }
-  .top-controls {
-    justify-content: center;
-    inset: 12px 8px auto;
-  }
   .switch {
     width: min(100%, 430px);
     padding: 3px;
@@ -340,17 +340,6 @@ dialog::backdrop {
   }
   .switch .lucide {
     width: 16px;
-  }
-  .zoom,
-  .expand {
-    bottom: 10px;
-    height: 36px;
-  }
-  .zoom {
-    left: var(--inset);
-  }
-  .expand {
-    width: 36px;
   }
   aside.atlas-panel {
     width: auto;
@@ -388,6 +377,15 @@ dialog::backdrop {
   }
 }
 @media (max-width: 390px) {
+  .progress:has(button:nth-child(6)) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .progress:has(button:nth-child(6)) span {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: right;
+  }
   .switch button {
     font-size: 12px;
     gap: 4px;
@@ -405,6 +403,19 @@ dialog::backdrop {
   }
   .journey-head {
     margin: 0 calc(-1 * var(--pad)) 16px;
+  }
+  button.eyebrow,
+  .journey-head .square,
+  .progress button {
+    min-height: 40px;
+  }
+  .journey-head .square {
+    width: 40px;
+  }
+  .tools > button,
+  .tools > div > button {
+    width: clamp(36px, 11vw, 44px);
+    height: 44px;
   }
   .cast-toggle {
     width: 44px;
