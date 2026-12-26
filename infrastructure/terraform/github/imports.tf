@@ -38,7 +38,8 @@ import {
   id       = "${local.repository}:${each.key}:${each.value}"
 }
 import {
-  for_each = local.release_variables
+  # The migration pin was added after initial adoption. Terraform creates it.
+  for_each = { for key, v in local.release_variables : key => v if v.name != "GCP_MIGRATION_SECRET_VERSION" }
   to       = github_actions_environment_variable.release[each.key]
   id       = "${local.repository}:${each.key}"
 }

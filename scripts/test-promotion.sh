@@ -154,10 +154,11 @@ TF
 chmod +x gh terraform node curl
 export PATH="$work:$PATH"
 # Run the actual Cloud Run client with fake HTTP and the same main guard.
-for scenario in update retry stale wrong-secret wrong-role wrong-command failed wrong-result; do
-  CASE="$scenario" BOOTSTRAP=false ROLLBACK=false TF_VAR_project_id=immune-routes-staging-example \
-    EXPECTED_DIGEST="${TF_VAR_image##*@}" \
-    TF_VAR_image="us-central1-docker.pkg.dev/immune-routes-staging-example/immune-routes/immune-routes@${TF_VAR_image##*@}" \
+digest=${TF_VAR_image##*@}
+for scenario in update retry stale wrong-secret wrong-pin wrong-role wrong-command failed wrong-result; do
+  CASE="$scenario" MIGRATION_SECRET_VERSION=1 BOOTSTRAP=false ROLLBACK=false TF_VAR_project_id=immune-routes-staging-example \
+    EXPECTED_DIGEST="$digest" \
+    TF_VAR_image="us-central1-docker.pkg.dev/immune-routes-staging-example/immune-routes/immune-routes@$digest" \
     "$real_node" --input-type=module <<'JS'
 import assert from "node:assert/strict";
 const {CASE, TF_VAR_image:image, TF_VAR_project_id:project}=process.env;
@@ -171,27 +172,41 @@ const container={
 const task={
   containers:[container],maxRetries:0,
   serviceAccount:CASE==="wrong-role"?"web":"immune-routes-migrate@"+project+".iam.gserviceaccount.com",
-  volumes:[{name:"migration",secret:{secret:"immune-routes-migration-url",items:[{path:"url",version:CASE==="wrong-secret"?"latest":"1"}]}}],
+  volumes:[{name:"migration",secret:{secret:"immune-routes-migration-url",items:[{path:"url",version:CASE==="wrong-secret"?"latest":CASE==="wrong-pin"?"2":"1"}]}}],
 };
 const config={name:job,etag:"before",terminalCondition:{state:"CONDITION_SUCCEEDED"},template:{taskCount:1,template:task}};
 const calls=[];
+let pending;
+function complete(result){
+  if(!["failed","update"].includes(CASE))return Response.json(result);
+  pending=result;
+  return Response.json({name:result.name});
+}
 globalThis.fetch=async (url,options)=>{
   const method=options.method;
+  if(pending){
+    assert.equal(method,"GET");
+    assert.equal(url,"https://run.googleapis.com/v2/"+pending.name);
+    calls.push("poll");
+    const result=pending;
+    pending=undefined;
+    return Response.json(result);
+  }
   calls.push(method);
   assert.equal(url,"https://run.googleapis.com/v2/"+job+(method==="POST"?":run":""));
   if(method==="GET")return Response.json(config);
   const body=JSON.parse(options.body);
-  const operation={name:location+"/operations/example",done:true};
+  const operation={name:location+"/operations/"+method,done:true};
   if(method==="PATCH"){
     container.image=image;
     assert.deepEqual(body,config);
     config.etag="after";
-    return Response.json({...operation,response:config});
+    return complete({...operation,response:config});
   }
   assert.deepEqual(body,{etag:config.etag});
   assert.equal(container.image,image);
-  if(CASE==="failed")return Response.json({...operation,error:{message:"private"}});
-  return Response.json({...operation,response:{name:job+"/executions/one",succeededCount:1,taskCount:1,
+  if(CASE==="failed")return complete({...operation,error:{message:"private"}});
+  return complete({...operation,response:{name:job+"/executions/one",succeededCount:1,taskCount:1,
     template:{containers:[{image:CASE==="wrong-result"?"other":image}]},conditions:[{type:"Completed",state:"CONDITION_SUCCEEDED"}]}});
 };
 const diagnostics=[];
@@ -200,7 +215,7 @@ await import(process.env.GITHUB_WORKSPACE+"/scripts/migrate-release.mjs");
 assert.ok(!diagnostics.join("").includes("private"));
 const success=["retry","update"].includes(CASE);
 assert.equal(process.exitCode??0,success?0:1);
-assert.deepEqual(calls,CASE==="retry"?["GET","POST"]:["update","failed","wrong-result"].includes(CASE)?["GET","PATCH","GET","POST"]:["GET"]);
+assert.deepEqual(calls,CASE==="retry"?["GET","POST"]:["update","failed"].includes(CASE)?["GET","PATCH","poll","GET","POST","poll"]:CASE==="wrong-result"?["GET","PATCH","GET","POST"]:["GET"]);
 process.exitCode=0;
 JS
 done

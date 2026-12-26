@@ -43,6 +43,7 @@ variables {
       project_number              = "11111111111"
       region                      = "us-central1"
       auth_secret_version         = 11
+      migration_secret_version    = 14
       database_secret_version     = 12
       google_oauth_secret_version = 13
     }
@@ -51,6 +52,7 @@ variables {
       project_number              = "222222222222"
       region                      = "us-central1"
       auth_secret_version         = 21
+      migration_secret_version    = 24
       database_secret_version     = 22
       google_oauth_secret_version = 23
     }
@@ -120,7 +122,8 @@ run "preserve_release_controls" {
   }
   assert {
     condition = (
-      length(github_actions_environment_variable.release) == 18 &&
+      length(github_actions_environment_variable.release) == 20 &&
+      github_actions_environment_variable.release["production:GCP_MIGRATION_SECRET_VERSION"].value == "24" &&
       github_actions_environment_variable.release["staging:GCP_STATE_BUCKET"].value == "immune-routes-tfstate-11111111111" &&
       github_actions_environment_variable.release["staging:GCP_DEPLOY_SERVICE_ACCOUNT"].value == "immune-routes-deploy@immune-routes-staging-abcde.iam.gserviceaccount.com" &&
       github_actions_environment_variable.release["production:GCP_WORKLOAD_IDENTITY_PROVIDER"].value == "projects/222222222222/locations/global/workloadIdentityPools/immune-routes-github/providers/production" &&

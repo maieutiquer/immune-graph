@@ -258,6 +258,7 @@ jobs:
         id: apply
         working-directory: infrastructure/terraform/service
         env:
+          MIGRATION_SECRET_VERSION: ${{ vars.GCP_MIGRATION_SECRET_VERSION }}
           TF_IN_AUTOMATION: '1'
           REHEARSED_REVISION: ${{ needs.rehearse.outputs.revision }}
           INFERRED_SOURCE: ${{ needs.rehearse.outputs.inferred }}
