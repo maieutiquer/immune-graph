@@ -91,29 +91,48 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
     },
   );
   await t.test(
-    "legacy databases must pass the same grant checks before timeout adoption",
+    "migration sets only standard timeouts and rejects stale pool connections",
     async () => {
       await operator.query("ALTER ROLE immune_routes_app RESET ALL");
-      const legacy = new Client({ connectionString: runtime.href });
-      await legacy.connect();
+      const stale = new Client({ connectionString: runtime.href });
+      await stale.connect();
       try {
-        assert.equal(await databaseReady(legacy), true);
+        const readyAsOwner = () => databaseReady(operator, "immune_routes_app");
+        assert.equal(await readyAsOwner(), false);
+        assert.equal(await databaseReady(stale), false);
         await operator.query("GRANT TRUNCATE ON passkey TO immune_routes_app");
         try {
-          assert.equal(await databaseReady(legacy), false);
+          migrate(/runtime permissions or schema/);
+          assert.equal(await readyAsOwner(), false);
         } finally {
           await operator.query(
             "REVOKE TRUNCATE ON passkey FROM immune_routes_app",
           );
         }
         migrate();
-        // This backend predates adoption. Its caller deadlines are still unset.
-        assert.equal(await databaseReady(legacy), false);
+        const defaults = await operator.query(
+          "SELECT unnest(rolconfig) AS setting FROM pg_roles WHERE rolname='immune_routes_app' ORDER BY setting",
+        );
+        assert.deepEqual(defaults.rows, [
+          { setting: "idle_in_transaction_session_timeout=15s" },
+          { setting: "lock_timeout=4s" },
+          { setting: "statement_timeout=8s" },
+        ]);
+        assert.equal(await readyAsOwner(), true);
+        assert.equal(await databaseReady(stale), false);
         assert.equal(await databaseReady(app), true);
-        await operator.query("ALTER ROLE immune_routes_app RESET lock_timeout");
-        assert.equal(await databaseReady(app), false);
+        for (const setting of [
+          "statement_timeout",
+          "lock_timeout",
+          "idle_in_transaction_session_timeout",
+        ]) {
+          await operator.query("ALTER ROLE immune_routes_app RESET " + setting);
+          assert.equal(await readyAsOwner(), false, setting);
+          assert.equal(await databaseReady(app), false, setting);
+          migrate();
+        }
       } finally {
-        await legacy.end();
+        await stale.end();
         migrate();
       }
     },

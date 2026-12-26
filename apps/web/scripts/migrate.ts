@@ -167,10 +167,6 @@ async function migrate() {
       await client.query(
         `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
       );
-      // Adoption and all three defaults become visible together at commit.
-      await client.query(
-        `ALTER ROLE ${role} SET immune_routes.timeout_policy = 'v1'`,
-      );
       // Database-specific role settings supersede global role defaults.
       // Refuse conflicting overrides rather than changing them implicitly.
       const overrides = await client.query(

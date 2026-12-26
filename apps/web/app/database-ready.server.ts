@@ -24,23 +24,15 @@ export async function databaseReady(client: Client | Pool, role?: string) {
   const result = await client.query<{ valid: boolean }>(
     `
     SELECT current_setting('server_version_num')::integer / 10000 = 19
-      -- Automatic deployments may precede the operator migration. Only skip
-      -- timeout validation for a legacy role. Always check schema and grants.
-      AND (
-        ($1::name IS NULL AND NOT EXISTS (
-          SELECT FROM unnest(r.rolconfig) AS setting
-          WHERE split_part(setting, '=', 1) = 'immune_routes.timeout_policy'
-        ))
-        OR (
-          r.rolconfig @> ARRAY['immune_routes.timeout_policy=v1',
-            'statement_timeout=8s', 'lock_timeout=4s', 'idle_in_transaction_session_timeout=15s']
-          AND ($1::name IS NOT NULL OR (
-            current_setting('statement_timeout')::interval = interval '8 seconds'
-            AND current_setting('lock_timeout')::interval = interval '4 seconds'
-            AND current_setting('idle_in_transaction_session_timeout')::interval = interval '15 seconds'
-          ))
-        )
-      )
+      -- The owner verifies the target login's defaults, not its own session.
+      -- Runtime probes also reject pooled backends that still use old settings.
+      AND r.rolconfig @> ARRAY[
+        'statement_timeout=8s', 'lock_timeout=4s', 'idle_in_transaction_session_timeout=15s']
+      AND ($1::name IS NOT NULL OR (
+        current_setting('statement_timeout')::interval = interval '8 seconds'
+        AND current_setting('lock_timeout')::interval = interval '4 seconds'
+        AND current_setting('idle_in_transaction_session_timeout')::interval = interval '15 seconds'
+      ))
       AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb
         OR r.rolbypassrls OR r.rolreplication)
       AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid)
