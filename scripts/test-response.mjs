@@ -18,9 +18,11 @@ export async function testResponses(origin, host, name) {
    * @param {string} path
    * @param {number} status
    * @param {Record<string, string>} [extraHeaders]
+   * @param {string} [method]
    */
-  const request = async (path, status, extraHeaders) => {
+  const request = async (path, status, extraHeaders, method = "GET") => {
     const response = await fetch(origin + path, {
+      method,
       // The next environment reuses the loopback port after stopping this
       // container. Never carry a pooled socket across that boundary.
       headers: { Connection: "close", ...extraHeaders },
@@ -119,8 +121,12 @@ export async function testResponses(origin, host, name) {
     "If-Match": '"no-match"',
   });
   assert.equal(await condition.text(), "");
-  const missing = await request("/missing", 404);
-  await missing.body?.cancel();
+  const missingIds = [];
+  for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+    const missing = await request("/missing", 404, undefined, method);
+    missingIds.push(missing.headers.get("x-request-id"));
+    await missing.body?.cancel();
+  }
   for (const metadata of [
     { "Sec-Fetch-Site": "same-site" },
     { "Sec-Fetch-Site": "cross-site" },
@@ -200,11 +206,8 @@ export async function testResponses(origin, host, name) {
   }
   const logs = spawnSync("docker", ["logs", name], { encoding: "utf8" });
   assert.equal(logs.status, 0);
-  const missingId = missing.headers.get("x-request-id");
-  assert.ok(
-    missingId && !logs.stderr.includes(missingId),
-    "404 triggered an incident",
-  );
+  for (const id of missingIds)
+    assert.ok(id && !logs.stderr.includes(id), "404 triggered an incident");
   assert.ok(
     !logs.stdout.includes(marker) && !logs.stderr.includes(marker),
     "The application logged query parameters",
