@@ -8,6 +8,7 @@ import {
 
 import BCell from "./artwork/BCell.js";
 import HelperTCell from "./artwork/HelperTCell.js";
+import { emblems } from "./artwork/Kinds.js";
 import {
   BCellReceptor,
   MHCII,
@@ -58,6 +59,22 @@ export function ArtworkProvider({ children }: { children: ReactNode }) {
               <Shape />
             </symbol>
           ))}
+          {Object.entries(emblems).map(([kind, drawing]) => (
+            <symbol
+              key={kind}
+              id={prefix + "-kind-" + kind}
+              viewBox="0 0 48 48"
+            >
+              <g
+                fill="none"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                {drawing}
+              </g>
+            </symbol>
+          ))}
         </defs>
       </svg>
       {children}
@@ -90,6 +107,25 @@ export function Artwork({ name, size, ...props }: ArtworkProps) {
       {...props}
     >
       <use href={"#" + prefix + "-" + name} width="100%" height="100%" />
+    </svg>
+  );
+}
+
+// The adjacent kind or title identifies the topic even without this decoration.
+export function KindIcon({ kind }: { kind: string }) {
+  const prefix = useContext(Namespace);
+  if (!prefix) throw new Error("KindIcon must be inside an ArtworkProvider");
+  const name = Object.hasOwn(emblems, kind) ? kind : "Concept";
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      className="kind-icon"
+      data-artwork={name}
+      width="40"
+      height="40"
+    >
+      <use href={"#" + prefix + "-kind-" + name} width="100%" height="100%" />
     </svg>
   );
 }

@@ -81,3 +81,28 @@ test("the longest filename in cast chat wraps on a phone", async ({ page }) => {
     ),
   ).toBe(true);
 });
+
+test("long cell names, icons and study commentary fit without motion", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () =>
+    page.goto("/?journey=dendritic-specialists"),
+  );
+  const grid = page.getByRole("region", { name: "Journey overview" });
+  await grid
+    .getByRole("button", { name: /Type 2 conventional dendritic cell/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Type 2 conventional dendritic cell" }),
+  ).toBeVisible();
+  await expect(grid.locator("[aria-current] .kind-icon")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(page.getByRole("figure")).toContainText("seating plan");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

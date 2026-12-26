@@ -1,4 +1,5 @@
 import type { Entry } from "@repo/knowledge-base";
+import { KindIcon } from "@repo/visualisations/Artwork";
 import {
   ArrowRight,
   BookOpen,
@@ -50,12 +51,13 @@ export function StudyMap({
                   <small>{entry.kind}</small>
                   <b>{entry.title}</b>
                 </span>
+                <KindIcon kind={entry.kind} />
               </button>
             );
           })}
         </div>
         <p>
-          <BookOpen /> Numbers show reading order. Select a topic to explore.
+          <BookOpen /> Numbers show reading order. Icons represent topic types.
         </p>
       </div>
     </section>

@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { scripts, type Speaker } from "./cast-scripts";
 import { Dialog } from "./Controls";
-import { margins } from "./margins";
+import { marginLines } from "./margins";
 
 import "./cast.css";
 
@@ -352,6 +352,8 @@ function CommentaryToggle({ enabled, toggle }: Commentary) {
   );
 }
 
+const margins = new Map(marginLines);
+
 export function StudyAside({
   topic,
   ...commentary
@@ -361,7 +363,9 @@ export function StudyAside({
   return (
     <>
       <CommentaryToggle {...commentary} />
-      {commentary.enabled && <Message from="atlas" prop="none" line={line} />}
+      {commentary.enabled && (
+        <Message key={topic} from="atlas" prop="none" line={line} />
+      )}
     </>
   );
 }
