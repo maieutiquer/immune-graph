@@ -49,6 +49,15 @@ export async function testResponses(origin, host, name, analytics) {
     return response;
   };
 
+  const operator = await (await request("/contact", 200)).text();
+  if (host) {
+    assert.match(operator, /Example Operator/);
+    assert.match(operator, /href="mailto:support@example.org"/);
+  } else {
+    assert.match(operator, /Private email address pending/);
+    assert.doesNotMatch(operator, /mailto:/);
+  }
+
   const policy = await request("/.well-known/security.txt", 200);
   assert.match(
     policy.headers.get("content-type") ?? "",

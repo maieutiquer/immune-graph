@@ -1,3 +1,21 @@
+variable "public_operator_details" {
+  description = "Optional public contact page text. Only publish approved business details."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "public_contact_email" {
+  description = "Optional monitored public support and privacy mailbox."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = var.public_contact_email == "" || can(regex("^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$", var.public_contact_email))
+    error_message = "Use one public mailbox without display names or parameters."
+  }
+}
+
 variable "posthog_project_token" {
   description = "Optional browser-public PostHog token. Never use a personal API key."
   type        = string
@@ -170,6 +188,17 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name  = "GOOGLE_CLOUD_PROJECT"
         value = var.project_id
+      }
+
+      dynamic "env" {
+        for_each = { for key, value in {
+          PUBLIC_OPERATOR_DETAILS = var.public_operator_details
+          PUBLIC_CONTACT_EMAIL    = var.public_contact_email
+        } : key => value if value != "" }
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       dynamic "env" {

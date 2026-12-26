@@ -108,3 +108,33 @@ test("usage is opt-in, bounded and independent of quiz results and delivery", as
   await expect(share).not.toBeChecked();
   expect(events).toHaveLength(7);
 });
+
+test("cookie settings share the Help preference without tracking notice views", async ({
+  page,
+}) => {
+  const events: string[] = [];
+  await page.context().route("https://us.i.posthog.com/**", async (route) => {
+    events.push(route.request().postDataJSON().event);
+    await route.abort();
+  });
+  const share = page.getByRole("switch", { name: "Share usage data" });
+  await page.goto("/privacy#storage");
+  await expect(share).not.toBeChecked();
+  await share.click();
+  await expect(share).toBeChecked();
+  await page.reload();
+  await expect(share).toBeChecked();
+  expect(events).toEqual([]);
+  const atlas = await page.context().newPage();
+  await withAccountRefresh(atlas, () => atlas.goto("/"));
+  await atlas.getByRole("button", { name: "Help and about" }).click();
+  const helpShare = atlas.getByRole("switch", { name: "Share usage data" });
+  await expect(helpShare).toBeChecked();
+  await expect.poll(() => events).toEqual(["atlas_opened"]);
+  await share.click();
+  await expect(helpShare).not.toBeChecked();
+  await atlas.keyboard.press("Escape");
+  await atlas.getByRole("button", { name: "Next step" }).click();
+  await atlas.close();
+  expect(events).toEqual(["atlas_opened"]);
+});

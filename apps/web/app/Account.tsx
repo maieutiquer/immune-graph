@@ -260,6 +260,11 @@ function Credentials({
           ? "Save your place and keep cast commentary on or off across devices."
           : "Save your place across devices."}
       </p>
+      <p className="text-caption text-muted-foreground [&_a]:text-primary [&_a]:underline">
+        Read our <a href="/privacy">Privacy Policy</a> and{" "}
+        <a href="/terms">Terms of Service</a> before signing in or creating an
+        account.
+      </p>
       {account.google && (
         <Button variant="outline" onClick={social} disabled={busy}>
           <span aria-hidden="true" className="text-[19px] font-[750]">
@@ -461,11 +466,14 @@ function AccountPrivacy() {
         sign-in and Resend delivers email codes.
       </p>
       <p>
-        To delete your account, contact the site operator privately. The
-        operator verifies ownership and deletes the account manually. Never send
-        a password or code. We keep seven daily encrypted backups locally and in
-        iCloud. Earlier copies may remain until they rotate out. Separate
-        upgrade backups may last longer.
+        For deletion, see{" "}
+        <a className="text-primary underline" href="/contact#privacy">
+          private contact options
+        </a>
+        . The operator verifies ownership and deletes the account manually.
+        Never send a password or code. We keep seven daily encrypted backups
+        locally and in iCloud. Earlier copies may remain until they rotate out.
+        Separate upgrade backups may last longer.
       </p>
     </details>
   );

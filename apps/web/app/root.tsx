@@ -20,13 +20,16 @@ import "./sites.css";
 import "./mechanisms.css";
 import "./explore.css";
 
+export function meta() {
+  return [{ title: "Immune Routes — Interactive immune atlas" }];
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Immune Routes — Interactive immune atlas</title>
         <link rel="icon" type="image/svg+xml" href="/mark.svg" />
         <meta
           name="description"
