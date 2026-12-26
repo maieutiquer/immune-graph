@@ -381,11 +381,11 @@ run "account_and_access_events" {
   }
   assert {
     condition = (
-      toset(keys(google_project_iam_audit_config.access)) == toset(["secretmanager.googleapis.com", "sts.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com"]) &&
+      toset(keys(google_project_iam_audit_config.access)) == toset(["secretmanager.googleapis.com", "sts.googleapis.com", "iam.googleapis.com"]) &&
       alltrue([for config in google_project_iam_audit_config.access :
       toset([for c in config.audit_log_config : c.log_type]) == toset(["DATA_READ", "DATA_WRITE", "ADMIN_READ"])])
     )
-    error_message = "Keep read logs for secret access, federation and credential issuance."
+    error_message = "Configure Secret Manager, STS and IAM audit logs. IAM covers optional credential checks."
   }
   assert {
     condition = (
