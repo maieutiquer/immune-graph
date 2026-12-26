@@ -79,12 +79,6 @@
 .canvas[data-paused="true"] .diagram * {
   animation-play-state: paused !important;
 }
-.drawing-loading {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
 .diagram[data-closeup="true"] {
   scale: 1.1;
 }
