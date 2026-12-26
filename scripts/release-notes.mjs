@@ -42,7 +42,7 @@ function changes(base, head) {
     "--",
     "changes",
   );
-  for (const path of paths.split("\0").filter(Boolean)) {
+  for (const path of paths.split("\0").filter(Boolean).sort()) {
     const match = /^changes\/[a-z0-9]+(?:-[a-z0-9]+)*\.([a-z]+)\.md$/.exec(
       path,
     );
@@ -66,7 +66,12 @@ function changes(base, head) {
       );
     }
     // Render reviewed prose literally in Markdown, including in Actions summaries.
-    group.push(note.replace(/[\\`*_{}[\]()<>#|~!&]/g, "\\$&"));
+    group.push(
+      note
+        .replace(/[\\`*_{}[\]()<>#|~!&]/g, "\\$&")
+        .replace(/^([-+])/, "\\$1")
+        .replace(/^(\d+)\./, "$1\\."),
+    );
   }
   return groups;
 }

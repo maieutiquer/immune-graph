@@ -16,7 +16,7 @@ Describe each visible change once per PR in a new `changes/<unique-slug>.<catego
 - CI requires an entry in a PR containing `feat`, `fix` or `perf`. For an internal change, put `Release-note: none` in a separate footer paragraph of that commit. Breaking changes always require a `.breaking.md` entry. Reviewers check that the notes cover the whole PR.
 - Keep entries in Git. Edit or delete a pending entry when the underlying change is corrected or reverted before production. Editing a shipped entry republishes it. For a revert after release, add a new entry explaining the user impact. Deletions alone produce no notes.
 
-Run these from the root after committing. The first command checks the branch against its common ancestor with main. The second prints Markdown between two commits, oldest first. Use the full serving and candidate SHAs from Deploy to reproduce the entries for any release.
+Run these from the root after committing. The first command checks the branch against its common ancestor with main. Pass the older commit first to the second command. It groups notes by category and sorts each group by filename. Use the full serving and candidate SHAs from Deploy to reproduce the entries for any release.
 
 ```sh
 pnpm run check:commits origin/main
