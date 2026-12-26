@@ -10,7 +10,7 @@ await test("CI, Docker and developer tool versions agree", () => {
   const dockerfile = readFileSync("Dockerfile", "utf8");
   assert.ok(
     aligned(dockerfile, pkg),
-    "Update packageManager and the pnpm image together",
+    "Run pnpm run sync:pnpm after updating the pnpm image",
   );
   const node = execFileSync("bash", ["scripts/node-version.sh"], {
     encoding: "utf8",
