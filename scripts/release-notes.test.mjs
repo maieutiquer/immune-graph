@@ -124,3 +124,38 @@ await test("reject invalid entries and links", (t) => {
   commit("chore: invalid");
   assert.throws(() => run("check", base), /category/);
 });
+
+await test("edits republish in filename order, but replacing a shipped entry with a link fails", (t) => {
+  const { cwd, commit, run, base } = repository(t);
+  const shipped = join(cwd, "changes/zoom.added.md");
+  writeFileSync(shipped, "Original.");
+  const serving = commit("feat: zoom");
+  writeFileSync(shipped, "- Corrected.");
+  writeFileSync(join(cwd, "changes/atlas.added.md"), "1. New.");
+  writeFileSync(join(cwd, "changes/view.added.md"), "---");
+  commit("docs: correct notes");
+  assert.equal(
+    run("notes", serving),
+    "### Added\n\n- 1\\. New.\n- \\---\n- \\- Corrected.\n",
+  );
+  rmSync(shipped);
+  symlinkSync("atlas.added.md", shipped);
+  commit("chore: replace a note");
+  assert.throws(() => run("notes", serving), /regular file/);
+  assert.throws(() => run("notes", base, "HEAD", "extra"), /Usage/);
+  assert.throws(() => run("notes", "--help"), /rev-parse/);
+});
+
+await test("a CRLF internal footer is accepted", (t) => {
+  const { git, run, base } = repository(t);
+  git(
+    "commit",
+    "-q",
+    "--allow-empty",
+    "--cleanup=verbatim",
+    "-m",
+    "fix: internal\r\n\r\nRelease-note: none\r\n",
+  );
+  assert.match(git("show", "-s", "--format=%B"), /\r\n/);
+  run("check", base);
+});
