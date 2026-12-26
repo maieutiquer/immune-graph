@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 import { withAccountRefresh } from "./account-refresh";
+import { createAccount } from "./create-account";
 
 test.skip(
   process.env.TEST_DATABASE !== "1",
@@ -14,27 +15,6 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 test.describe.configure({ retries: 0 });
 
 const endpoint = "/api/account";
-
-async function createAccount(page: Page, name: string) {
-  const credentials = {
-    email: `${randomUUID()}@example.com`,
-    password: `Atlas demo! ${randomUUID()}`,
-  };
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Sign in" })
-    .getByRole("button", { name: "Create account" })
-    .click();
-  const form = page.getByRole("dialog", { name: "Create account" });
-  await form.getByLabel("Name", { exact: true }).fill(name);
-  await form.getByLabel("Email", { exact: true }).fill(credentials.email);
-  await form.getByLabel("Password", { exact: true }).fill(credentials.password);
-  await form.getByRole("button", { name: "Create account" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Your account" }),
-  ).toBeVisible();
-  return credentials;
-}
 
 async function readAccount(page: Page) {
   const response = await page.request.get(endpoint);
@@ -219,6 +199,8 @@ test("the account switch and lesson bubble share one private preference across s
   baseURL,
 }) => {
   await page.goto("/?step=3");
+  const guest = page.getByRole("button", { name: "Cast commentary" });
+  await guest.click();
   const credentials = await createAccount(page, "Robin");
   const setting = page.getByRole("switch", { name: "Cast commentary" });
   await expect(setting).toBeChecked();
@@ -291,6 +273,11 @@ test("the account switch and lesson bubble share one private preference across s
     page.getByRole("button", { name: "Account", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("figure")).toContainText("Peptide");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(guest).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(guest).toHaveAttribute("aria-pressed", "false");
 });
 
 test("rechecking the session keeps a reply until a confirmed mute", async ({

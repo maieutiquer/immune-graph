@@ -25,6 +25,7 @@
         "BETTER_AUTH_SECRET",
         "GOOGLE_OAUTH_JSON",
         "PASSKEYS_ENABLED",
+        "COMMENTARY_ENABLED",
         "TEST_DATABASE"
       ]
     },
@@ -44,6 +45,7 @@
         "BETTER_AUTH_SECRET",
         "GOOGLE_OAUTH_JSON",
         "PASSKEYS_ENABLED",
+        "COMMENTARY_ENABLED",
         "TEST_DATABASE"
       ]
     },

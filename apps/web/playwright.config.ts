@@ -13,9 +13,11 @@ const port =
   "4173";
 const baseURL = "http://localhost:" + port;
 
+const commentaryOff = process.env.COMMENTARY_ENABLED === "false";
+
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "**/*.spec.ts",
+  testMatch: commentaryOff ? "**/commentary.off.ts" : "**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   failOnFlakyTests: !!process.env.CI,
@@ -31,7 +33,7 @@ export default defineConfig({
       name: "chrome",
       use: { channel: "chrome", viewport: { width: 1280, height: 720 } },
     },
-    ...(process.env.CI
+    ...(process.env.CI && !commentaryOff
       ? [
           {
             name: "firefox",

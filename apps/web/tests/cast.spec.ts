@@ -216,3 +216,50 @@ test("mute also hides silent cameos in evidence, account and expanded canvas", a
     await restore.click();
   }
 });
+
+test("guest commentary survives reloads without changing shared links", async ({
+  page,
+}) => {
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  const dialogue = page.getByRole("figure", { name: "Fictional dialogue" });
+  await withAccountRefresh(page, () => page.goto("/?step=3"));
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await withAccountRefresh(page, () => page.reload());
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(dialogue).toHaveCount(0);
+  await expect(page).toHaveURL("/?step=3");
+  await expect(
+    page.getByText(/The B cell breaks the captured protein/),
+  ).toBeVisible();
+
+  await withAccountRefresh(page, () => page.goto("/missing"));
+  await expect(page.getByText("Ask Atlas what happened")).toHaveCount(0);
+  await withAccountRefresh(page, () =>
+    page.goto("/?journey=inflammation&step=3"),
+  );
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await withAccountRefresh(page, () => page.reload());
+  await expect(dialogue).toContainText(
+    "This meeting could have been a cytokine.",
+  );
+});
+
+test("guests can still mute commentary with storage blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    });
+  });
+  await withAccountRefresh(page, () => page.goto("/"));
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});

@@ -22,6 +22,7 @@ import {
   type PasskeyLabel,
 } from "./account-data";
 import { Dialog } from "./Controls";
+import { readGuestCommentary, saveGuestCommentary } from "./guest-commentary";
 import {
   type AtlasState,
   journeyStep,
@@ -32,6 +33,7 @@ import {
 
 type Props = {
   enabled: boolean;
+  commentaryAvailable: boolean;
   open: boolean;
   show: () => void;
   close: () => void;
@@ -129,7 +131,7 @@ async function request(
   return response;
 }
 
-async function getAccount(
+export async function getAccount(
   signal: AbortSignal,
   save?: object,
   sessionTag?: string,
@@ -179,6 +181,7 @@ function PasswordField({ mode }: { mode: Form }) {
 }
 
 function Credentials({
+  commentaryAvailable,
   mode,
   account,
   busy,
@@ -189,6 +192,7 @@ function Credentials({
   social,
   switchForm,
 }: {
+  commentaryAvailable: boolean;
   mode: Form;
   account: AccountData;
   busy: boolean;
@@ -207,7 +211,9 @@ function Credentials({
   const introduction = (
     <>
       <p className="account-intro">
-        Save your place and keep cast commentary on or off across devices.
+        {commentaryAvailable
+          ? "Save your place and keep cast commentary on or off across devices."
+          : "Save your place across devices."}
       </p>
       {account.google && (
         <button className="google-login" onClick={social} disabled={busy}>
@@ -371,11 +377,12 @@ function AccountPrivacy() {
     <details>
       <summary>Account privacy and deletion</summary>
       <p>
-        You can explore without an account. We store your name, email, sign-in
-        details, cast commentary preference and any bookmark you save. Depending
-        on how you sign in, this includes a password hash, Google account ID and
-        profile image URL, or passkey public keys and device details. Older
-        accounts may still have Google sign-in tokens.
+        Guest commentary choices stay in this browser. For accounts, we store
+        your name, email, sign-in details, cast commentary preference and any
+        bookmark you save. Depending on how you sign in, this includes a
+        password hash, Google account ID and profile image URL, or passkey
+        public keys and device details. Older accounts may still have Google
+        sign-in tokens.
       </p>
       <p>
         A cookie keeps you signed in. Sessions may include your browser and
@@ -471,6 +478,7 @@ function Passkeys({
 
 export function useAccount({
   enabled,
+  commentaryAvailable,
   open,
   show,
   close,
@@ -484,9 +492,12 @@ export function useAccount({
   // Keep the last confirmed presentation while rechecking the cookie. The
   // profile itself is cleared immediately, even when the network is down.
   const guestCommentary = useRef(true);
-  const [commentaryEnabled, setCommentaryEnabled] = useState<
-    boolean | undefined
-  >(enabled ? undefined : true);
+  const [commentaryEnabled, setCommentaryEnabled] = useState<boolean>();
+  useEffect(() => {
+    if (!commentaryAvailable) return;
+    guestCommentary.current = readGuestCommentary();
+    if (!enabled) setCommentaryEnabled(guestCommentary.current);
+  }, [enabled, commentaryAvailable]);
   const [pendingCommentary, setPendingCommentary] = useState<boolean>();
   const [commentaryError, setCommentaryError] = useState("");
   const savingCommentary = useRef<Promise<void> | null>(null);
@@ -815,7 +826,10 @@ export function useAccount({
         setCommentaryError(
           "Accounts are unavailable. This change only applies here.",
         );
-      else guestCommentary.current = commentary;
+      else {
+        guestCommentary.current = commentary;
+        saveGuestCommentary(commentary);
+      }
       setCommentaryEnabled(commentary);
       return;
     }
@@ -869,9 +883,11 @@ export function useAccount({
 
   // Mute immediately. Wait for confirmation before offering replies.
   const showCommentary =
-    commentaryEnabled === true && pendingCommentary !== false;
+    commentaryAvailable &&
+    commentaryEnabled === true &&
+    pendingCommentary !== false;
   const commentary =
-    commentaryEnabled === undefined
+    !commentaryAvailable || commentaryEnabled === undefined
       ? null
       : {
           enabled: showCommentary,
@@ -923,22 +939,24 @@ export function useAccount({
                     <small>{user.email}</small>
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="step-link commentary-setting"
-                  role="switch"
-                  aria-label="Cast commentary"
-                  aria-checked={pendingCommentary ?? commentaryEnabled}
-                  disabled={busy}
-                  onClick={toggleCommentary}
-                >
-                  <MessageCircleMore />
-                  <span>
-                    <strong>Cast commentary</strong>
-                    <small>Jokes and replies across all your devices</small>
-                  </span>
-                  <span className="switch-track" aria-hidden="true" />
-                </button>
+                {commentaryAvailable && (
+                  <button
+                    type="button"
+                    className="step-link commentary-setting"
+                    role="switch"
+                    aria-label="Cast commentary"
+                    aria-checked={pendingCommentary ?? commentaryEnabled}
+                    disabled={busy}
+                    onClick={toggleCommentary}
+                  >
+                    <MessageCircleMore />
+                    <span>
+                      <strong>Cast commentary</strong>
+                      <small>Jokes and replies across all your devices</small>
+                    </span>
+                    <span className="switch-track" aria-hidden="true" />
+                  </button>
+                )}
                 <h3>Private bookmark</h3>
                 {bookmark ? (
                   <button
@@ -998,6 +1016,7 @@ export function useAccount({
               </>
             ) : (
               <Credentials
+                commentaryAvailable={commentaryAvailable}
                 mode={mode}
                 account={account}
                 email={email}
