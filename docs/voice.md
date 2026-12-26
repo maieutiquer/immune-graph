@@ -10,6 +10,12 @@ In [the guided journey](../apps/web/app/Cast.tsx), the protein expects a big par
 - Keep the literal account visible. A B cell can joke about getting attached. Its receptor binds a patch on a folded protein. Affection explains nothing about binding. Check the [source passages and limits](../packages/knowledge-base/src/content.ts) even for a visual gag.
 - Let people turn the voices off. Keep the diagrams, reference entries, evidence, assessment, errors and account tasks direct. Remove every joke during review and check that the lesson still works.
 
+## Write a script the reader can play
+
+The [five scripts](../apps/web/app/cast-scripts.ts) follow the same four speakers. The clapperboard changes the story for the rest of the visit. **Reply** opens a fictional exchange with two punchlines. Both replies are scripted, unscored and local. The selected script stays out of bookmarks and shared links.
+
+Give each speaker a point of view. The whole protein has big plans. The peptide has a grievance. MHC II would like a little credit. Let the reader set up the punchline, and reward either choice. A stage direction can add a second joke while the reader decides. Read the exchange aloud and cut any line that needs an explanation.
+
 ## What to borrow
 
 [Porkbun](https://porkbun.com/about) gives its pig a staff biography. [SynSciCommics](https://www.synscicommics.com/) gives immune cells personalities. Recurring characters can make a tiny atlas feel familiar. [PostHog](https://posthog.com/handbook/brand/in-practice) uses a lighter touch inside its product, and [Mailchimp](https://styleguide.mailchimp.com/tldr/) changes tone with the reader’s situation. That distinction matters when someone is trying to recover from an error.

@@ -29,6 +29,11 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
     page.getByRole("heading", { name: "Meet the players" }),
   ).toBeVisible();
   await audit(page, "atlas");
+  await page.getByRole("button", { name: "Reply to Protein" }).click();
+  const chat = page.getByRole("dialog", { name: "Cast chat" });
+  await chat.getByRole("button", { name: "Read the small print." }).click();
+  await audit(page, "cast chat with reply");
+  await chat.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: /view evidence/i }).click();
   const evidence = page.getByRole("dialog", { name: "Evidence" });
   await expect(evidence).toBeVisible();

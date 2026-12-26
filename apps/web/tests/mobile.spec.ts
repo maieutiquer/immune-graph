@@ -65,3 +65,19 @@ test("a narrow journey supports a detour from the illustrated lesson", async ({
   await page.getByRole("button", { name: "Resume journey" }).click();
   await expect(page).toHaveURL("/?step=3");
 });
+
+test("the longest filename in cast chat wraps on a phone", async ({ page }) => {
+  await withAccountRefresh(page, () => page.goto("/?step=3"));
+  await page.getByRole("button", { name: "Next script" }).click();
+  await page.getByRole("button", { name: "Reply to Peptide" }).click();
+  const chat = page.getByRole("dialog", { name: "Cast chat" });
+  await chat.getByRole("button", { name: "Check version history." }).click();
+  await expect(chat.getByText(/actually_final_small.pdf/)).toBeVisible();
+  expect(
+    await chat.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
