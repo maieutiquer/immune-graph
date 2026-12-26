@@ -194,14 +194,15 @@ export async function testResponses(origin, host, name, analytics) {
     /^text\/plain; charset=utf-8$/i,
   );
   const contact = await policy.text();
-  assert.ok(
-    contact.includes(
-      "Contact: https://" +
-        (host || "www.immuneroutes.org") +
-        "/repository/security",
-    ),
+  checkAttribution(contact);
+  const contactOrigin = host ? "https://" + host : site;
+  assert.deepEqual(
+    contact.split(/\r?\n/).filter((line) => /^(Contact|Policy):/.test(line)),
+    [
+      "Contact: " + contactOrigin + "/repository/security",
+      "Policy: " + contactOrigin + "/repository/policy",
+    ],
   );
-  assert.ok(!contact.includes("github.com"));
   assert.match(contact, /^Expires: \d{4}-\d{2}-\d{2}T00:00:00Z$/m);
 
   const page = await request("/?view=anatomy&token=" + marker, 200);
