@@ -470,27 +470,35 @@ test("join a journey, inspect its evidence and resume from a different subject",
   await expect(page).toHaveURL("/?journey=complement&step=7");
 });
 
-test("the server grades each journey and explains the correct answer", async ({
-  page,
-}) => {
-  for (const study of studies) {
-    const url = "/?journey=" + study.id + "&step=" + (study.topics.length + 1);
-    await page.goto(url);
-    const submit = page.getByRole("button", { name: "Check answer" });
-    await page
-      .getByRole("radio")
-      .nth((study.quiz.answer + 1) % 3)
-      .check();
-    await submit.click();
-    await expect(page.getByRole("status")).toContainText("Try again");
-    await page.getByRole("radio").nth(study.quiz.answer).check();
-    await submit.click();
-    await expect(page.getByRole("status")).toContainText(
-      "Correct! " + entries[study.quiz.topic]!.description,
-    );
-    await expect(page).toHaveURL(url);
-  }
-});
+// Keep each section within the browser test budget as the atlas grows.
+for (const section of new Set(studies.map((study) => study.section))) {
+  test(
+    "the server grades each journey and explains the correct answer in " +
+      section,
+    async ({ page }) => {
+      for (const study of studies.filter(
+        (study) => study.section === section,
+      )) {
+        const url =
+          "/?journey=" + study.id + "&step=" + (study.topics.length + 1);
+        await page.goto(url);
+        const submit = page.getByRole("button", { name: "Check answer" });
+        await page
+          .getByRole("radio")
+          .nth((study.quiz.answer + 1) % 3)
+          .check();
+        await submit.click();
+        await expect(page.getByRole("status")).toContainText("Try again");
+        await page.getByRole("radio").nth(study.quiz.answer).check();
+        await submit.click();
+        await expect(page.getByRole("status")).toContainText(
+          "Correct! " + entries[study.quiz.topic]!.description,
+        );
+        await expect(page).toHaveURL(url);
+      }
+    },
+  );
+}
 
 test("detours within the current journey and into an illustration preserve the return step", async ({
   page,
