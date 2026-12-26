@@ -113,7 +113,42 @@ function control(id: string, text: string, inspect: DetailProps["inspect"]) {
   };
 }
 
+// The segmented circles are reading cues, outside the interaction tree.
+// Their phase numbers follow the captions in the atlas player.
+function Spotlight({
+  phase,
+  x,
+  y,
+  r,
+  colour,
+}: {
+  phase: 0 | 1 | 2;
+  x: number;
+  y: number;
+  r: number;
+  colour: string;
+}) {
+  return (
+    <circle
+      className="ir-spotlight"
+      data-cue={phase}
+      pointerEvents="none"
+      cx={x}
+      cy={y}
+      r={r}
+      opacity="0"
+      fill="none"
+      stroke={colour}
+      strokeWidth="3"
+      strokeLinecap="round"
+      pathLength="100"
+      strokeDasharray="8 17"
+    />
+  );
+}
+
 function Label({
+  phase,
   id,
   text,
   x,
@@ -124,6 +159,7 @@ function Label({
   inspect,
 }: {
   id: string;
+  phase?: 0 | 1 | 2;
   text: string;
   x: number;
   y: number;
@@ -133,7 +169,7 @@ function Label({
   inspect: DetailProps["inspect"];
 }) {
   return (
-    <g className="ir-callout" {...control(id, text, inspect)}>
+    <g className="ir-callout" data-cue={phase} {...control(id, text, inspect)}>
       {line && (
         <path
           d={line}
@@ -197,6 +233,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
         />
         <path
           d="M543 165C588 229 463 237 513 352C551 439 358 434 329 321C309 255 364 252 411 232C467 207 492 101 543 165"
+          className="ir-zone"
           fill="url(#ir-t-halo)"
         />
         <g {...artworkTarget("location", inspect)}>
@@ -216,6 +253,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
               <ellipse
                 rx={rx}
                 ry={ry}
+                className="ir-follicle"
                 fill="url(#ir-follicle)"
                 stroke={aqua}
                 strokeOpacity=".55"
@@ -232,6 +270,9 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
             </g>
           ))}
         </g>
+        <Spotlight phase={0} x={309} y={182} r={52} colour={aqua} />
+        <Spotlight phase={1} x={423} y={325} r={50} colour={lilac} />
+        <Spotlight phase={2} x={406} y={220} r={65} colour={white} />
         <circle
           cx="406"
           cy="220"
@@ -266,6 +307,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="location"
+        phase={0}
         text="B-cell follicle"
         x={116}
         y={151}
@@ -276,6 +318,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="location"
+        phase={2}
         text="T–B border"
         x={731}
         y={121}
@@ -286,6 +329,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="priming"
+        phase={1}
         text="T-cell zone"
         x={704}
         y={371}
@@ -364,18 +408,24 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
     <>
       <g aria-hidden="true">
         <Membrane edge={236} type="b" />
-        <Membrane edge={605} type="t" />
         <Display x={236} inspect={inspect} />
-        <g
-          transform="translate(605 280) scale(-1 1)"
-          {...artworkTarget("tcr", inspect)}
-        >
-          <Artwork name="tcr" />
+        <g className="ir-helper">
+          <Membrane edge={605} type="t" />
+          <g
+            transform="translate(605 280) scale(-1 1)"
+            {...artworkTarget("tcr", inspect)}
+          >
+            <Artwork name="tcr" />
+          </g>
         </g>
+        <Spotlight phase={0} x={370} y={280} r={89} colour={aqua} />
+        <Spotlight phase={1} x={418} y={280} r={73} colour={amber} />
+        <Spotlight phase={2} x={420} y={280} r={119} colour={lilac} />
       </g>
       <Label
         inspect={inspect}
         id="bcell"
+        phase={2}
         text="B cell"
         x={103}
         y={280}
@@ -385,6 +435,7 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="tcell"
+        phase={2}
         text="Helper T cell"
         x={731}
         y={280}
@@ -394,6 +445,7 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="mhc"
+        phase={0}
         text="MHC II"
         x={302}
         y={124}
@@ -404,6 +456,7 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="tcr"
+        phase={1}
         text="T-cell receptor"
         x={518}
         y={124}
@@ -414,6 +467,7 @@ function Contact({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="peptide"
+        phase={0}
         text="Peptide"
         x={413}
         y={434}
@@ -433,13 +487,18 @@ function Capture({ inspect }: Pick<DetailProps, "inspect">) {
         <g transform="translate(238 280)" {...artworkTarget("bcr", inspect)}>
           <Artwork name="bcr" />
         </g>
-        <Artwork
-          name="antigen"
-          x={478}
-          y={48}
-          size={234}
-          {...artworkTarget("antigen", inspect)}
-        />
+        <g className="ir-protein">
+          <Artwork
+            name="antigen"
+            x={478}
+            y={48}
+            size={234}
+            {...artworkTarget("antigen", inspect)}
+          />
+          <Spotlight phase={0} x={595} y={165} r={112} colour={amber} />
+        </g>
+        <Spotlight phase={1} x={356} y={280} r={121} colour={aqua} />
+        <Spotlight phase={2} x={511} y={158} r={42} colour={amber} />
       </g>
       <Label
         inspect={inspect}
@@ -453,6 +512,7 @@ function Capture({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="bcr"
+        phase={1}
         text="B-cell receptor"
         x={327}
         y={124}
@@ -463,6 +523,7 @@ function Capture({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="antigen"
+        phase={0}
         text="Protein antigen"
         x={678}
         y={354}
@@ -498,25 +559,36 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
             strokeOpacity=".36"
             strokeWidth="3"
           />
-          <Artwork
-            name="peptide"
-            transform="translate(203 213) rotate(68) scale(.8)"
-          />
-          <Artwork
-            name="peptide"
-            transform="translate(163 283) rotate(-23) scale(.58)"
-          />
-          <Artwork name="peptide" transform="translate(237 271) rotate(-51)" />
-          <Artwork
-            name="peptide"
-            transform="translate(226 338) rotate(99) scale(.7)"
-          />
-          <Artwork
-            name="peptide"
-            transform="translate(295 243) rotate(12) scale(.6)"
-          />
+          <g className="ir-intact" pointerEvents="none" opacity="0">
+            <Artwork name="antigen" x={137} y={180} size={180} />
+          </g>
+          <g className="ir-fragments">
+            <Artwork
+              name="peptide"
+              transform="translate(203 213) rotate(68) scale(.8)"
+            />
+            <Artwork
+              name="peptide"
+              transform="translate(163 283) rotate(-23) scale(.58)"
+            />
+            <Artwork
+              name="peptide"
+              transform="translate(237 271) rotate(-51)"
+            />
+            <Artwork
+              name="peptide"
+              transform="translate(226 338) rotate(99) scale(.7)"
+            />
+            <Artwork
+              name="peptide"
+              transform="translate(295 243) rotate(12) scale(.6)"
+            />
+          </g>
         </g>
         <Display x={462} inspect={inspect} />
+        <Spotlight phase={0} x={227} y={270} r={131} colour={amber} />
+        <Spotlight phase={1} x={639} y={280} r={64} colour={amber} />
+        <Spotlight phase={2} x={544} y={280} r={126} colour={aqua} />
       </g>
       <Label
         inspect={inspect}
@@ -530,6 +602,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="processing"
+        phase={0}
         text="Protein fragments"
         x={208}
         y={84}
@@ -540,6 +613,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="mhc"
+        phase={2}
         text="MHC II"
         x={557}
         y={124}
@@ -550,6 +624,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
       <Label
         inspect={inspect}
         id="peptide"
+        phase={1}
         text="Peptide"
         x={696}
         y={410}
