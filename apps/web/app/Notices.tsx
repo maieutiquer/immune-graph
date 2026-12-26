@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 const pages = [
+  ["/guide", "Study guide"],
   ["/evidence", "Evidence index"],
   ["/science", "Scientific standards"],
   ["/privacy", "Privacy"],

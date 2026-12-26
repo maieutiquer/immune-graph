@@ -1,9 +1,14 @@
 import { Card } from "@/components/ui/card";
 
+import { pageMeta } from "../discovery";
 import { Notice } from "../Notices";
 
 export function meta() {
-  return [{ title: "Scientific standards · Immune Routes" }];
+  return pageMeta(
+    "/science",
+    "Scientific standards · Immune Routes",
+    "Read how Immune Routes connects immunology claims to sources, explains diagram limits and handles scientific corrections.",
+  );
 }
 
 export default function Science() {

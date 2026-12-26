@@ -7,6 +7,10 @@ import { features } from "../features.server";
 import { readGuestCommentary } from "../guest-commentary";
 import type { Route } from "./+types/missing";
 
+export function meta() {
+  return [{ title: "View not found | Immune Routes" }];
+}
+
 export function loader() {
   return data(
     { features, accountsEnabled: Boolean(process.env.DATABASE_URL) },

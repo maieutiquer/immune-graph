@@ -16,6 +16,8 @@ The public [scientific evidence index](https://www.immuneroutes.org/evidence) co
 
 **View evidence** gives the claim, source passage and limits for the current topic. Numbers on the overview show reading order. Quiz submissions use the journey ID and choice number, and the server returns feedback without saving answers. Links and private bookmarks keep the journey, step, topic and illustrated view separate.
 
+The [study guide](https://www.immuneroutes.org/guide) and [sitemap](https://www.immuneroutes.org/sitemap.xml) use the same journey catalog. Each journey has one canonical URL. Changing the diagram or resuming a step preserves the shared view without creating another search listing. [Container checks](./scripts/test-response.mjs) compare the sitemap with the links rendered before JavaScript runs.
+
 ## Engineering highlights
 
 | Design decision | What you can verify |
@@ -102,7 +104,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/evidence`](./apps/web/app/routes/evidence.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/evidence`](./apps/web/app/routes/evidence.tsx), [`/robots.txt`](./apps/web/app/routes/robots.ts), [`/sitemap.xml`](./apps/web/app/routes/sitemap.ts), [`/guide`](./apps/web/app/routes/guide.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
 - [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
 - [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 143 topic claims
 - [Explore](./apps/web/app/explore.ts) · 33 cells, 280 connections, 17 locations, 59 mechanism scenes, 34 additional claims

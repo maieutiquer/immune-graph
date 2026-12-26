@@ -47,7 +47,13 @@ await test("the redirect carries no credentials or arbitrary destinations", () =
 await test("public notices use the atlas consent origin and discard all query parameters", () => {
   process.env.APP_ENV = "production";
   for (const method of ["GET", "HEAD"]) {
-    for (const path of ["/privacy", "/terms", "/contact", "/science"]) {
+    for (const path of [
+      "/privacy",
+      "/terms",
+      "/contact",
+      "/science",
+      "/guide",
+    ]) {
       const response = redirectApexDocument(
         new Request(apex + path.toUpperCase() + "/?topic=private&code=secret", {
           method,

@@ -1,10 +1,15 @@
 import { Card } from "@/components/ui/card";
 
+import { pageMeta } from "../discovery";
 import { Notice } from "../Notices";
 import type { Route } from "./+types/contact";
 
 export function meta() {
-  return [{ title: "Contact · Immune Routes" }];
+  return pageMeta(
+    "/contact",
+    "Contact · Immune Routes",
+    "Contact the Immune Routes operator for support, privacy requests or scientific corrections.",
+  );
 }
 
 export function loader() {

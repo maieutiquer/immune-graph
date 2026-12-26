@@ -1,7 +1,12 @@
+import { pageMeta } from "../discovery";
 import { Notice } from "../Notices";
 
 export function meta() {
-  return [{ title: "Terms of Service · Immune Routes" }];
+  return pageMeta(
+    "/terms",
+    "Terms of Service · Immune Routes",
+    "Read the terms for studying, teaching and sharing links with Immune Routes.",
+  );
 }
 
 export default function Terms() {

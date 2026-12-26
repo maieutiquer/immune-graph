@@ -1,12 +1,17 @@
 import { Card } from "@/components/ui/card";
 
+import { pageMeta } from "../discovery";
 import { features } from "../features.server";
 import { Notice } from "../Notices";
 import { useUsageSetting } from "../Usage";
 import type { Route } from "./+types/privacy";
 
 export function meta() {
-  return [{ title: "Privacy Policy · Immune Routes" }];
+  return pageMeta(
+    "/privacy",
+    "Privacy Policy · Immune Routes",
+    "Learn what Immune Routes stores, how optional usage sharing works and how to change your cookie settings.",
+  );
 }
 
 export function loader() {

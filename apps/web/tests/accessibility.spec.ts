@@ -149,6 +149,7 @@ test("public notices are readable from the atlas without an account", async ({
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   for (const [label, path, heading] of [
+    ["Study guide", "/guide", "Immunology study guide"],
     ["Privacy", "/privacy", "Privacy Policy"],
     ["Cookie settings", "/privacy#storage", "Cookies and browser storage"],
     ["Terms", "/terms", "Terms of Service"],
@@ -176,7 +177,9 @@ test("public notices are readable from the atlas without an account", async ({
     if (!path.includes("#")) await audit(page, label);
   }
   await page.getByRole("link", { name: "Open atlas" }).click();
-  await expect(page).toHaveTitle("Immune Routes — Interactive immune atlas");
+  await expect(page).toHaveTitle(
+    "Immune Routes — Interactive immunology atlas",
+  );
 });
 
 test("readers can bypass the full list and hear network and scene matches", async ({
@@ -357,4 +360,16 @@ test("contrast themes distinguish current steps, frames and views", async ({
     "text-decoration-line",
     "underline",
   );
+});
+
+test("study guide links open the corresponding atlas journeys", async ({
+  page,
+}) => {
+  await page.goto("/guide");
+  await expect(page.getByRole("main")).toBeVisible();
+  await withAccountRefresh(page, () =>
+    page.getByRole("link", { name: /^Complement →/ }).click(),
+  );
+  await expect(page).toHaveURL("/?journey=complement");
+  await expect(page.locator("h1")).toHaveText("Complement");
 });
