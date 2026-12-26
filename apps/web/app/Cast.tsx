@@ -355,7 +355,7 @@ export function AtlasAside({
       <CommentaryToggle {...commentary} />
       {commentary.enabled && (
         <Message
-          key={topic ?? quiz}
+          key={quiz !== undefined ? "quiz:" + quiz : "topic:" + topic}
           from="atlas"
           prop={quiz ? "cap" : "none"}
           line={line ?? "I had a line here. It’s gone off the page."}

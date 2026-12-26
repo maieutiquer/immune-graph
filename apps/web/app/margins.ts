@@ -392,6 +392,6 @@ export function searchAside(input: string) {
     case "tell me a joke":
       return "A book walks into a bar. The bartender says, ‘Please, no more stories.’";
     default:
-      return panelLines.search;
+      return null;
   }
 }

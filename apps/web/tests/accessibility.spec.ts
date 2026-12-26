@@ -62,6 +62,11 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
     page.getByRole("heading", { name: "View not found" }),
   ).toBeVisible();
   await audit(page, "missing page");
+  await page.getByText("Ask Atlas what happened").click();
+  await expect(page.getByText(/holding myself upside down/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open Immune Routes" }),
+  ).toHaveAttribute("href", "/");
 });
 
 test("the journey directory and study overview meet automated WCAG checks", async ({
