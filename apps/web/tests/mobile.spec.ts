@@ -28,3 +28,24 @@ test("sign-in and signup fit a narrow screen without horizontal scrolling", asyn
     ).toBe(true);
   }
 });
+
+test("a narrow mechanism detour restores commentary and keeps evidence within reach", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?step=2&scene=3"));
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  await expect(toggle).toHaveCount(0);
+  await page.getByRole("button", { name: "Return to step 2" }).click();
+  await expect(
+    page.getByRole("figure", { name: "Fictional dialogue" }),
+  ).toContainText("B cell");
+  await expect(page).toHaveURL("/?step=2");
+  await expect(toggle).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "View evidence" }).click();
+  await expect(page.getByRole("dialog", { name: "Evidence" })).toBeVisible();
+});

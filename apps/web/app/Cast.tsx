@@ -107,22 +107,22 @@ function Mhc() {
 }
 
 const cast = {
-  comparison: {
+  antigen: {
     name: "Protein",
     Portrait: Protein,
     line: "My agent promised me a big part.",
   },
-  capture: {
+  bcell: {
     name: "B cell",
     Portrait: BCell,
     line: "We just met and I’m already attached.",
   },
-  processing: {
+  peptide: {
     name: "Peptide",
     Portrait: Peptide,
     line: "This is my big part? I’m calling my agent.",
   },
-  recognition: {
+  mhc: {
     name: "MHC II",
     Portrait: Mhc,
     line: "Finally, some recognition for the supporting cast!",
@@ -130,15 +130,15 @@ const cast = {
 };
 
 export function Cast({
-  concept,
+  speaker,
   enabled,
   toggle,
 }: {
-  concept: keyof typeof cast;
+  speaker: keyof typeof cast;
   enabled: boolean;
   toggle: () => void;
 }) {
-  const { name, Portrait, line } = cast[concept];
+  const { name, Portrait, line } = cast[speaker];
   return (
     <>
       <button
@@ -151,7 +151,7 @@ export function Cast({
         {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
       </button>
       {enabled && (
-        <figure className="cast" aria-label="Cast commentary">
+        <figure className="cast" aria-label="Fictional dialogue">
           <svg
             width="52"
             height="52"

@@ -424,9 +424,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               )}
               <div className="step-heading">
                 <h2 aria-live="polite">{selected?.title || current.title}</h2>
-                {!selected && !alternateView && !last && (
+                {!selected && !alternateView && current.speaker && (
                   <Cast
-                    concept={current.concepts[0]}
+                    speaker={current.speaker}
                     enabled={commentary}
                     toggle={() => setCommentary(!commentary)}
                   />
