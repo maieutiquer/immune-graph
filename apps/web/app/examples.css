@@ -1,0 +1,181 @@
+.example {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.example text {
+  fill: #f2f6fd;
+  text-anchor: middle;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.playback:is([data-phase="1"], [data-phase="2"]) .example .first-only,
+.playback:not([data-phase="2"]) .example .fusion,
+.playback:not([data-phase="1"], [data-phase="2"]) .example .after-first {
+  opacity: 0;
+}
+.playback:not([data-phase="1"], [data-phase="2"]) .example .daughters,
+.playback:not([data-phase="2"]) .example .granddaughters {
+  opacity: 0.18;
+}
+.playback:not([data-phase="1"], [data-phase="2"]) .example .first-grip,
+.playback:not([data-phase="2"]) .example .other-grips {
+  translate: 0 -8px;
+}
+.playback:is([data-phase="1"], [data-phase="2"]) .example .small-fragment {
+  translate: -72px -10px;
+}
+.playback[data-phase="1"] .example .large-fragment {
+  translate: 45px 0;
+}
+.playback[data-phase="2"] .example .large-fragment {
+  translate: 66px 45px;
+  --start: 45px 0;
+}
+.playback[data-phase="2"] .example .lysosome {
+  opacity: 0;
+}
+.playback[data-phase="2"] .example .enzymes {
+  translate: 57px 0;
+}
+
+.playback[data-phase="1"] .example .mucus {
+  translate: 40px 0;
+}
+.playback[data-phase="2"] .example .mucus {
+  translate: 80px 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .playback[data-manual="false"] .example {
+    .mucus {
+      animation: clearance var(--beat) linear infinite var(--running);
+    }
+    .cilia {
+      transform-box: fill-box;
+      transform-origin: bottom;
+      animation: sweep calc(var(--beat) / 5) ease-in-out infinite var(--running);
+    }
+    g:nth-child(odd) .cilia {
+      animation-delay: calc(var(--beat) / -25);
+    }
+    .first-grip,
+    .other-grips {
+      --start: 0 -8px;
+    }
+  }
+  .playback[data-manual="false"][data-phase="1"] .example {
+    .small-fragment,
+    .large-fragment,
+    .first-grip {
+      animation: dock calc(var(--beat) * 0.45) ease both var(--running);
+    }
+    .daughters .branch {
+      animation: lineage calc(var(--beat) / 2) ease both var(--running);
+    }
+    .cup {
+      animation: engulf calc(var(--beat) * 0.4) ease both var(--running);
+    }
+  }
+  .playback[data-manual="false"][data-phase="2"] .example {
+    .large-fragment,
+    .other-grips {
+      animation: attach calc(var(--beat) * 0.45) ease both var(--running);
+    }
+    .granddaughters .branch {
+      animation: lineage calc(var(--beat) / 2) ease both var(--running);
+    }
+    .fusion {
+      animation: join-pocket calc(var(--beat) * 0.6) ease both var(--running);
+    }
+    .lysosome {
+      animation: fuse calc(var(--beat) * 0.6) ease both var(--running);
+    }
+    .enzymes {
+      animation: deliver calc(var(--beat) * 0.6) ease both var(--running);
+    }
+  }
+
+  @keyframes sweep {
+    0%,
+    100% {
+      transform: skewX(16deg);
+    }
+    48% {
+      transform: skewX(-20deg);
+    }
+    76% {
+      transform: scaleY(0.8);
+    }
+  }
+  @keyframes clearance {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 160px 0;
+    }
+  }
+  @keyframes lineage {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes dock {
+    from {
+      translate: var(--start, 0 0);
+    }
+  }
+  @keyframes attach {
+    from {
+      translate: var(--start, 0 0);
+    }
+  }
+  @keyframes engulf {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes join-pocket {
+    0%,
+    50% {
+      opacity: 0;
+    }
+    70%,
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes fuse {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    50% {
+      opacity: 1;
+      translate: 35px 0;
+    }
+    75%,
+    to {
+      opacity: 0;
+      translate: 53px 0;
+    }
+  }
+  @keyframes deliver {
+    from {
+      translate: 0 0;
+    }
+    50% {
+      translate: 35px 0;
+    }
+  }
+}
