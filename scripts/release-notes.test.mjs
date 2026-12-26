@@ -120,6 +120,11 @@ await test("reject invalid entries and links", (t) => {
   commit("chore: link");
   assert.throws(() => run("check", base), /regular file/);
   rmSync(path);
+  const unexpected = join(cwd, "changes/README.md");
+  writeFileSync(unexpected, "Missing category.");
+  commit("chore: missing category");
+  assert.throws(() => run("check", base), /category/);
+  rmSync(unexpected);
   writeFileSync(join(cwd, "changes/wrong.misc.md"), "Unknown.");
   commit("chore: invalid");
   assert.throws(() => run("check", base), /category/);
@@ -142,6 +147,8 @@ await test("edits republish in filename order, but replacing a shipped entry wit
   symlinkSync("atlas.added.md", shipped);
   commit("chore: replace a note");
   assert.throws(() => run("notes", serving), /regular file/);
+  assert.throws(() => run("notes"), /Usage/);
+  assert.throws(() => run("publish", base), /Usage/);
   assert.throws(() => run("notes", base, "HEAD", "extra"), /Usage/);
   assert.throws(() => run("notes", "--help"), /rev-parse/);
 });
