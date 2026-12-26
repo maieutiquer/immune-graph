@@ -1,7 +1,7 @@
 .ir-playback {
   --beat: 6s;
   --running: paused;
-  --light: var(--mint);
+  --light: var(--color-primary);
 }
 .ir-playback[data-playing="true"] {
   --running: running;
@@ -95,30 +95,6 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
 }
 .canvas .ir-playback ~ .expand {
   z-index: 1;
-}
-.canvas .ir-playback[data-phase] .hint {
-  display: none;
-}
-.transport button {
-  height: 32px;
-  min-width: 32px;
-  border-radius: 8px;
-}
-.transport button:hover {
-  background: #22344b;
-}
-.transport .run,
-.transport .run:enabled:hover {
-  background: var(--mint);
-  color: #082526;
-}
-.transport .run svg {
-  width: 15px;
-  fill: currentColor;
-}
-.transport .speed {
-  width: 46px;
-  white-space: nowrap;
 }
 .chapters {
   flex: 1;
@@ -271,16 +247,6 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
     letter-spacing: 1px;
   }
 }
-.review {
-  font-size: 14px;
-  color: var(--mint);
-  font-weight: 600;
-  min-height: 40px;
-}
-
-.study-heading {
-  gap: 12px;
-}
 .study-heading .review {
   flex: none;
   min-height: 26px;
@@ -338,7 +304,7 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   align-self: center;
   width: 86px;
   height: 86px;
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .tour:has(.kind-icon) {
   --beat: 12s;

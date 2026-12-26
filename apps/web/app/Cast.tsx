@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import { AtlasBook } from "./AtlasBook";
 import { scripts, type Speaker } from "./cast-scripts";
 import { Dialog } from "./Controls";
@@ -265,14 +267,15 @@ function Message({
       <figcaption>
         <b>{name}</b> “{line}”{" "}
         {reply && (
-          <button
+          <Button
+            variant="ghost"
             className="cast-reply"
             aria-label={"Reply to " + name}
             aria-haspopup="dialog"
             onClick={reply}
           >
             <span aria-hidden="true">↩</span> Reply
-          </button>
+          </Button>
         )}
       </figcaption>
     </figure>
@@ -291,16 +294,18 @@ function Conversation({ scene, prop }: { scene: Scene; prop: Prop }) {
   return (
     <>
       <h3>Pick your reply</h3>
-      <div className="cast-choices">
+      <div className="grid justify-items-end gap-2">
         {scene.replies.map(([text], index) => (
-          <button
+          <Button
+            variant="ghost"
+            className="min-h-11 rounded-2xl rounded-br-sm border border-selected-border bg-selected px-3.5 py-2 text-left text-sm text-selected-foreground hover:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-primary-foreground"
             key={text}
             aria-pressed={choice === index}
             onClick={() => setChoice(index)}
           >
             {text}
             <Reply />
-          </button>
+          </Button>
         ))}
       </div>
       <div
@@ -328,7 +333,8 @@ type Commentary = { enabled: boolean; toggle: () => void; disabled: boolean };
 
 function CommentaryToggle({ enabled, toggle, disabled }: Commentary) {
   return (
-    <button
+    <Button
+      variant="ghost"
       className="cast-toggle"
       aria-label="Cast commentary"
       disabled={disabled}
@@ -337,7 +343,7 @@ function CommentaryToggle({ enabled, toggle, disabled }: Commentary) {
       onClick={toggle}
     >
       {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
-    </button>
+    </Button>
   );
 }
 
@@ -392,14 +398,15 @@ export function Cast({
     <>
       <div className="cast-tools">
         {enabled && (
-          <button
+          <Button
+            variant="ghost"
             className="cast-toggle"
             aria-label={nextLabel}
             title={nextLabel}
             onClick={() => cycle(1)}
           >
             <Clapperboard />
-          </button>
+          </Button>
         )}
         <CommentaryToggle
           enabled={enabled}
@@ -424,24 +431,24 @@ export function Cast({
       {enabled && chat && (
         <Dialog title="Cast chat" close={() => setChat(false)}>
           <div className="script-picker">
-            <button
-              className="square"
+            <Button
+              variant="icon"
               aria-label="Previous script"
               onClick={() => cycle(-1)}
             >
               <ChevronLeft />
-            </button>
+            </Button>
             <div aria-live="polite" aria-atomic="true">
               <span className="eyebrow">{position}</span>
               <strong>{script.title}</strong>
             </div>
-            <button
-              className="square"
+            <Button
+              variant="icon"
               aria-label="Next script"
               onClick={() => cycle(1)}
             >
               <ChevronRight />
-            </button>
+            </Button>
           </div>
           <div className="cast-chat">
             <Message from={speaker} line={scene.line} prop={script.prop} />

@@ -14,6 +14,11 @@ A solo developer directs the project. AI agents write, review and test all code.
 - Keep agent instructions terse and project-specific. Skip tool tutorials. Show engineering decisions and evidence in the README. Run `pnpm run docs` after changing workspace dependencies, routes or catalog and journey counts.
 - Before changing Turbo tasks, consult `node_modules/turbo/docs/README.md` for the installed version.
 
+## UI
+
+- Reuse the local shadcn components in `apps/web/app/components/ui` and the native `Dialog` in `Controls.tsx`. Add shared variants before repeating utilities. Review registry diffs and preserve local behaviour.
+- Use Tailwind and semantic tokens from `theme.css` for app UI. Keep diagram colours, geometry and motion in their own CSS or SVG. Leave Preflight off. Check narrow screens, keyboard focus and reduced motion.
+
 ## Project priorities
 
 Build the atlas for future commercial use and as an engineering showcase.

@@ -3,6 +3,10 @@ import { edges } from "@repo/knowledge-base/network";
 import { ArrowRight, CornerUpLeft, Search } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
 import { requiredItem } from "./catalog";
 import type { Layout } from "./graph-layout.server";
 import { NetworkGlyph } from "./WebNetwork";
@@ -168,11 +172,15 @@ export function Directory({
     );
   const count = tab === "Links" ? links.length : topics.length;
   return (
-    <aside aria-label="Network directory" className="directory">
+    <Card
+      as="aside"
+      aria-label="Network directory"
+      className="directory atlas-panel"
+    >
       <div className="journey-head">
         <span className="eyebrow">Explore the atlas</span>
         <h1>Immune network</h1>
-        <div className="index-tabs">
+        <div className="mb-3 flex gap-2">
           {(
             [
               ["Cells", cells.length],
@@ -180,7 +188,9 @@ export function Directory({
               ["Links", edges.length],
             ] as const
           ).map(([name, n]) => (
-            <button
+            <Button
+              variant="tab"
+              className="min-h-9 flex-1 gap-1 bg-muted p-1 text-caption text-secondary-foreground"
               key={name}
               aria-pressed={tab === name}
               onClick={() => {
@@ -189,13 +199,18 @@ export function Directory({
                 hover("");
               }}
             >
-              {name} <small>{n}</small>
-            </button>
+              {name} <small className="text-xs">{n}</small>
+            </Button>
           ))}
         </div>
-        <label className="index-search">
+        <label
+          htmlFor="network-filter"
+          className="flex items-center rounded-lg border border-input bg-field pl-3 text-muted-foreground"
+        >
           <Search />
-          <input
+          <Input
+            className="my-0 border-0 bg-transparent p-2.5 text-foreground"
+            id="network-filter"
             aria-label="Filter network"
             type="search"
             placeholder={"Find " + tab.toLowerCase()}
@@ -209,7 +224,8 @@ export function Directory({
         <div className="index-items" onMouseLeave={() => hover("")}>
           {tab === "Links"
             ? links.map(({ from, to, label, index }) => (
-                <button
+                <Button
+                  variant="index"
                   key={index}
                   onClick={() => showEdge(index)}
                   onFocus={() => hover(from)}
@@ -221,10 +237,11 @@ export function Directory({
                     {requiredItem(catalog, to).title}
                   </span>
                   <ArrowRight />
-                </button>
+                </Button>
               ))
             : topics.map(([id, e]) => (
-                <button
+                <Button
+                  variant="index"
                   key={id}
                   onClick={() => inspect(id)}
                   onFocus={() => hover(id)}
@@ -252,16 +269,16 @@ export function Directory({
                     </small>
                   </span>
                   <ArrowRight />
-                </button>
+                </Button>
               ))}
         </div>
       </div>
-      <div className="footer">
-        <button className="subaction" onClick={resume}>
+      <div className="footer flex items-center gap-2.5">
+        <Button variant="action" onClick={resume}>
           <CornerUpLeft />
           Resume journey
-        </button>
+        </Button>
       </div>
-    </aside>
+    </Card>
   );
 }

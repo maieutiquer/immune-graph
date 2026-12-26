@@ -12,6 +12,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 import { requiredItem } from "./catalog";
 import { Dialog } from "./Controls";
 import { diagramClaims, type Visual } from "./explore";
@@ -32,14 +35,24 @@ export function Sources({
       {[...new Set(ids)].map((id) => {
         const c = requiredItem(evidence, id);
         return (
-          <article key={id}>
+          <article
+            key={id}
+            className="border-t pt-4.5 pb-1.5 text-caption text-secondary-foreground"
+          >
             <div className="eyebrow">{id}</div>
-            <strong>{c.text}</strong>
-            <a href={c.url} target="_blank" rel="noreferrer">
-              {c.source} <ExternalLink />
+            <strong className="my-2 block text-body text-foreground">
+              {c.text}
+            </strong>
+            <a
+              className="my-2 block text-sm text-primary hover:underline"
+              href={c.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {c.source} <ExternalLink className="w-3.5 align-middle" />
             </a>
-            <small>{c.locator}</small>
-            <p>{c.limit}</p>
+            <small className="block text-caption">{c.locator}</small>
+            <p className="text-caption">{c.limit}</p>
           </article>
         );
       })}
@@ -78,13 +91,13 @@ export function DiagramDialog({
     return (
       <Dialog title="Connection evidence" mascot={mascot} close={close}>
         <div className="edge-summary">
-          <button onClick={() => inspect(edge.from)}>
+          <Button variant="ghost" onClick={() => inspect(edge.from)}>
             {requiredItem(catalog, edge.from).title} <ArrowRight />
-          </button>
+          </Button>
           <span>{edge.label}</span>
-          <button onClick={() => inspect(edge.to)}>
+          <Button variant="ghost" onClick={() => inspect(edge.to)}>
             {requiredItem(catalog, edge.to).title} <ArrowRight />
-          </button>
+          </Button>
         </div>
         <Sources ids={edge.claims} evidence={evidence} />
       </Dialog>
@@ -153,7 +166,7 @@ export function DiagramDialog({
       mascot={mascot}
       close={close}
     >
-      <input
+      <Input
         type="search"
         aria-label="Filter scenes"
         placeholder={
@@ -172,7 +185,7 @@ export function DiagramDialog({
             (item.topics.length === 1 ? " topic" : " topics");
           return (
             <div className="scene-choice" key={item.id}>
-              <button onClick={() => open(id)}>
+              <Button variant="index" onClick={() => open(id)}>
                 <Icon />
                 <span>
                   {item.title}
@@ -182,15 +195,19 @@ export function DiagramDialog({
                   </small>
                 </span>
                 <ChevronRight />
-              </button>
+              </Button>
               <details>
                 <summary aria-label={`${count} in ${item.title}`}>
                   {count}
                 </summary>
                 {item.topics.map((topic) => (
-                  <button key={topic} onClick={() => open(topic)}>
+                  <Button
+                    variant="index"
+                    key={topic}
+                    onClick={() => open(topic)}
+                  >
                     {requiredItem(catalog, topic).title}
-                  </button>
+                  </Button>
                 ))}
               </details>
             </div>

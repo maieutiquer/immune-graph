@@ -160,7 +160,6 @@
     scale: 1 1.55;
   }
   .switch [aria-pressed="true"] .lucide,
-  .study-grid [aria-current] .ordinal,
   .option input:checked,
   .primary .lucide-check {
     animation: pop 360ms var(--spring);
@@ -203,7 +202,6 @@
   button .lucide,
   .topics [data-artwork],
   .step-number,
-  .ordinal,
   article a .lucide {
     transition:
       transform 280ms var(--spring),
@@ -229,7 +227,6 @@
   }
   .topics button:is(:hover, :focus-visible) [data-artwork],
   .step-link:is(:hover, :focus-visible) .step-number,
-  .study-grid button:is(:hover, :focus-visible) .ordinal,
   :is(.tools, nav, .zoom) button:enabled:is(:hover, :focus-visible) .lucide,
   :is(.square, .cast-toggle, .place):is(:hover, :focus-visible) .lucide {
     transform: rotate(-10deg) scale(1.12);

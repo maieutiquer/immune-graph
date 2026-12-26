@@ -18,6 +18,7 @@ The [reading guide](./packages/knowledge-base/README.md) lists the subjects and 
 
 | Design decision | What you can verify |
 | --- | --- |
+| Keep the atlas independent of UI defaults | [Local shadcn controls](./apps/web/app/components/ui) share a [Tailwind theme](./apps/web/app/theme.css). Omitting Preflight protects the custom SVGs. [Browser checks](./apps/web/tests/design-system.spec.ts) cover responsive controls and dialog styles. |
 | Share a view without sharing an account | [URL state](./apps/web/app/journey.ts) preserves the scene, selection and return step. [Chrome tests](./apps/web/tests/atlas.spec.ts) exercise deep links, keyboard controls, zoom and recovery after a failed quiz request. |
 | Keep private actions bound to the person who opened the dialog | [Session checks](./apps/web/app/auth.server.ts) reject stale saves and passkey changes. [Two-tab tests](./apps/web/tests/account.spec.ts) switch accounts mid-session and check that bookmarks stay separate. |
 | Deploy the exact image that passed tests | [CI](./.github/workflows/ci.yml) runs Chrome against the Linux container. [Promotion](./scripts/promote.sh) exercises a tagged Cloud Run revision with zero normal traffic before the service switches. |
@@ -153,4 +154,4 @@ Keep major upgrades separate from routine [Compose](./compose.yaml) digest updat
 
 Production builds publish [browser package and font notices](https://www.immuneroutes.org/third-party-notices.json) from Vite's bundle inventory. The [container test](./scripts/test-response.mjs) checks the served text and flags license identifiers outside the current MIT, ISC and OFL-1.1 set. Review the actual text, attribution and distribution terms before accepting changes to that set or replacing a font. Check separately for copied assets and dependencies embedded inside a package. Dependency review also reports changes outside the browser bundle.
 
-These notices cover third-party work. This repository does not grant a general reuse license for the project's own code, illustrations or editorial content.
+The adapted shadcn components retain their [MIT notice](./apps/web/public/shadcn-license.txt). These notices cover third-party work. This repository does not grant a general reuse license for the project's own code, illustrations or editorial content.
