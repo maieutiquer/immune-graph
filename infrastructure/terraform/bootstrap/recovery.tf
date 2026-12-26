@@ -190,6 +190,8 @@ resource "google_logging_metric" "upload" {
   filter     = "${local.recovery_log} AND log_id(\"run.googleapis.com/stdout\") AND textPayload=\"Encrypted daily archive uploaded\""
 }
 
+# Log-based metrics allow a maximum 25-hour lookback. Require a full day
+# without samples followed by two hours of continuous absence.
 # Sparse counters can include a zero adjacent to a success. Allow the extra
 # minute and five-minute evaluation interval in the notification runbook.
 resource "google_monitoring_alert_policy" "missing_archive" {
@@ -200,9 +202,9 @@ resource "google_monitoring_alert_policy" "missing_archive" {
   conditions {
     display_name = "No completed archive upload for 26 hours"
     condition_prometheus_query_language {
-      query               = "absent_over_time({__name__=\"logging.googleapis.com/user/${google_logging_metric.upload[0].name}\",monitored_resource=\"cloud_run_job\",project_id=\"${var.project_id}\",job_name=\"${local.recovery_name}\"}[26h])"
+      query               = "absent_over_time({__name__=\"logging.googleapis.com/user/${google_logging_metric.upload[0].name}\",monitored_resource=\"cloud_run_job\",project_id=\"${var.project_id}\",job_name=\"${local.recovery_name}\"}[24h])"
       evaluation_interval = "300s"
-      duration            = "0s"
+      duration            = "7200s"
     }
   }
 }
