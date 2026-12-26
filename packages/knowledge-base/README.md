@@ -20,6 +20,14 @@ Each module contains the topics, questions and evidence for its journeys. Open *
 
 The atlas introduces selected mechanisms in human and mammalian immunology. It omits many subtypes, signalling pathways and clinical variants. Related topics suggest further reading. The steps group concepts for learning and can describe alternatives or parallel processes. For example, the three complement pathways are different ways to initiate a response.
 
+## Reading the diagrams
+
+- [Network](./src/network.ts) records a phrase and supporting claims for each directed connection. The overview shows adjacency. Read the arrow and its label together in a close-up. Relationships include comparisons and examples as well as causal steps. Distance in the graph has no biological meaning.
+- [Anatomy](./src/sites.ts) groups topics at landmarks in representative settings. A marker can locate an example of a wider process. It does not imply that every associated topic occurs simultaneously or exclusively there. Compare the [lymph node](https://www.immunology.org/public-information/bitesized-immunology/organs-tissues/lymph-node) with the [thymus](https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2015.00398/full).
+- [Mechanism](./src/mechanisms.ts) pairs each topic with a highlighted actor. Dotted dividers separate examples, plus signs group inputs and arrows indicate possible transitions. Animation timing, colours and relative sizes are illustrative. For real blood cell morphology see the [University of Leeds histology guide](https://histology.leeds.ac.uk/home/blood/blood_wbc/).
+
+The [diagram tests](./tests/diagrams.test.ts) check topic coverage, graph connectivity and references across all three views. Review new links and artwork alongside the passage, locator and scope in the corresponding claim records.
+
 ## Scientific review
 
 Independent scientific review is pending. Structural checks validate links between records. A reviewer must judge whether the source supports what a learner sees.

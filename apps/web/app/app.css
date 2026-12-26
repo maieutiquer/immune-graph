@@ -1231,168 +1231,22 @@ article p {
   }
 }
 
-.study {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  padding: clamp(24px, 5vw, 90px);
-  display: flex;
-  overflow: auto;
-  background: radial-gradient(ellipse at 34% 50%, #12525242, transparent 70%);
-}
-.study > div {
-  margin: auto;
-  max-width: 810px;
-  width: 100%;
-}
-.study h2 {
-  font-size: clamp(25px, 2.45vw, 42px);
-  text-wrap: balance;
-  margin: 15px 0 30px;
-}
-.study-grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.study-grid button {
-  justify-content: flex-start;
-  text-align: left;
-  border: 1px solid #30445a;
-  border-radius: 15px;
-  padding: 18px;
-  gap: 15px;
-  background: linear-gradient(110deg, #152738, #111b2b);
-  overflow-wrap: anywhere;
-}
-.study-grid small,
 .study-group small {
   display: block;
   font-size: 13px;
   color: #aabbcf;
-}
-.study-grid b {
-  display: block;
-  margin-top: 2px;
-  font: 700 clamp(16px, 1.3vw, 21px)/1.25 var(--title);
-}
-.ordinal {
-  flex: none;
-  border-radius: 50%;
-  border: 1px dashed #6684a2;
-  background: #0e1b2c;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-  color: #b6c4df;
-}
-.study-grid button:is([aria-current], :hover) {
-  border-color: var(--mint);
-  background: linear-gradient(110deg, #184448, #102631);
-}
-.study-grid [aria-current] .ordinal {
-  color: #072422;
-  border-color: var(--mint);
-  background: var(--mint);
-}
-.study p {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  font-size: 13px;
+  margin-top: 4px;
 }
 .study-group h3 {
   margin-top: 26px;
   color: var(--mint);
 }
-.study-group small {
-  margin-top: 4px;
-}
 .study-group b {
   font-weight: 600;
-}
-@media (max-width: 900px) {
-  .study {
-    flex: none;
-    padding: 18px;
-    overflow: visible;
-  }
-  .study h2 {
-    font-size: 21px;
-    margin: 8px 0 15px;
-  }
-  .study-grid {
-    gap: 7px;
-  }
-  .study-grid button {
-    border-radius: 10px;
-    padding: 10px;
-    gap: 6px;
-  }
-  .study-grid b {
-    font-size: 14px;
-  }
-  .study-grid small,
-  .study p {
-    display: none;
-  }
-  .ordinal {
-    height: 24px;
-    width: 24px;
-    font-size: 11px;
-  }
 }
 .browse-all {
   display: flex;
   margin-top: 8px;
-}
-
-@media (max-width: 500px) {
-  .study-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
-  }
-  .study-grid button {
-    padding: 6px 10px;
-    gap: 10px;
-  }
-}
-
-.study-grid .kind-icon {
-  margin-left: auto;
-  flex: none;
-  opacity: 0.78;
-}
-.study-grid button:is([aria-current], :hover, :focus-visible) .kind-icon {
-  opacity: 1;
-  filter: drop-shadow(0 0 7px #7ceae45e);
-}
-@media (min-width: 901px) and (max-width: 1150px) {
-  .study {
-    padding-inline: 24px;
-  }
-  .study-grid button {
-    padding: 12px 10px;
-    gap: 7px;
-  }
-  .ordinal {
-    height: 28px;
-    width: 28px;
-    font-size: 12px;
-  }
-  .study-grid .kind-icon {
-    width: 28px;
-    height: 28px;
-  }
-}
-@media (max-width: 900px) {
-  .study-grid .kind-icon {
-    width: 24px;
-    height: 24px;
-  }
 }
 
 .book-icon {

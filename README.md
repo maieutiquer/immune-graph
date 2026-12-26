@@ -10,6 +10,8 @@ The speech bubble beside a step title toggles [cast commentary](./docs/voice.md)
 
 Start with [two arms of immunity](https://www.immuneroutes.org/?journey=defences) or compare the [spleen, lymph nodes and gut](https://www.immuneroutes.org/?journey=organs). Try following a connection across journeys. For example, [C3b](https://www.immuneroutes.org/?journey=complement&step=4) links to phagocytosis. Select **Resume journey** to pick up at C3b.
 
+Open the [full network](https://www.immuneroutes.org/?map=all) to search cells, topics or connections. Select a topic in the library or a journey, then switch between **Network**, **Anatomy** and **Mechanism**. The menu beside the view buttons lists the available locations or scenes. A highlighted region shows one example setting. Click a labelled arrow for evidence about that connection or open **Diagram sources** for the whole drawing.
+
 The [reading guide](./packages/knowledge-base/README.md) lists the subjects and selected sources. **View evidence** gives the claim, source passage and limits for the current topic. Numbers on the overview show reading order. Quiz submissions use the journey ID and choice number, and the server returns feedback without saving answers. Links and private bookmarks keep the journey, step, topic and illustrated view separate.
 
 ## Engineering highlights
@@ -88,7 +90,8 @@ flowchart LR
 
 - Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
 - [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
-- [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 142 claims
+- [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 142 topic claims
+- [Explore](./apps/web/app/explore.ts) · 33 cells, 280 connections, 17 locations, 59 mechanism scenes, 31 additional claims
 
 <!-- architecture:end -->
 

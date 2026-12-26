@@ -9,6 +9,8 @@ const atlasKeys = new Set([
   "view",
   "topic",
   "scene",
+  "map",
+  "site",
   "evidence",
 ]);
 

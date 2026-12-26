@@ -10,6 +10,15 @@ import {
   entries,
   studies,
 } from "../packages/knowledge-base/src/content.ts";
+import {
+  mechanismClaims,
+  mechanisms,
+} from "../packages/knowledge-base/src/mechanisms.ts";
+import {
+  edges,
+  networkClaims,
+} from "../packages/knowledge-base/src/network.ts";
+import { siteClaims, sites } from "../packages/knowledge-base/src/sites.ts";
 import { object, objects, text } from "./json.mjs";
 
 const { values } = parseArgs({ options: { check: { type: "boolean" } } });
@@ -97,7 +106,8 @@ const section = [
   "",
   `- Routes · ${routeLinks(routes).join(", ")}`,
   `- [Journeys](./apps/web/app/journey.ts) · ${studies.length + 1} journeys, ${steps.length + studies.reduce((total, study) => total + study.topics.length + 1, 0)} steps including quizzes`,
-  `- [Catalog](./packages/knowledge-base/src/content.ts) · ${Object.keys(entries).length} concepts, ${Object.keys(claims).length} claims`,
+  `- [Catalog](./packages/knowledge-base/src/content.ts) · ${Object.keys(entries).length} concepts, ${Object.keys(claims).length} topic claims`,
+  `- [Explore](./apps/web/app/explore.ts) · ${Object.values(entries).filter((entry) => entry.kind === "Cell").length} cells, ${edges.length} connections, ${sites.length} locations, ${mechanisms.length} mechanism scenes, ${Object.keys({ ...networkClaims, ...siteClaims, ...mechanismClaims }).length} additional claims`,
   "",
 ];
 lines.splice(first + 1, last - first - 1, ...section);

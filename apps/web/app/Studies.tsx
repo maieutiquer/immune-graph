@@ -2,13 +2,12 @@ import type { Entry } from "@repo/knowledge-base";
 import { KindIcon } from "@repo/visualisations/Artwork";
 import {
   ArrowRight,
-  BookOpen,
   ChevronRight,
   CircleCheck,
   PlayCircle,
   Route as RouteIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { requiredItem } from "./catalog";
 import { Dialog } from "./Controls";
@@ -16,7 +15,7 @@ import { examples } from "./Examples";
 import type { Study } from "./journey";
 import { Playback } from "./Playback";
 
-function Example({
+export function Example({
   id,
   catalog,
   inspecting = false,
@@ -100,58 +99,44 @@ export function StudyMap({
   study,
   catalog,
   active,
-  inspecting,
   select,
   browse,
 }: {
   study: Study;
   catalog: Record<string, Entry>;
   active: string | undefined;
-  inspecting: boolean;
   select: (id: string) => void;
   browse: () => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rail = strip.current;
+    const target = rail?.querySelector<HTMLElement>("[aria-current]");
+    if (rail && target)
+      rail.scrollLeft =
+        target.offsetLeft - (rail.clientWidth - target.offsetWidth) / 2;
+  }, [active]);
   return (
-    <section className="study" aria-label="Journey overview">
-      <div>
-        <div className="between study-heading">
+    <section className="study-rail" aria-label="Journey overview">
+      <div className="between study-heading"><button className="route-intro" title={study.question} onClick={browse}>
+        <RouteIcon /> <span>{study.question}</span>
+        <ChevronRight />
+      </button>
+        {active && <Review key={study.id} study={study} catalog={catalog} />}
+      </div>
+      <div className="study-grid" ref={strip}>
+        {study.topics.map((id, i) => (
           <button
-            className="eyebrow"
-            aria-label={study.section + ", browse all journeys"}
-            onClick={browse}
+            key={id}
+            onClick={() => select(id)}
+            aria-current={active === id ? "step" : undefined}
           >
-            <RouteIcon /> {study.section} <ChevronRight />
+            <KindIcon kind={requiredItem(catalog, id).kind} />
+            <span>
+              {i + 1} · {requiredItem(catalog, id).title}
+            </span>
           </button>
-          {active && <Review key={study.id} study={study} catalog={catalog} />}
-        </div>
-        <h2>{study.question}</h2>
-        <div className="study-grid">
-          {study.topics.map((id, i) => {
-            const entry = requiredItem(catalog, id);
-            return (
-              <button
-                key={id}
-                onClick={() => select(id)}
-                aria-current={active === id ? "true" : undefined}
-              >
-                <span className="ordinal">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span>
-                  <small>{entry.kind}</small>
-                  <b>{entry.title}</b>
-                </span>
-                <KindIcon kind={entry.kind} />
-              </button>
-            );
-          })}
-        </div>
-        {active && (
-          <Example id={active} catalog={catalog} inspecting={inspecting} />
-        )}
-        <p>
-          <BookOpen /> Numbers show reading order. Icons represent topic types.
-        </p>
+        ))}
       </div>
     </section>
   );
@@ -168,7 +153,7 @@ export function StudyList({
 }) {
   return (
     <>
-      <h3>Illustrated journey</h3>
+      <h3>Start here</h3>
       <button
         className="step-link"
         aria-current={!current ? "true" : undefined}

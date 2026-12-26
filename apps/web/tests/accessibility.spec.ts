@@ -83,3 +83,22 @@ test("the journey directory and study overview meet automated WCAG checks", asyn
   ).toBeVisible();
   await audit(page, "journey directory");
 });
+
+test("network, focused scenes and scene selection meet automated WCAG checks", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?map=all"));
+  await audit(page, "full map");
+  await page.locator(".directory .index-items button").first().click();
+  await expect(page.locator(".wn-link").first()).toBeVisible();
+  await audit(page, "neighbourhood");
+  for (const name of ["Anatomy", "Mechanism"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator(".diagram [data-focus]").first()).toBeVisible();
+    await audit(page, name);
+    await page.locator(".place").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await audit(page, name + " scenes");
+    await page.keyboard.press("Escape");
+  }
+});

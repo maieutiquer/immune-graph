@@ -459,7 +459,10 @@ test("join a journey, inspect its evidence and resume from a different subject",
     /^https:\/\//,
   );
   await dialog.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: /Phagocytosis/ }).click();
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /Phagocytosis/ })
+    .click();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Phagocytosis" }),
