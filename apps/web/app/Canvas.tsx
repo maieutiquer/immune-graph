@@ -87,14 +87,21 @@ export function Canvas(props: CanvasProps) {
   } = props;
   const root = useRef<HTMLElement>(null);
   const moveFocus = useRef(false);
+  function inspect(id: string) {
+    moveFocus.current =
+      id !== focus && !!root.current?.querySelector(".diagram :focus-visible");
+    props.inspect(id);
+  }
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
-    root.current
-      ?.querySelector<SVGElement>(
-        '.diagram [role="button"][aria-current="true"]',
-      )
-      ?.focus({ preventScroll: true });
+    // Keep focus on a surviving control. A change of illustration can
+    // detach the original marker even when starting from a lesson.
+    if (document.activeElement !== document.body) return;
+    const marker = root.current?.querySelector<SVGElement>(
+      '.diagram [role="button"][aria-current="true"]',
+    );
+    (marker ?? root.current)?.focus({ preventScroll: true });
   }, [focus]);
   const [paused, setPaused] = useState(false);
   const [play, setPlay] = useState(0);
@@ -193,20 +200,10 @@ export function Canvas(props: CanvasProps) {
           selection={inspectedFrame(view, scene, focus)}
           quiz={props.quiz}
         >
-          <Stage {...props} play={play} />
+          <Stage {...props} play={play} inspect={inspect} />
         </Playback>
       ) : (
-        <Stage
-          key={key}
-          {...props}
-          play={play}
-          inspect={(id) => {
-            moveFocus.current =
-              id !== focus &&
-              !!root.current?.querySelector(".diagram :focus-visible");
-            props.inspect(id);
-          }}
-        />
+        <Stage key={key} {...props} play={play} inspect={inspect} />
       )}
       {visual.kind === "all" && (
         <div className="map-key">

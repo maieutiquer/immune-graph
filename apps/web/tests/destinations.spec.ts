@@ -78,3 +78,19 @@ test("the lymph node and follicle do not open the border topic", async ({
   await expect(page).toHaveURL("/?view=anatomy&topic=node");
   await expect(page.locator(".step-heading h2")).toHaveText("Lymph node");
 });
+
+test("keyboard focus follows the lymph node into its anatomy diagram", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?view=anatomy"));
+  await page
+    .getByRole("group", { name: "Lymph node cross-section" })
+    .getByRole("button", { name: "Lymph node", exact: true })
+    .press("Enter");
+  await expect(page).toHaveURL("/?view=anatomy&topic=node");
+  const marker = page
+    .locator(".ir-sites")
+    .getByRole("button", { name: "Lymph node", exact: true });
+  await expect(marker).toHaveAttribute("aria-current", "true");
+  await expect(marker).toBeFocused();
+});
