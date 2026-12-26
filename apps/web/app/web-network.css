@@ -1,4 +1,6 @@
 .wn {
+  /* The viewport clips the path from a zoomed node outside the reset SVG. */
+  overflow: visible;
   font-family: var(--font-title);
 }
 .wn-exit {

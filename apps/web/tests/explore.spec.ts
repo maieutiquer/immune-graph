@@ -100,16 +100,20 @@ test("a network neighbour moves from its zoomed position into the centre", async
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/?topic=inflammation");
   await page.getByTitle("Expand canvas").click();
-  await page.getByTitle("Zoom in").click();
+  // At 200% the selected topic starts outside the reset SVG's bounds.
+  const zoom = page.getByTitle("Zoom in");
+  for (let i = 0; i < 4; i++) await zoom.click();
+  await expect(page.getByTitle("Reset zoom")).toHaveText("200%");
   const network = page.locator(".wn");
   const source = network
     .getByRole("button", { name: "Acute-phase response", exact: true })
     .locator(".wn-halo");
   await source.hover();
   // Measure the circle without the extra stroke painted on hover.
-  const before = await source.evaluate((halo) =>
-    halo.getBoundingClientRect().toJSON(),
-  );
+  const before = await source.evaluate((halo) => {
+    const { x, y, width, height } = halo.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2, width };
+  });
   // Freeze the first frame at commit, even if the CI runner is slow.
   await page.locator(".canvas").evaluate((root) => {
     const observer = new MutationObserver(() => {
@@ -150,7 +154,7 @@ test("a network neighbour moves from its zoomed position into the centre", async
   const [start, middle, end] = await focus.evaluate((node) => {
     const move = node.getAnimations()[0]!;
     const duration = Number(move.effect!.getComputedTiming().duration);
-    return [0, 0.3, 1].map((fraction) => {
+    const frames = [0, 0.3, 1].map((fraction) => {
       move.currentTime = duration * fraction;
       const box = node.querySelector(".wn-halo")!.getBoundingClientRect();
       return {
@@ -159,17 +163,16 @@ test("a network neighbour moves from its zoomed position into the centre", async
         width: box.width,
       };
     });
+    move.currentTime = duration / 4;
+    return frames;
   });
-  expect(start!.x).toBeCloseTo(before.x + before.width / 2, 0);
-  expect(start!.y).toBeCloseTo(before.y + before.height / 2, 0);
+  expect(start!.x).toBeCloseTo(before.x, 0);
+  expect(start!.y).toBeCloseTo(before.y, 0);
   expect(start!.width).toBeCloseTo(before.width, 0);
   expect(middle!.x).toBeLessThan(start!.x);
   expect(middle!.x).toBeGreaterThan(end!.x);
   const box = (await network.boundingBox())!;
   expect(end!.x).toBeCloseTo(box.x + box.width / 2, 0);
-  await focus.evaluate((node) => {
-    node.getAnimations()[0]!.currentTime = 100;
-  });
   await page.getByTitle("Pause diagram").click();
   expect(await focus.evaluate((node) => node.getAnimations().length)).toBe(0);
   await expect(exit).toHaveCount(0);
