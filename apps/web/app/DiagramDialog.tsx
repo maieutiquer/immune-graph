@@ -196,6 +196,7 @@ export function DiagramDialog({
       <Input
         type="search"
         aria-label="Filter scenes"
+        aria-describedby="scene-results"
         placeholder={
           places ? "Find a place or topic" : "Find a process or topic"
         }
@@ -204,6 +205,7 @@ export function DiagramDialog({
       />
       <div className="index-items">
         <SearchStatus
+          id="scene-results"
           count={items.length}
           empty="No scenes match. Try a topic name."
         />

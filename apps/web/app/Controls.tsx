@@ -41,14 +41,17 @@ export function SkipLink({
 }
 
 export function SearchStatus({
+  id,
   count,
   empty,
 }: {
+  id: string;
   count: number;
   empty: string;
 }) {
   return (
     <output
+      id={id}
       aria-live="polite"
       aria-atomic="true"
       className={count ? "sr-only" : "my-3 block text-secondary-foreground"}
