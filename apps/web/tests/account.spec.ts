@@ -138,6 +138,10 @@ test("saved views are private and survive signing out and back in", async ({
       user: { email: second.email },
       place: "journey=complement&step=7",
     });
+    await other.goto("/");
+    await other.getByRole("button", { name: "Account", exact: true }).click();
+    await other.getByRole("button", { name: "Resume saved view" }).click();
+    await expect(other).toHaveURL("/?journey=complement&step=7");
     await expect(readAccount(page)).resolves.toMatchObject(saved);
   } finally {
     await otherSession.close();

@@ -716,7 +716,7 @@ export function Account({
         if (!sessionTag || data.sessionTag !== sessionTag)
           throw new AccountError(412);
         if (data.place !== null)
-          resume(readState(new URLSearchParams(data.place), catalog));
+          resume(readState(new URLSearchParams(data.place), catalog, studies));
       }
       if (data.sessionTag !== sessionTag) setKeys(null);
       setAccount(data);
