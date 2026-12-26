@@ -32,12 +32,7 @@ import { AtlasMap } from "./AtlasMap";
 import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
-import {
-  diagramFrames,
-  inspectedFrame,
-  Playback,
-  usePlaybackSettings,
-} from "./Playback";
+import { diagramFrames, inspectedFrame, Playback } from "./Playback";
 import { NetworkGlyph, WebNetwork } from "./WebNetwork";
 
 const Sites = lazy(async () => ({ default: (await import("./Sites")).Sites }));
@@ -94,7 +89,7 @@ export function Canvas(props: CanvasProps) {
       )
       ?.focus({ preventScroll: true });
   }, [focus]);
-  const { paused, setPaused } = usePlaybackSettings();
+  const [paused, setPaused] = useState(false);
   const [play, setPlay] = useState(0);
   const { scene } = state;
   const view = visual.kind === "all" ? "network" : state.view;
@@ -206,14 +201,14 @@ export function Canvas(props: CanvasProps) {
         <div className="playback box">
           <button
             onClick={() => setPaused(!paused)}
-            aria-label={paused ? "Play animation" : "Pause animation"}
-            title={paused ? "Play animation" : "Pause animation"}
+            aria-label={paused ? "Play diagram" : "Pause diagram"}
+            title={paused ? "Play diagram" : "Pause diagram"}
           >
             {paused ? <Play /> : <Pause />}
           </button>
           <button
-            title="Replay animation"
-            aria-label="Replay animation"
+            title="Replay diagram"
+            aria-label="Replay diagram"
             onClick={() => {
               setPaused(false);
               setPlay((n) => n + 1);
@@ -391,16 +386,20 @@ function Stage(props: CanvasProps & { play: number }) {
                 }
           }
         >
-          <Suspense
-            key={play}
-            fallback={
-              <span className="drawing-loading" aria-live="polite">
-                Loading illustration…
-              </span>
-            }
-          >
-            <Illustration {...props} />
-          </Suspense>
+          {visual.kind === "site" || visual.kind === "mechanism" ? (
+            <Suspense
+              key={play}
+              fallback={
+                <span className="drawing-loading" aria-live="polite">
+                  Loading illustration…
+                </span>
+              }
+            >
+              <Illustration {...props} />
+            </Suspense>
+          ) : (
+            <Illustration key={play} {...props} />
+          )}
         </div>
         {ping && (
           <span

@@ -354,6 +354,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       visual.kind === "site" ||
       visual.kind === "mechanism";
     change({
+      view: visual.kind === "all" ? "network" : view,
       topic: id,
       site: keepSite ? visual.place.id : undefined,
       map: isLinked(id) && follow ? "focus" : undefined,
@@ -363,6 +364,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     setExpanded(false);
     // Library routes use a centred neighbourhood for older topics too.
     change({
+      view: visual.kind === "all" ? "network" : view,
       topic: id,
       site: undefined,
       map: isLinked(id) ? "focus" : undefined,

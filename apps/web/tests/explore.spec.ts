@@ -72,7 +72,10 @@ test("journey focus follows the view and playback controls", async ({
 }) => {
   await page.goto("/?journey=complement&step=4");
   const canvas = page.locator(".canvas");
-  await canvas.getByRole("button", { name: "Pause animation" }).click();
+  const example = page.locator("aside .ir-playback");
+  await expect(example).toHaveAttribute("data-playing", "true");
+  await canvas.getByRole("button", { name: "Pause diagram" }).click();
+  await expect(example).toHaveAttribute("data-playing", "true");
   for (const name of ["Network", "Anatomy", "Mechanism"]) {
     await canvas.getByRole("button", { name, exact: true }).click();
     await expect(
@@ -80,7 +83,7 @@ test("journey focus follows the view and playback controls", async ({
     ).toBeVisible();
     await expect(canvas).toHaveAttribute("data-paused", "true");
   }
-  await canvas.getByRole("button", { name: "Replay animation" }).click();
+  await canvas.getByRole("button", { name: "Replay diagram" }).click();
   await expect(canvas).toHaveAttribute("data-paused", "false");
 });
 
@@ -103,6 +106,8 @@ test("a study quiz opens without a highlighted answer", async ({ page }) => {
   await expect(page.getByRole("radio")).toHaveCount(3);
   await expect(page.locator(".atlas-map")).toBeVisible();
   await expect(page.locator("[data-focus]")).toHaveCount(0);
+  await page.locator('.map-node[data-inspect="macrophage"]').click();
+  await expect(page.locator('.wn [data-focus="macrophage"]')).toBeVisible();
 });
 
 test("keyboard focus follows a newly selected actor", async ({ page }) => {
@@ -114,4 +119,22 @@ test("keyboard focus follows a newly selected actor", async ({ page }) => {
   await expect(
     page.locator('[data-focus="memory-t"] [role=button]'),
   ).toBeFocused();
+});
+
+test("topic tour and sources stay reachable on small screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/?journey=barriers&step=2");
+  await expect(page.getByRole("button", { name: "Topic tour" })).toBeInViewport(
+    { ratio: 1 },
+  );
+  await page.setViewportSize({ width: 960, height: 720 });
+  await page.goto("/");
+  const sources = page.getByRole("button", { name: "Diagram sources" });
+  await expect(sources).toBeVisible();
+  await sources.click();
+  await expect(
+    page.getByRole("dialog", { name: "Diagram sources" }),
+  ).toBeVisible();
 });
