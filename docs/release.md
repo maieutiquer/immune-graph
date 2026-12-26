@@ -6,6 +6,27 @@ Each normal release holds its environment lock through a public browser check. C
 
 Both publishers recheck the [GitHub attestations](https://cli.github.com/manual/gh_attestation_verify) on the raw manifest. Promotion requires the current commit. Rollback recovers the original source SHA from the verified provenance certificate and requires a signed SBOM for the same source. Only GitHub-hosted runs of Deploy on main qualify. Apply the [bootstrap identity change](../infrastructure/terraform/bootstrap/identity.tf) separately in staging first. Confirm the reusable release workflow can authenticate before applying production. No change to the caller or production approval is needed.
 
+## Commits and production release notes
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) on every new commit. Rebase merges keep each subject. The Application check examines the PR commits, excluding merge commits and existing main history. Use a lowercase type, optional scope and a short description, for example `fix(quiz): keep the answer after a failed request`. Types are `feat`, `fix`, `perf`, `revert`, `refactor`, `docs`, `style`, `test`, `build`, `ci` and `chore`. For an incompatible change, add `!` before the colon or a `BREAKING CHANGE:` footer.
+
+Describe each visible change once per PR in a new `changes/<unique-slug>.<category>.md` file. Write one plain-text line of up to 300 characters in the reader’s language. For example, `changes/quiz-retry.fixed.md` could say “If the connection drops, you can retry the quiz without choosing your answer again.” Avoid private details and coordinate security disclosures separately.
+
+- Choose `added`, `changed`, `deprecated`, `removed`, `fixed` or `security` following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Use `breaking` for incompatibilities and explain the action readers must take.
+- CI requires an entry in a PR containing `feat`, `fix` or `perf`. For an internal change, put `Release-note: none` in a separate footer paragraph of that commit. Breaking changes always require a `.breaking.md` entry. Reviewers check that the notes cover the whole PR.
+- Keep entries in Git. Edit or delete a pending entry when the underlying change is corrected or reverted before production. Editing a shipped entry republishes it. For a revert after release, add a new entry explaining the user impact. Deletions alone produce no notes.
+
+Run these from the root after committing. The first command checks the branch against its common ancestor with main. The second prints Markdown between two commits, oldest first. Use the full serving and candidate SHAs from Deploy to reproduce the entries for any release.
+
+```sh
+pnpm run check:commits origin/main
+pnpm run release:notes "$(git merge-base origin/main HEAD)" HEAD
+```
+
+During a normal production deployment, read **Proposed production release notes** in the Deploy summary before approving. The comparison starts at the source serving production during rehearsal, so it includes skipped promotions and follows rollbacks. Confirm the full diff separately, including changes with no public entry.
+
+After production passes Chrome verification, the same run records a dated summary and a downloadable `production-notes-<sha>-<attempt>` artifact containing `release-notes.md`, the revision, image digest and comparison link. Archive it with the release record before Actions retention expires. If the upload fails after traffic switches, check the live revision and recover the notes from Git. Staging, bootstrap and emergency rollback skip this publication. No tag or public GitHub Release is created.
+
 ## First service creation
 
 A normal deployment refuses to create a missing service. Investigate missing state or an unexpected project first. For a genuinely new service, grant temporary creation access and dispatch Deploy on main with the current full commit ID and the intended `bootstrap_environment`. Leave rollback inputs empty or at their defaults. Production bootstrap still requires verified staging and production approval.

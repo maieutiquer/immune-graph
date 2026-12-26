@@ -8,7 +8,7 @@ Link the failing case and the passing checks. List skipped or retried tests and 
 
 ## Release and recovery
 
-Describe migration, backup, configuration and rollout order. Can the previous version run with the new schema and settings? How would you restore service?
+Link the [changelog entries](https://github.com/maieutiquer/immune-routes/blob/main/docs/release.md#commits-and-production-release-notes) or explain why this is internal. Describe migration, backup, configuration and rollout order. Can the previous version run with the new schema and settings? How would you restore service?
 
 ## Review
 

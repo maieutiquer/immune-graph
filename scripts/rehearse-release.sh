@@ -37,7 +37,7 @@ unset GH_TOKEN
 # Never install a PR branch or arbitrary commit named by an HTTP response.
 git rev-list --first-parent "$GITHUB_SHA" | grep -Fx "$source_sha" > /dev/null
 env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_STEP_SUMMARY -u GITHUB_PATH pnpm run test:upgrade "$source_sha"
-printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+printf 'revision=%s\nsource=%s\n' "$revision" "$source_sha" >> "$GITHUB_OUTPUT"
 {
   printf '### %s release review\n\n' "$TARGET"
   printf 'Serving revision %s at %s passed the upgrade and rollback rehearsal against %s.\n\n' "$revision" "$source_sha" "$GITHUB_SHA"

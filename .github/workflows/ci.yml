@@ -30,12 +30,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - &checkout
-        uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          # Compare the tested merge commit with its actual base parent.
-          fetch-depth: 2
+          # Check every commit that a rebase merge would preserve.
+          fetch-depth: 0
       - name: Check every workflow against its upstream lock
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,6 +81,9 @@ jobs:
           node-version-file: .ci-node-version
           require-lockfile: true
       - run: test "$(node --version)" = "v$(cat .ci-node-version)"
+      - name: Check PR commit headers and release notes
+        if: github.event_name == 'pull_request'
+        run: pnpm run check:commits HEAD^1 HEAD^2
       - run: pnpm audit --audit-level moderate
       - run: pnpm audit engines
       - run: pnpm peers check
@@ -100,7 +102,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - *checkout
+      - &checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
       - *node-pin
       - uses: actions/setup-node@v7.2.0
         with:

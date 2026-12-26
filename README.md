@@ -13,6 +13,10 @@ An interactive immunology atlas. Follow one protein from B-cell capture to recog
 | Deploy the exact image that passed tests | [CI](./.github/workflows/ci.yml) runs Chrome against the Linux container. [Promotion](./scripts/promote.sh) exercises a tagged Cloud Run revision with zero normal traffic before the service switches. |
 | Prove the data can be recovered | [Restore drills](./scripts/recovery/README.md) load encrypted account data into disposable PostgreSQL with the real schema, journal, constraints and restricted grants. Sessions and one-time codes stay out of the backup. |
 
+### Commits and release notes
+
+We ship one application from private workspaces. Rebase merges preserve [Conventional Commits](./docs/release.md#commits-and-production-release-notes). Small, reviewed changelog entries keep parallel PRs independent. [Deploy](./.github/workflows/release.yml) groups the entries since the actual serving commit and saves Markdown after production verification. The image digest identifies the build. Package version bumps can wait until we publish packages independently. [Git history tests](./scripts/release-notes.test.mjs) cover skipped releases and reverts.
+
 ## Run locally
 
 Use [Node.js 26](./.node-version) and the [pinned pnpm version](./package.json) from the workspace root. To match CI exactly with fnm, run `fnm use --install-if-missing "$(bash scripts/node-version.sh)"`. Start Docker with Compose v2 or newer. [Install pnpm](https://pnpm.io/installation) if needed. No hosted credentials are required.

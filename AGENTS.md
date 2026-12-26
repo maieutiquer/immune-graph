@@ -2,6 +2,7 @@
 
 A solo developer directs the project. AI agents write, review and test all code. Use frontier models exclusively, including for subagents.
 
+- Use Conventional Commits and [release notes](docs/release.md#commits-and-production-release-notes). Check the committed branch with `pnpm run check:commits origin/main`.
 - Work from the pnpm workspace root. `pnpm run check` covers formatting, lint, types, unit tests and the production build. For release parity run `pnpm run test:container --browser` with Docker and stable Google Chrome. It uses disposable Postgres.
 - Use Chrome DevTools MCP proactively to verify UI changes and diagnose browser or performance issues.
 - Shared URLs encode concept IDs, step numbers and the selected scene separately. Preserve old links and detour/resume behaviour when editing `apps/web/app/journey.ts`.

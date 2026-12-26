@@ -5,6 +5,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    commit-message:
+      prefix: "chore(deps)"
     schedule:
       interval: weekly
     allow:
@@ -31,6 +33,8 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    commit-message:
+      prefix: "chore(deps)"
     schedule:
       interval: weekly
     cooldown:
@@ -43,6 +47,8 @@ updates:
   # Review runtime, distribution and package manager images individually.
   - package-ecosystem: docker
     directory: /
+    commit-message:
+      prefix: "chore(deps)"
     schedule:
       interval: weekly
     cooldown:
@@ -55,6 +61,8 @@ updates:
     directories:
       - /
       - /.github
+    commit-message:
+      prefix: "chore(deps)"
     schedule:
       interval: weekly
     cooldown:
@@ -76,6 +84,8 @@ updates:
       - /infrastructure/terraform/neon
       - /infrastructure/terraform/porkbun
       - /infrastructure/terraform/service
+    commit-message:
+      prefix: "chore(deps)"
     schedule:
       interval: weekly
     cooldown:
