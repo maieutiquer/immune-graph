@@ -1,6 +1,6 @@
-.playback[data-phase="0"] [data-cue="0"],
-.playback[data-phase="1"] [data-cue="1"],
-.playback[data-phase="2"] [data-cue="2"] {
+.ir-playback[data-phase="0"] [data-cue="0"],
+.ir-playback[data-phase="1"] [data-cue="1"],
+.ir-playback[data-phase="2"] [data-cue="2"] {
   opacity: 1;
   &.ir-callout rect {
     stroke-opacity: 1;
@@ -23,7 +23,7 @@
 @media (prefers-reduced-motion: no-preference) {
   /* Manual stepping shows a completed contact, while Pause freezes the
      current frame. The segmented reading cues never move the labels. */
-  .playback:not([data-manual="true"]) {
+  .ir-playback:not([data-manual="true"]) {
     &[data-phase="0"] .ir-follicle,
     &[data-phase="1"] .ir-zone,
     &[data-phase="2"] .ir-cell [data-artwork] {

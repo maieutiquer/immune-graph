@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -69,6 +70,32 @@ export function diagramFrames(view: View, scene: number): Frame[] {
   return lines.map(([title, caption]) => ({ title, caption }));
 }
 
+// Only match a selection within its current view. An unrelated detour
+// should stop playback without navigating or changing the scene.
+export function inspectedFrame(view: View, scene: number, topic: string) {
+  if (!topic) return undefined;
+  const groups =
+    view === "network"
+      ? [
+          ["antigen", "capture", "bcr"],
+          ["bcell", "processing", "peptide", "mhc"],
+          ["tcell", "recognition", "tcr", "comparison"],
+        ]
+      : view === "anatomy"
+        ? [["bcell"], ["priming", "tcell"], ["location"]]
+        : scene === 2
+          ? [["antigen"], ["bcr"], ["capture", "bcell"]]
+          : scene === 3
+            ? [["processing"], ["peptide"], ["bcell", "mhc"]]
+            : [
+                ["mhc", "peptide"],
+                ["tcr", "recognition", "comparison"],
+                ["tcell", "bcell"],
+              ];
+  const index = groups.findIndex((items) => items.includes(topic));
+  return index === -1 ? undefined : index;
+}
+
 // Use the contact coordinates from Detail. The network itself encodes
 // relationships, so a peptide never travels down an arrow to the other cell.
 function CloseUp({ phase }: { phase: number }) {
@@ -129,6 +156,7 @@ export function Playback({
   frames = network,
   children,
   inspecting = "",
+  selection,
   illustration,
   tour = false,
   quiz = false,
@@ -137,6 +165,7 @@ export function Playback({
   frames?: readonly Frame[];
   children?: ReactNode;
   inspecting?: string;
+  selection?: number | undefined;
   illustration?: ReactNode;
   tour?: boolean;
   quiz?: boolean;
@@ -144,11 +173,13 @@ export function Playback({
 }) {
   const settings = useContext(Settings)!;
   const container = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState(initial);
+  const [position, setPosition] = useState(initial);
   const [cycle, setCycle] = useState(0);
   const [mode, setMode] = useState<"auto" | "play" | "pause" | "step">("auto");
   const [reduced, setReduced] = useState(true);
   const [hidden, setHidden] = useState(false);
+  const phase =
+    mode === "auto" && selection !== undefined ? selection : position;
   const frame = frames[phase]!;
   const auto = !reduced && !inspecting && (tour || !settings.paused);
   const playing = mode === "auto" ? auto : mode === "play";
@@ -172,11 +203,12 @@ export function Playback({
   }, [inspecting, quiz]);
 
   function seek(index: number) {
-    setPhase(index);
+    setPosition(index);
     setCycle((n) => n + 1);
   }
   function preference(run: boolean) {
     if (!tour) settings.setPaused(!run);
+    setPosition(phase);
     setMode(run ? "play" : "pause");
   }
   function replay() {
@@ -197,13 +229,22 @@ export function Playback({
     seek(initial);
   }
   const rate = speeds[settings.speed]!;
+  // Adjust the rate instead of shortening a running animation. Shortening
+  // a paused frame past its playhead would finish the countdown prematurely.
+  useLayoutEffect(() => {
+    for (const animation of container.current?.getAnimations({
+      subtree: true,
+    }) ?? []) {
+      if (animation instanceof CSSAnimation && animation.playbackRate !== rate)
+        animation.playbackRate = rate;
+    }
+  }, [cycle, manual, playing, quiz, rate, phase]);
   if (quiz) return <>{children}</>;
   return (
     <div
       ref={container}
-      className={tour ? "playback tour" : "playback"}
+      className={tour ? "ir-playback tour" : "ir-playback"}
       data-phase={phase}
-      data-speed={rate}
       data-playing={playing && !hidden}
       data-manual={manual}
     >
@@ -254,7 +295,7 @@ export function Playback({
                     <i
                       key={cycle}
                       onAnimationEnd={() => {
-                        if (playing) seek((phase + 1) % frames.length);
+                        seek((phase + 1) % frames.length);
                       }}
                     />
                   )}

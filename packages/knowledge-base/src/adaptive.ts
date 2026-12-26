@@ -260,7 +260,7 @@ export const adaptiveEntries: Record<string, Entry> = {
     kind: "Molecule",
     description:
       "IgG is abundant in blood and tissue fluid. When IgG coats a microbe, cells called phagocytes can engulf it more easily. Marking a target this way is called opsonisation.",
-    claims: ["C-218"],
+    claims: ["C-218", "C-540"],
     aliases: ["Immunoglobulin G", "IgG opsonisation"],
   },
   iga: {
