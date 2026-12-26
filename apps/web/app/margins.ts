@@ -1,5 +1,4 @@
-// The book is the butt of the joke on clinical routes. Keep this commentary
-// off disease descriptions, quizzes, evidence and reference detours.
+// On clinical routes, joke about the book or vocabulary. Leave quizzes and reference detours alone.
 export const margins = new Map([
   ["innate", "I was going to introduce the first responders. They’ve started."],
   [
@@ -98,4 +97,50 @@ export const margins = new Map([
     "tumour-antigen",
     "Neo means new. I suggested ‘new’. The prefix committee declined.",
   ],
+  [
+    "pdc",
+    "Plasmacytoid dendritic cell. That’s my entire Scrabble rack and yours.",
+  ],
+  ["cdc1", "Presenting someone else’s work? I hope that slide has a citation."],
+  ["langerhans", "Local courier collects parcel, gives lecture on contents."],
+  ["ilc1", "IL-12 and IL-18 walk into a bar. Please don’t add them together."],
+  ["il-33", "Imagine a smoke alarm with a group chat."],
+  ["basophil", "A rare guest with a suspicious amount of hand luggage."],
+  ["double-positive", "CD4 or CD8? This thymocyte ticked both boxes."],
+  ["lineage-choice", "Ah. The form did say ‘tick one’."],
+  [
+    "alpha-beta",
+    "I asked for the ABCs of immunology. They handed me a Greek alphabet.",
+  ],
+  ["mait", "Every time I write MAIT, my spellchecker calls me mate."],
+  ["gamma-delta", "Vγ9Vδ2. I just watched my keyboard ask for a transfer."],
+  [
+    "microfold",
+    "Microfold is also what I call the tiny crease you left in my page.",
+  ],
+  [
+    "dimeric-iga",
+    "IgA plus IgA. The J chain is really holding this relationship together.",
+  ],
+  [
+    "secretory-component",
+    "The lift doors open. Part of the lift comes with you.",
+  ],
+  [
+    "light-zone",
+    "Previously on Linked recognition… remember the protein’s agent?",
+  ],
+  ["cd40", "CD40 meets CD40 ligand. A rare win for the naming committee."],
+  [
+    "dark-zone",
+    "Some B cells get another round of edits. My publisher said no.",
+  ],
+  [
+    "fab-fc",
+    "Two Fab arms and a flexible Y. My yoga instructor would be thrilled.",
+  ],
+  ["adcp", "IgG added handles. The macrophage left a five-star review."],
+  ["c3-convertase", "C3a and C3b cite creative differences."],
+  ["factor-h", "Factors H and I. I waved back."],
+  ["cd55", "Decay-accelerating factor is a worrying phrase for a paperback."],
 ]);
