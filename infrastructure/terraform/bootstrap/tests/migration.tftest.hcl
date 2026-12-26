@@ -28,6 +28,11 @@ run "migration_job" {
     }
   }
   override_resource {
+    target          = google_service_account.deploy[0]
+    override_during = plan
+    values          = { name = "projects/atlas-example/serviceAccounts/deploy@atlas-example.iam.gserviceaccount.com", email = "deploy@atlas-example.iam.gserviceaccount.com" }
+  }
+  override_resource {
     target          = google_service_account.migration
     override_during = plan
     values          = { name = "projects/atlas-example/serviceAccounts/migrate@atlas-example.iam.gserviceaccount.com", email = "migrate@atlas-example.iam.gserviceaccount.com" }
