@@ -117,3 +117,27 @@ test.describe("touch map", () => {
     await expect(page.locator('[data-focus="allograft"]')).toBeVisible();
   });
 });
+
+test.describe("touch release", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  test("a zoomed map tap works even when no compatibility click reaches the drawing", async ({
+    page,
+  }) => {
+    await withAccountRefresh(page, () => page.goto("/?map=all"));
+    await page.getByRole("button", { name: "Zoom in", exact: true }).tap();
+    await expect(page.getByTitle("Reset zoom")).toHaveText("125%");
+    await page.locator(".atlas-map").evaluate((map) => {
+      map.addEventListener("click", (e) => e.stopPropagation(), {
+        capture: true,
+      });
+    });
+    await page.locator(graft).tap();
+    await expect(page.locator('[data-focus="allograft"]')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL("/?map=all");
+  });
+});

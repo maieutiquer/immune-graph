@@ -329,6 +329,7 @@ function Stage(props: CanvasProps & { play: number }) {
       play={play}
       highlight={highlight}
       label={catalog[highlight]?.title}
+      inspect={props.inspect}
     >
       <Illustration key={play} {...props} />
     </Viewport>
@@ -341,6 +342,7 @@ function Viewport({
   play,
   highlight,
   label,
+  inspect,
   children,
 }: {
   visual: Visual;
@@ -348,6 +350,7 @@ function Viewport({
   play: number;
   highlight: string;
   label: string | undefined;
+  inspect: CanvasProps["inspect"];
   children: ReactNode;
 }) {
   const rate = usePlaybackRate();
@@ -400,6 +403,33 @@ function Viewport({
   } | null>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const moved = useRef(false);
+  const zoomed = (camera?.zoom ?? 100) > 100;
+  useLayoutEffect(() => {
+    if (!overview || !zoomed) return;
+    const box = viewport.current!;
+    // After a pan the browser may suppress the compatibility click. Commit
+    // a stationary tap on release and cancel that click to avoid opening twice.
+    function release(event: TouchEvent) {
+      if (!event.cancelable || event.touches.length || moved.current) return;
+      const touch = event.changedTouches[0];
+      if (!touch || event.changedTouches.length !== 1) return;
+      const node = document
+        .elementFromPoint(touch.clientX, touch.clientY)
+        ?.closest<SVGGElement>(".map-node");
+      const id = node?.dataset.inspect;
+      if (
+        !id ||
+        !node ||
+        !box.contains(node) ||
+        !node.contains(touch.target as Node)
+      )
+        return;
+      event.preventDefault();
+      inspect(id);
+    }
+    box.addEventListener("touchend", release, { passive: false });
+    return () => box.removeEventListener("touchend", release);
+  }, [overview, zoomed, viewport, inspect]);
   function move(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.pointerId !== e.pointerId) return;
     if (!(e.buttons & 1)) return stop(e);
@@ -422,7 +452,7 @@ function Viewport({
       <div
         ref={viewport}
         data-view={visual.kind}
-        className={(camera?.zoom ?? 100) > 100 ? "viewport zoomed" : "viewport"}
+        className={zoomed ? "viewport zoomed" : "viewport"}
         onClickCapture={(e) => {
           if (e.detail && moved.current) {
             e.stopPropagation();
