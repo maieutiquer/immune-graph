@@ -12,6 +12,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { mutation, pins, reproduced, upgrade } from "./dependabot-pnpm.mjs";
 import {
   aligned,
   candidate,
@@ -71,6 +72,17 @@ function checks(ref) {
 /** @param {string} cwd @param {string[]} args */
 function git(cwd, ...args) {
   return run("git", args, cwd);
+}
+
+/** Preserve every byte including terminal newlines when verifying generated files.
+ * @param {string} cwd @param {string} rev @param {string} path */
+function blob(cwd, rev, path) {
+  return execFileSync("git", ["show", rev + ":" + path], {
+    cwd,
+    encoding: "utf8",
+    timeout: 90000,
+    maxBuffer: 8000000,
+  });
 }
 
 /** A GitHub rebase drops the bot signature. Only accept an exact replay of the signed tree.
@@ -198,8 +210,10 @@ function context(cwd, main, head, files) {
 function processPull(number, cwd) {
   const path = "pulls/" + number;
   const pr = object(api(path));
-  if (!candidate(pr)) return "not a single Dependabot update";
   const head = sha(object(pr.head).sha);
+  const receipt = join(state, number + "-" + head + ".sync");
+  const recorded = existsSync(receipt) ? head : undefined;
+  if (!candidate(pr, recorded)) return "not a verified Dependabot update";
   const file = join(state, number + "-" + head + ".json");
   const attempt = file + ".pending";
   if (existsSync(attempt)) return "interrupted review needs inspection";
@@ -217,9 +231,16 @@ function processPull(number, cwd) {
 
   git(cwd, "init", "-q", "--bare", "--template=");
   git(cwd, "fetch", "-q", url, main, head);
-  const parent = sha(git(cwd, "log", "-1", "--format=%P", head));
+  const bot = recorded ? sha(git(cwd, "log", "-1", "--format=%P", head)) : head;
+  const parent = sha(git(cwd, "log", "-1", "--format=%P", bot));
   git(cwd, "merge-base", "--is-ancestor", parent, main);
-  if (!authentic(number, cwd, head, parent)) return "unverified commit";
+  if (recorded) {
+    if (
+      readFileSync(receipt, "utf8") !== bot ||
+      !signed(object(api("commits/" + bot)))
+    )
+      return "unverified sync parent";
+  } else if (!authentic(number, cwd, head, parent)) return "unverified commit";
   const files = git(cwd, "diff", "--name-only", parent, head).split("\n");
   if (!dependencyFiles(files) || files.length !== pr.changed_files)
     return "unexpected paths";
@@ -248,6 +269,104 @@ function processPull(number, cwd) {
   }
   rmSync(wake, { force: true });
   const ci = checks(head);
+  if (recorded) {
+    if (!green(ci, false)) return "waiting for green sync checks";
+    const job = ci.find(
+      (c) => c.name === "Application" && object(c.app).id === 15368,
+    )?.id;
+    if (
+      typeof job !== "number" ||
+      !Number.isSafeInteger(job) ||
+      !reproduced(api("actions/jobs/" + job), head)
+    )
+      return "missing pnpm regeneration evidence";
+  }
+  const branch = object(pr.head).ref;
+  if (recorded || (files.length === 1 && files[0] === "Dockerfile")) {
+    const versions = upgrade(
+      blob(cwd, parent, "Dockerfile"),
+      blob(cwd, bot, "Dockerfile"),
+      branch,
+    );
+    if (recorded && !versions) return "unexpected sync";
+    if (versions) {
+      if (!merge && !recorded) return "pnpm sync required (review only)";
+      const paths = ["Dockerfile", "package.json", "pnpm-lock.yaml"];
+      if (
+        !signed(object(api("commits/" + bot))) ||
+        git(cwd, "diff", "--name-only", parent, bot) !== "Dockerfile" ||
+        git(
+          cwd,
+          "diff",
+          "--name-only",
+          parent,
+          main,
+          "--",
+          ...paths,
+          "pnpm-workspace.yaml",
+          "scripts/sync-pnpm.mjs",
+          ".github/workflows/ci.yml",
+        )
+      )
+        return "pnpm sync requires a current signed Docker-only change";
+      const expected = pins(
+        versions,
+        blob(cwd, parent, "package.json"),
+        blob(cwd, parent, "pnpm-lock.yaml"),
+        (name) =>
+          JSON.parse(
+            run("/usr/bin/curl", [
+              "-qfsS",
+              "--max-time",
+              "20",
+              "https://registry.npmjs.org/" + encodeURIComponent(name),
+            ]),
+          ),
+        now,
+      );
+      if (recorded) {
+        if (
+          files.join() !== paths.join() ||
+          git(cwd, "diff", "--name-only", bot, head) !==
+            "package.json\npnpm-lock.yaml" ||
+          Object.entries(expected).some(
+            ([path, content]) => blob(cwd, head, path) !== content,
+          )
+        )
+          return "unexpected pnpm sync content";
+      } else {
+        const latest = object(api(path));
+        if (
+          !candidate(latest) ||
+          object(latest.head).sha !== head ||
+          object(latest.head).ref !== branch ||
+          !mainRulesMatch(objects(api("rules/branches/main"))) ||
+          !green(checks(main), true) ||
+          sha(object(object(api("git/ref/heads/main")).object).sha) !== main
+        )
+          return "pnpm sync blocked by main or PR change";
+        const response = object(
+          JSON.parse(
+            execFileSync("gh", ["api", "graphql", "--input", "-"], {
+              cwd,
+              encoding: "utf8",
+              timeout: 90000,
+              input: JSON.stringify(
+                mutation(String(branch), head, versions.to, expected),
+              ),
+            }),
+          ),
+        );
+        const synced = sha(
+          object(object(object(response.data).createCommitOnBranch).commit).oid,
+        );
+        writeFileSync(join(state, number + "-" + synced + ".sync"), bot, {
+          flag: "wx",
+        });
+        return "pnpm pins updated, waiting for fresh CI " + synced;
+      }
+    }
+  }
   if (!ci.length || ci.some((c) => c.status !== "completed"))
     return "waiting for CI";
   const result = saved
@@ -309,6 +428,7 @@ function processPull(number, cwd) {
       head,
       main,
       sha(object(object(api("git/ref/heads/main")).object).sha),
+      recorded,
     )
   )
     return "PR or main changed";

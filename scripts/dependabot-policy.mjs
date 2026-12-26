@@ -13,14 +13,16 @@ export function sha(value) {
   return id;
 }
 
-/** @param {Record<string,unknown>} pr */
-export function candidate(pr) {
+/** @param {Record<string,unknown>} pr @param {string} [recordedSync] */
+export function candidate(pr, recordedSync) {
   const head = object(pr.head);
   const base = object(pr.base);
   return (
     pr.state === "open" &&
     pr.draft === false &&
-    pr.commits === 1 &&
+    (recordedSync === undefined
+      ? pr.commits === 1
+      : pr.commits === 2 && head.sha === sha(recordedSync)) &&
     object(pr.user).id === bot &&
     object(head.repo).full_name === repo &&
     object(base.repo).full_name === repo &&
@@ -98,10 +100,10 @@ export function aligned(dockerfile, manifest) {
   return !!version && object(manifest).packageManager === "pnpm@" + version;
 }
 
-/** @param {Record<string,unknown>} pr @param {string} head @param {string} main @param {string} current */
-export function ready(pr, head, main, current) {
+/** @param {Record<string,unknown>} pr @param {string} head @param {string} main @param {string} current @param {string} [recordedSync] */
+export function ready(pr, head, main, current, recordedSync) {
   return (
-    candidate(pr) &&
+    candidate(pr, recordedSync) &&
     pr.mergeable_state === "clean" &&
     object(pr.head).sha === head &&
     current === main

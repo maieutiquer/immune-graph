@@ -461,6 +461,7 @@ if (mac) {
         [
           "dependabot",
           "dependabot-policy",
+          "dependabot-pnpm",
           "dependabot-review",
           "github-policy",
           "json",
