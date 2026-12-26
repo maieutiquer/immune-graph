@@ -7,6 +7,9 @@ docker run --rm -i --platform linux/amd64 --network none --read-only --cap-drop=
   --entrypoint /bin/bash "${1:?local test image tag}" -es <<'TEST'
 set -eu
 umask 077
+[[ $(id -un) == postgres && ! -e /usr/local/bin/gosu ]]
+[[ $(pg_dump --version) == "pg_dump (PostgreSQL) 19."* ]]
+[[ $(psql --version) == "psql (PostgreSQL) 19."* ]]
 cd /tmp
 age-keygen -o key 2>/dev/null
 RECIPIENT=$(age-keygen -y key)
