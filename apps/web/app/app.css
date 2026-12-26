@@ -113,7 +113,7 @@ aside.atlas-panel {
   stroke-width: 2;
 }
 .progress button {
-  height: 20px;
+  height: 24px;
   flex: 1;
 }
 .progress button:before {
@@ -121,7 +121,7 @@ aside.atlas-panel {
   height: 5px;
   flex: 1;
   background: linear-gradient(var(--primary) 0 0) left / 0% 100% no-repeat
-    #334359;
+    var(--color-timeline);
   border-radius: 10px;
 }
 .progress button:hover:before {
@@ -129,6 +129,9 @@ aside.atlas-panel {
 }
 .progress button.filled:before {
   background-size: 100% 100%;
+}
+.progress button[aria-current]::before {
+  height: 10px;
 }
 .progress span {
   margin-left: 9px;
@@ -483,10 +486,6 @@ dialog::backdrop {
   }
   .chapters i {
     border: 0;
-  }
-  .progress button[aria-current]::before,
-  .chapters button[aria-pressed="true"] span {
-    height: 10px;
   }
   [data-variant="tab"][aria-pressed="true"],
   .study-grid button[aria-current] {

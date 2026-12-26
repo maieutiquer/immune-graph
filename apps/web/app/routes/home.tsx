@@ -146,6 +146,8 @@ export async function clientAction({
   }
 }
 
+type Destination = "reading" | "atlas";
+
 type Panel =
   | "account"
   | "steps"
@@ -319,11 +321,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const all = state.map === "all";
   const canvasExpanded = expanded;
   const body = useRef<HTMLDivElement>(null);
-  const readingTarget = useRef<string | null>(null);
+  const pendingFocus = useRef<{ query: string; id: Destination } | null>(null);
   useEffect(() => {
-    if (readingTarget.current !== params.toString()) return;
-    readingTarget.current = null;
-    document.getElementById("reading")?.focus();
+    const target = pendingFocus.current;
+    if (!target || target.query !== params.toString()) return;
+    pendingFocus.current = null;
+    document.getElementById(target.id)?.focus();
   }, [params, panel, sheet, expanded]);
   const { visit, setting } = useUsage(
     loaderData.features.analytics,
@@ -340,21 +343,33 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     setFilter("");
     setPanel(next);
   };
-  const change = (next: Partial<AtlasState>, replace = false) => {
+  const change = (
+    next: Partial<AtlasState>,
+    {
+      replace = false,
+      destination = "reading",
+    }: { replace?: boolean; destination?: Destination } = {},
+  ) => {
     show(null);
     setSheet(null);
     hover("");
     const target = linkState({ ...state, evidence: false, ...next });
-    const navigating = target.toString() !== params.toString();
-    // Keyboard selections can replace their own button. Follow them into
-    // the reading panel, leaving the interactive diagram's focus intact.
+    const query = target.toString();
+    const navigating = query !== params.toString();
+    // Keyboard selections can replace their own button. Follow them to
+    // the requested content. Diagram actors and persistent controls
+    // manage their own focus, as do the evidence dialogs.
     const active = document.querySelector(":focus-visible");
-    const reading =
+    const follow =
       !next.evidence &&
       !state.evidence &&
       !!active &&
-      !active.closest(".canvas");
-    readingTarget.current = reading ? target.toString() : null;
+      !active.closest(".diagram, .switch, .study-grid");
+    pendingFocus.current = follow ? { query, id: destination } : null;
+    if (follow && !navigating && !panel && sheet === null && !expanded) {
+      pendingFocus.current = null;
+      document.getElementById(destination)?.focus();
+    }
     if (navigating)
       setParams(target, {
         preventScrollReset: true,
@@ -362,7 +377,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         state: { openedEvidence: next.evidence },
       });
     if (
-      !reading &&
+      !(follow && destination === "reading") &&
       !next.evidence &&
       !state.evidence &&
       (next.step || next.view || next.topic)
@@ -458,12 +473,15 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   };
   const choose = (mode: "anatomy" | "mechanism", id: string, site?: string) => {
     setExpanded(false);
-    change({
-      view: mode,
-      topic: id === focus ? topic : id,
-      map: isLinked(id) ? "focus" : undefined,
-      site,
-    });
+    change(
+      {
+        view: mode,
+        topic: id === focus ? topic : id,
+        map: isLinked(id) ? "focus" : undefined,
+        site,
+      },
+      { destination: "atlas" },
+    );
   };
   const mapProps = {
     catalog,
@@ -839,6 +857,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                                 map: undefined,
                                 site: undefined,
                               },
+                          { destination: "atlas" },
                         )
                       }
                     >
@@ -924,7 +943,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           close={() =>
             isRecord(historyState) && historyState.openedEvidence === true
               ? void navigate(-1)
-              : change({ evidence: false }, true)
+              : change({ evidence: false }, { replace: true })
           }
         >
           <Sources ids={refs} evidence={evidence} />

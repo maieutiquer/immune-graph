@@ -19,7 +19,7 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   --light: #ffc475;
 }
 .canvas .ir-playback[data-phase="2"] {
-  --light: #c9abff;
+  --light: #decaff;
 }
 .canvas > .ir-playback > .playback-panel {
   position: absolute;
@@ -112,15 +112,16 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   height: 5px;
   border-radius: 4px;
   overflow: hidden;
-  background: #49607a;
+  background: var(--color-timeline);
 }
 .chapters button[aria-pressed="true"] span {
+  height: 10px;
   background: var(--light);
 }
 .chapters i {
   position: absolute;
   inset: 0;
-  background: #49607a;
+  background: var(--color-timeline);
   transform-origin: right;
   animation: countdown var(--beat) linear forwards;
   animation-play-state: var(--running);
