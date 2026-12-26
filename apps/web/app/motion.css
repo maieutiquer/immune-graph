@@ -41,7 +41,7 @@
   }
 
   /* Keep the camera independent of drag translation and SVG coordinates. */
-  .diagram {
+  .diagram:not([data-gesture="true"]) {
     transition: scale 240ms var(--settle);
   }
   .diagram > svg {
