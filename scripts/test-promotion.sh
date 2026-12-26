@@ -80,16 +80,16 @@ esac
 [[ "$CASE" != "error-$1" ]] || exit 1
 case "$1" in
   init)
-    [[ "$*" == "init -input=false -lockfile=readonly -backend-config=bucket=example -backend-config=prefix=staging" ]] ;;
+    [[ "$*" == "init -input=false -lockfile=readonly -backend-config=bucket=example -backend-config=prefix=staging" ]] || exit 1 ;;
   plan)
-    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]]
+    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]] || exit 1
     case "$*" in
       *-var=preview=*tag=*) echo preview ;;
       *-var=preview=*) echo cleanup ;;
       *) [[ "$CASE" != broken-plan || "$(cat current)" != preview ]] || exit 1; echo final ;;
     esac > mode ;;
   apply)
-    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]]
+    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]] || exit 1
     echo "apply-$(cat mode)" >> "$LOG"; cp mode current ;;
   output) if [[ "$3" == service_url ]]; then echo "https://$PUBLIC_HOST"; else echo "$TF_VAR_image"; fi ;;
   show)

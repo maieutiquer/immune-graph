@@ -11,10 +11,12 @@ check() {
     | {resource_drift:[{type:"google_cloud_run_v2_service",
         change: {actions:["update"], before:$service, after:$service}}]}
     | .resource_drift[0].change |= ('"$change"')')
+  set --
   if [[ "$phase" == promote ]]; then
+    set -- --arg phase promote
     plan=$(jq '{resource_changes:[{address:"google_cloud_run_v2_service.app",change:.resource_drift[0].change}]}' <<<"$plan")
   fi
-  if result=$(jq --arg phase "$phase" -ef scripts/cloud-run-drift.jq <<<"$plan" 2>&1); then
+  if result=$(jq "$@" -ef scripts/cloud-run-drift.jq <<<"$plan" 2>&1); then
     [[ "$expected" == pass ]]
   else
     [[ "$expected" != pass && "$result" == *"Cloud Run drift in $expected"* && "$result" != *private* ]]
@@ -59,3 +61,14 @@ check custom_audiences '.after.custom_audiences = ["private"]' promote
 check template.containers.image '.after.template[0].containers[0].image = "other"' promote
 if result=$(jq --arg phase promote -ef scripts/cloud-run-drift.jq <<< '{"resource_changes":[]}' 2>&1); then exit 1; fi
 [[ "$result" == *"Missing promotion target"* ]]
+
+check effective_labels '.after.effective_labels = {"private":"value"}'
+check effective_annotations '.before.effective_annotations = {"private":"value"}'
+check pass '.before.custom_audiences = ["a","b"] | .after.custom_audiences = ["b","a"]'
+check labels '.after.labels = {"private":"value"}' promote
+check annotations '.after.annotations = {"private":"value"}' promote
+check effective_labels '.after.effective_labels = {"private":"value"}' promote
+check effective_annotations '.after.effective_annotations = {"private":"value"}' promote
+check pass '.before.effective_labels = {"private":"value"} | .after_unknown.effective_labels = true' promote
+check effective_labels '.before.effective_labels = {"private":"value"} | .after_unknown.effective_labels = true'
+check annotations '.before.effective_labels = {"private":"value"} | .after_unknown.effective_labels = true | .after.annotations = {"private":"value"}' promote
