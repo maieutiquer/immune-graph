@@ -85,13 +85,17 @@ export function dependencyFiles(files) {
   );
 }
 
+/** @param {string} dockerfile */
+export function pnpmVersion(dockerfile) {
+  return /^FROM ghcr\.io\/pnpm\/pnpm:(\d+\.\d+\.\d+)@sha256:[a-f0-9]{64} AS pnpm$/m.exec(
+    dockerfile,
+  )?.[1];
+}
+
 /** @param {string} dockerfile @param {unknown} manifest */
 export function aligned(dockerfile, manifest) {
-  const pin =
-    /^FROM ghcr\.io\/pnpm\/pnpm:([\d.]+)@sha256:[a-f0-9]{64} AS pnpm$/m.exec(
-      dockerfile,
-    );
-  return !!pin && object(manifest).packageManager === "pnpm@" + pin[1];
+  const version = pnpmVersion(dockerfile);
+  return !!version && object(manifest).packageManager === "pnpm@" + version;
 }
 
 /** @param {Record<string,unknown>} pr @param {string} head @param {string} main @param {string} current */
