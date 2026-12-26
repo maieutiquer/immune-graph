@@ -7,7 +7,6 @@ import {
   optedIn,
   privacySignal,
 } from "./analytics";
-
 import { Switch } from "./components/ui/switch";
 
 type Visit = ReturnType<typeof createVisit> | null;
