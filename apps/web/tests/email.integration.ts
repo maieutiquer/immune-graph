@@ -217,6 +217,24 @@ await test("verification and recovery codes are single use, and resetting revoke
   assert.equal(tracked.rowCount, 0);
 
   await t.test(
+    "exhausted reset codes stay invalid without a distinct status",
+    async (t) => {
+      t.mock.method(
+        services,
+        "guard",
+        createAuthGuard(services.db, randomUUID(), "local", true).guard,
+      );
+      await post("email-otp/request-password-reset", {}, 200);
+      const otp = takeCode();
+      const wrong = otp === "000000" ? "000001" : "000000";
+      for (let attempt = 0; attempt < 3; attempt++)
+        await post("email-otp/reset-password", { otp: wrong, password }, 400);
+      await post("email-otp/reset-password", { otp, password }, 400);
+      assert.ok(await signedIn(replacement));
+    },
+  );
+
+  await t.test(
     "mailbox recovery replaces an unverified signup credential",
     async (t) => {
       email = randomUUID() + "@example.org";
