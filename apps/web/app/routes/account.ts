@@ -1,4 +1,4 @@
-import { entries } from "@repo/knowledge-base";
+import { entries, studies } from "@repo/knowledge-base";
 import { eq } from "drizzle-orm";
 
 import { readAuthBody } from "../auth-guard.server";
@@ -30,7 +30,7 @@ async function account(request: Request, save: boolean) {
       return reply(null, 400);
     // Persist only canonical journey state and always take the owner from the session.
     const place = linkState(
-      readState(new URLSearchParams(body.place), entries),
+      readState(new URLSearchParams(body.place), entries, studies),
     ).toString();
     const result = await db
       .update(users)

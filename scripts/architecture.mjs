@@ -5,7 +5,11 @@ import { parseArgs } from "node:util";
 
 import { steps } from "../apps/web/app/journey.ts";
 import routes from "../apps/web/app/routes.ts";
-import { claims, entries } from "../packages/knowledge-base/src/content.ts";
+import {
+  claims,
+  entries,
+  studies,
+} from "../packages/knowledge-base/src/content.ts";
 import { object, objects, text } from "./json.mjs";
 
 const { values } = parseArgs({ options: { check: { type: "boolean" } } });
@@ -92,7 +96,7 @@ const section = [
   "```",
   "",
   `- Routes · ${routeLinks(routes).join(", ")}`,
-  `- [Journey](./apps/web/app/journey.ts) · ${steps.length} steps`,
+  `- [Journeys](./apps/web/app/journey.ts) · ${studies.length + 1} journeys, ${steps.length + studies.reduce((total, study) => total + study.topics.length + 1, 0)} steps including quizzes`,
   `- [Catalog](./packages/knowledge-base/src/content.ts) · ${Object.keys(entries).length} concepts, ${Object.keys(claims).length} claims`,
   "",
 ];

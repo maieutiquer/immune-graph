@@ -1,10 +1,16 @@
 # Immune Routes
 
-An interactive immunology atlas. Follow one protein from B-cell capture to recognition by a helper T cell, inspect the evidence behind each interaction and try the quiz. The drawings are schematic. Independent [scientific review](./packages/knowledge-base/README.md) is pending.
+An interactive immunology atlas. Choose a journey through immune organs, innate defence, adaptive responses or immune disorders. Follow a protein from B-cell capture to recognition by a helper T cell in the illustrated lesson. Every journey has linked evidence and a quiz. The drawings are schematic. Independent [scientific review](./packages/knowledge-base/README.md) is pending.
 
 [Explore the atlas](https://www.immuneroutes.org/) · [Try a shared view](https://www.immuneroutes.org/?step=4&view=anatomy) · [See the release pipeline](https://github.com/maieutiquer/immune-routes/actions/workflows/deploy.yml) · [Review the security controls](./HOSTING.md)
 
 The speech bubble beside a step title toggles [cast commentary](./docs/voice.md) for the current visit. The biological explanation stays visible either way.
+
+## Explore the immune system
+
+Start with [two arms of immunity](https://www.immuneroutes.org/?journey=defences) or compare the [spleen, lymph nodes and gut](https://www.immuneroutes.org/?journey=organs). Try following a connection across journeys. For example, [C3b](https://www.immuneroutes.org/?journey=complement&step=4) links to phagocytosis. Select **Resume journey** to pick up at C3b.
+
+The [reading guide](./packages/knowledge-base/README.md) lists the subjects and selected sources. **View evidence** gives the claim, source passage and limits for the current topic. Numbers on the overview show reading order. Quiz submissions use the journey ID and choice number, and the server returns feedback without saving answers. Links and private bookmarks keep the journey, step, topic and illustrated view separate.
 
 ## Engineering highlights
 
@@ -76,8 +82,8 @@ flowchart LR
 ```
 
 - Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts)
-- [Journey](./apps/web/app/journey.ts) · 5 steps
-- [Catalog](./packages/knowledge-base/src/content.ts) · 13 concepts, 8 claims
+- [Journeys](./apps/web/app/journey.ts) · 20 journeys, 117 steps including quizzes
+- [Catalog](./packages/knowledge-base/src/content.ts) · 106 concepts, 103 claims
 
 <!-- architecture:end -->
 

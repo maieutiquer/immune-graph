@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
+import { entries, studies } from "@repo/knowledge-base";
 
 import { answers } from "../app/journey.ts";
 
@@ -428,4 +429,62 @@ test("production documents use a fresh script nonce and hydrate under CSP", asyn
     page.getByRole("heading", { name: "Capture the protein" }),
   ).toBeVisible();
   expect(violations).toEqual([]);
+});
+
+test("join a journey, inspect its evidence and resume from a different subject", async ({
+  page,
+}) => {
+  await page.goto("/?step=3");
+  await page.getByRole("button", { name: "Journeys", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Complement / })
+    .click();
+  await expect(page).toHaveURL("/?journey=complement");
+  await page
+    .getByRole("region", { name: "Journey overview" })
+    .getByRole("button", { name: /C3b/ })
+    .click();
+  await expect(page).toHaveURL("/?journey=complement&step=4");
+  await page.getByRole("button", { name: "View evidence" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link").first()).toHaveAttribute(
+    "href",
+    /^https:\/\//,
+  );
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: /Phagocytosis/ }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Phagocytosis" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL("/?journey=complement&step=4");
+  await page.getByRole("button", { name: "All steps" }).click();
+  await dialog
+    .getByRole("button", { name: /Check your understanding/ })
+    .click();
+  await expect(page).toHaveURL("/?journey=complement&step=7");
+});
+
+test("the server grades each journey and explains the correct answer", async ({
+  page,
+}) => {
+  for (const study of studies) {
+    const url = "/?journey=" + study.id + "&step=" + (study.topics.length + 1);
+    await page.goto(url);
+    const submit = page.getByRole("button", { name: "Check answer" });
+    await page
+      .getByRole("radio")
+      .nth((study.quiz.answer + 1) % 3)
+      .check();
+    await submit.click();
+    await expect(page.getByRole("status")).toContainText("Try again");
+    await page.getByRole("radio").nth(study.quiz.answer).check();
+    await submit.click();
+    await expect(page.getByRole("status")).toContainText(
+      "Correct! " + entries[study.quiz.topic]!.description,
+    );
+    await expect(page).toHaveURL(url);
+  }
 });

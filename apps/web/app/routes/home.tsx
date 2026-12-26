@@ -1,10 +1,10 @@
-import { claims, entries, normalizeLabel } from "@repo/knowledge-base";
+import { claims, entries, studies } from "@repo/knowledge-base";
+import { normalizeLabel } from "@repo/knowledge-base/model";
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   ChevronRight,
-  CircleCheck,
   CircleHelp,
   Compass,
   CornerUpLeft,
@@ -32,7 +32,7 @@ import { Account } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { Canvas } from "../Canvas";
 import { Cast } from "../Cast";
-import { requiredItem } from "../catalog";
+import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
 import {
   answers,
@@ -42,15 +42,21 @@ import {
   linkState,
   readState,
   steps,
+  type Study,
 } from "../journey";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
+import { StudyList, StudyMap } from "../Studies";
 import type { Route } from "./+types/home";
 
 export function loader() {
   return {
     entries,
     claims,
+    studies: studies.map(({ quiz, ...study }) => ({
+      ...study,
+      quiz: { prompt: quiz.prompt, options: quiz.options },
+    })),
     accountsEnabled: Boolean(process.env.DATABASE_URL),
   };
 }
@@ -71,6 +77,22 @@ export async function action({ request }: Route.ActionArgs) {
   )
     return { correct: false, text: "Use the quiz form to submit an answer." };
   const answer = await readQuizAnswer(request);
+  if (answer?.includes("/")) {
+    const study = studies.find((item) => answer.startsWith(item.id + "/"));
+    if (
+      !study ||
+      !study.quiz.options.some((_, i) => answer === study.id + "/" + i)
+    )
+      return { correct: false, text: "Choose an answer before checking." };
+    const entry = requiredItem(entries, study.quiz.topic);
+    const correct = answer === study.id + "/" + study.quiz.answer;
+    return {
+      correct,
+      text: correct
+        ? entry.description
+        : "Revisit “" + entry.title + "” and try another answer.",
+    };
+  }
   if (answer === "1")
     return {
       correct: true,
@@ -106,6 +128,7 @@ export async function clientAction({
 
 type Panel =
   | "account"
+  | "steps"
   | "journeys"
   | "library"
   | "search"
@@ -129,7 +152,13 @@ const related: Record<string, string[]> = {
   peptide: ["processing", "mhc"],
   tcr: ["tcell", "recognition"],
 };
-function Quiz({ restart }: { restart: () => void }) {
+function Quiz({
+  restart,
+  study,
+}: {
+  restart: () => void;
+  study: Study | undefined;
+}) {
   const fetcher = useFetcher<typeof clientAction>();
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState("");
@@ -138,13 +167,15 @@ function Quiz({ restart }: { restart: () => void }) {
   return (
     <fetcher.Form method="post" onSubmit={() => setSubmitted(answer)}>
       <fieldset disabled={fetcher.state !== "idle"}>
-        <legend>What does each cell recognise?</legend>
-        {answers.map((option, i) => (
+        <legend>
+          {study?.quiz.prompt ?? "What does each cell recognise?"}
+        </legend>
+        {(study?.quiz.options ?? answers).map((option, i) => (
           <label className="option" key={option}>
             <input
               type="radio"
               name="answer"
-              value={i}
+              value={study ? study.id + "/" + i : i}
               checked={answer === String(i)}
               onChange={() => setAnswer(String(i))}
             />
@@ -179,14 +210,26 @@ function Quiz({ restart }: { restart: () => void }) {
 }
 
 export default function Atlas({ loaderData }: Route.ComponentProps) {
-  const { entries: catalog, claims: evidence } = loaderData;
+  const { entries: catalog, claims: evidence, studies: routes } = loaderData;
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   const historyState: unknown = location.state;
-  const state = readState(params, catalog);
+  const state = readState(params, catalog, routes);
   const { step, view, topic } = state;
-  const current = journeyStep(step);
+  const study = routes.find((route) => route.id === state.journey);
+  const studyTopic = study?.topics[step - 1];
+  const overview = topic
+    ? routes.find((route) => route.topics.includes(topic))
+    : study;
+  const titles = study
+    ? [
+        ...study.topics.map((id) => requiredItem(catalog, id).title),
+        "Check your understanding",
+      ]
+    : steps.map((item) => item.title);
+  const last = step === titles.length;
+  const current = study ? undefined : journeyStep(step);
   const [panel, setPanel] = useState<Panel>(() =>
     loaderData.accountsEnabled && params.has("error") && !state.evidence
       ? "account"
@@ -212,12 +255,13 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     if (!next.evidence && !state.evidence && (next.step || next.view))
       window.scrollTo(0, 0);
   };
-  const go = (n: number) => {
+  const go = (n: number, route: Study | null | undefined = study) => {
     setExpanded(false);
     change({
+      journey: route?.id,
       step: n,
       scene: defaultScene(n),
-      view: journeyStep(n).view,
+      view: route ? "network" : journeyStep(n).view,
       topic: "",
     });
   };
@@ -235,10 +279,15 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const sceneVisible = anatomy
     ? view === "anatomy"
     : view === "mechanism" && state.scene === targetScene;
-  const ids = selected ? requiredItem(related, topic) : current.items;
+  const focus = topic || studyTopic;
+  const detail = focus ? requiredItem(catalog, focus) : undefined;
+  const ids = focus
+    ? relatedTopics(focus, overview?.topics ?? requiredItem(related, focus))
+    : (current?.items ?? []);
   const alternateView =
-    view !== current.view ||
-    (view === "mechanism" && state.scene !== defaultScene(step));
+    current &&
+    (view !== current.view ||
+      (view === "mechanism" && state.scene !== defaultScene(step)));
   const contextTopic =
     view === "anatomy"
       ? "location"
@@ -251,31 +300,41 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             : "recognition";
   const refs = [
     ...new Set(
-      (selected
-        ? [topic]
-        : [
-            ...current.concepts,
-            ...current.items,
-            ...(view === "network"
-              ? ["capture", "processing", "recognition"]
-              : []),
-            contextTopic,
-          ]
+      (focus
+        ? [focus]
+        : study
+          ? study.topics
+          : current
+            ? [
+                ...current.concepts,
+                ...current.items,
+                ...(view === "network"
+                  ? ["capture", "processing", "recognition"]
+                  : []),
+                contextTopic,
+              ]
+            : []
       ).flatMap((id) => requiredItem(catalog, id).claims),
     ),
   ];
-  const last = step === steps.length;
+
   const query = normalizeLabel(filter);
   const matching = Object.entries(catalog)
-    .filter(([, entry]) =>
-      [entry.title, entry.kind, ...entry.aliases].some((s) =>
-        normalizeLabel(s).includes(query),
-      ),
+    .filter(
+      ([id, entry]) =>
+        [entry.title, entry.kind, ...entry.aliases].some((s) =>
+          normalizeLabel(s).includes(query),
+        ) ||
+        routes.some(
+          (route) =>
+            route.topics.includes(id) &&
+            normalizeLabel(route.title).includes(query),
+        ),
     )
     .map(([id]) => id);
   useEffect(() => {
     body.current?.scrollTo(0, 0);
-  }, [step, topic, view]);
+  }, [step, topic, view, study]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (state.evidence || panel) return;
@@ -298,16 +357,20 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const menu = (
     <>
       <button
-        className="active"
+        className={study ? "" : "active"}
         onClick={() => {
           setExpanded(false);
-          change({ view: "network", topic: "" });
+          if (study) go(1, null);
+          else change({ view: "network", topic: "" });
         }}
       >
         <Compass />
         Explore
       </button>
-      <button onClick={() => show("journeys")}>
+      <button
+        className={study ? "active" : ""}
+        onClick={() => show("journeys")}
+      >
         <RouteIcon />
         Journeys
       </button>
@@ -361,9 +424,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             close={() => show(null)}
             state={state}
             catalog={catalog}
+            studies={routes}
             resume={(saved) => {
               setExpanded(false);
-              change(saved);
+              change({ ...saved, journey: saved.journey });
             }}
           />
           <button
@@ -376,32 +440,46 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
       <main className={expanded ? "expanded" : ""}>
-        <Canvas
-          state={state}
-          change={change}
-          expanded={expanded}
-          toggle={() => setExpanded(!expanded)}
-        />
-        {!expanded && (
+        {overview ? (
+          <StudyMap
+            study={overview}
+            catalog={catalog}
+            active={focus}
+            browse={() => show("journeys")}
+            select={(id) => {
+              const index = overview.topics.indexOf(id);
+              if (study === overview) go(index + 1);
+              else inspect(id);
+            }}
+          />
+        ) : (
+          <Canvas
+            state={state}
+            change={change}
+            expanded={expanded}
+            toggle={() => setExpanded(!expanded)}
+          />
+        )}
+        {(!expanded || overview) && (
           <aside aria-label="Guided journey">
             <div className="journey-head">
               <div className="between">
-                <span className="eyebrow">
+                <button className="eyebrow" onClick={() => show("journeys")}>
                   <RouteIcon />
-                  Guided journey
-                </span>
+                  All {routes.length + 1} journeys <ChevronRight />
+                </button>
                 <button
                   className="square list"
                   title="All steps"
                   aria-label="All steps"
-                  onClick={() => show("journeys")}
+                  onClick={() => show("steps")}
                 >
                   <List />
                 </button>
               </div>
-              <h1>Linked recognition</h1>
+              <h1>{study?.title ?? "Linked recognition"}</h1>
               <div className="progress">
-                {steps.map(({ title }, i) => (
+                {titles.map((title, i) => (
                   <button
                     title={title}
                     key={title}
@@ -411,11 +489,13 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     onClick={() => go(i + 1)}
                   />
                 ))}
-                <span>Step {step} of 5</span>
+                <span>
+                  Step {step} of {titles.length}
+                </span>
               </div>
             </div>
             <div ref={body} className="body">
-              {selected && <span className="eyebrow">{selected.kind}</span>}
+              {detail && <span className="eyebrow">{detail.kind}</span>}
               {!selected && alternateView && !last && (
                 <button className="subaction" onClick={() => go(step)}>
                   <CornerUpLeft />
@@ -423,8 +503,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </button>
               )}
               <div className="step-heading">
-                <h2 aria-live="polite">{selected?.title || current.title}</h2>
-                {!selected && !alternateView && current.speaker && (
+                <h2 aria-live="polite">{detail?.title || titles[step - 1]}</h2>
+                {!selected && !alternateView && current?.speaker && (
                   <Cast
                     speaker={current.speaker}
                     enabled={commentary}
@@ -434,8 +514,14 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               </div>
               {last && !selected ? (
                 <>
-                  <Quiz restart={() => go(1)} />
+                  <Quiz key={study?.id} study={study} restart={() => go(1)} />
                   {viewEvidence}
+                  <button
+                    className="subaction browse-all"
+                    onClick={() => show("journeys")}
+                  >
+                    <RouteIcon /> Choose another journey <ArrowRight />
+                  </button>
                 </>
               ) : (
                 <>
@@ -445,17 +531,27 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     </h3>
                   )}
                   <p>
-                    {selected?.description ||
+                    {detail?.description ||
                       (alternateView
                         ? requiredItem(catalog, contextTopic).description
                         : step === 1
                           ? "How do a B cell and a helper T cell work together? Follow one protein to find out."
                           : step === 4
                             ? requiredItem(catalog, "comparison").description
-                            : requiredItem(catalog, current.concepts[0])
+                            : requiredItem(catalog, current!.concepts[0])
                                 .description)}
                   </p>
-                  {selected && !sceneVisible && (
+                  {selected && overview && (
+                    <button
+                      className="subaction"
+                      onClick={() =>
+                        go(overview.topics.indexOf(topic) + 1, overview)
+                      }
+                    >
+                      <RouteIcon /> Join {overview.title} <ArrowRight />
+                    </button>
+                  )}
+                  {selected && !overview && !sceneVisible && (
                     <button
                       className="subaction"
                       onClick={() =>
@@ -482,7 +578,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                   )}
                   <div className="between topic-heading">
                     <h3>
-                      {selected
+                      {detail
                         ? "Related concepts"
                         : step === 1 && view === "network"
                           ? "In this view"
@@ -560,6 +656,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               help: "About Immune Routes",
               library: "Atlas library",
               journeys: "Guided journeys",
+              steps: study?.title ?? "Linked recognition",
               menu: "Menu",
             }[panel]
           }
@@ -591,21 +688,34 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               )}
             </>
           )}
-          {panel === "journeys" && (
+          {panel === "steps" && (
             <>
-              <h3>Linked recognition · 5 steps</h3>
-              {steps.map((s, i) => (
+              {titles.map((title, i) => (
                 <button
                   className="step-link"
-                  key={s.title}
+                  key={title}
+                  aria-current={step === i + 1 ? "step" : undefined}
                   onClick={() => go(i + 1)}
                 >
                   <span>{i + 1}</span>
-                  {s.title}
-                  {i + 1 === step ? <CircleCheck /> : <ChevronRight />}
+                  {title}
+                  <ChevronRight />
                 </button>
               ))}
+              <button
+                className="subaction browse-all"
+                onClick={() => show("journeys")}
+              >
+                <RouteIcon /> All journeys <ArrowRight />
+              </button>
             </>
+          )}
+          {panel === "journeys" && (
+            <StudyList
+              studies={routes}
+              current={study}
+              start={(route) => go(1, route ?? null)}
+            />
           )}
           {panel === "help" && (
             <>
@@ -614,8 +724,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Educational prototype
               </div>
               <p>
-                Explore one example of a T-dependent response to a protein in a
-                lymph node. Independent scientific review is pending.
+                Explore immune organs, innate defence, adaptive immunity and
+                immune disorders. Journeys group related topics in reading
+                order. Independent scientific review is pending.
               </p>
               <p>
                 Select any cell, label or connection for details. Use View
@@ -623,10 +734,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Use Tab and Enter to explore with a keyboard.
               </p>
               <p>
-                Network arrows describe relationships. They don’t show movement,
-                timing or physical distances. Colours and receptor counts are
-                illustrative. Anatomy shows the meeting place and Mechanism
-                shows molecular contacts.
+                In Linked recognition, network arrows describe relationships.
+                They don’t show movement, timing or physical distances. Colours
+                and receptor counts are illustrative. Anatomy shows the meeting
+                place and Mechanism shows molecular contacts.
               </p>
               <button className="primary" onClick={() => show("library")}>
                 Open library

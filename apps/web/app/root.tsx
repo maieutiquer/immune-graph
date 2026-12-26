@@ -24,7 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" type="image/svg+xml" href="/mark.svg" />
         <meta
           name="description"
-          content="Explore how B cells and helper T cells recognise a protein in a lymph node. Follow the molecular interactions and inspect the evidence."
+          content="Explore innate and adaptive immunity, from barrier defences to immune memory and disease. Follow guided journeys, check your understanding and inspect the evidence."
         />
         <Meta />
         <Links />

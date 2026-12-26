@@ -20,3 +20,16 @@ export type Claim = {
   url: string;
   limit: string;
 };
+
+export type StudyRoute = {
+  id: string;
+  title: string;
+  question: string;
+  topics: string[];
+  quiz: {
+    prompt: string;
+    options: string[];
+    answer: number;
+    topic: string;
+  };
+};

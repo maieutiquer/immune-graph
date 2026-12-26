@@ -1,4 +1,4 @@
-import { entries } from "@repo/knowledge-base";
+import { entries, studies } from "@repo/knowledge-base";
 
 import { readAuthBody } from "../auth-guard.server.ts";
 import {
@@ -41,7 +41,7 @@ export async function loader(
         if (destination.origin === baseURL && destination.pathname === "/") {
           // Keep the atlas view on cancellation, never a provider message,
           // fragment, quiz answer or caller-supplied return URL.
-          const view = readState(destination.searchParams, entries);
+          const view = readState(destination.searchParams, entries, studies);
           const params = linkState(view);
           if (destination.searchParams.has("error")) {
             params.delete("evidence");

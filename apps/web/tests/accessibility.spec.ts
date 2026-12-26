@@ -53,3 +53,18 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   ).toBeVisible();
   await audit(page, "missing page");
 });
+
+test("the journey directory and study overview meet automated WCAG checks", async ({
+  page,
+}) => {
+  await page.goto("/?journey=organs");
+  await expect(
+    page.getByRole("region", { name: "Journey overview" }),
+  ).toBeVisible();
+  await audit(page, "study overview");
+  await page.getByRole("button", { name: "Journeys", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Guided journeys" }),
+  ).toBeVisible();
+  await audit(page, "journey directory");
+});
