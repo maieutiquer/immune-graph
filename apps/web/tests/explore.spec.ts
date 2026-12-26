@@ -94,7 +94,7 @@ test("the follicular dendritic cell marker lands on a branching support cell", a
   ).toBe(true);
 });
 
-test("a network neighbour moves from its zoomed position into the centre", async ({
+test("both network topics move from their zoomed positions without fading", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -114,6 +114,9 @@ test("a network neighbour moves from its zoomed position into the centre", async
     const { x, y, width, height } = halo.getBoundingClientRect();
     return { x: x + width / 2, y: y + height / 2, width };
   });
+  const oldCentre = (await network
+    .locator("[aria-current] .wn-halo")
+    .boundingBox())!;
   // Freeze the first frame at commit, even if the CI runner is slow.
   await page.locator(".canvas").evaluate((root) => {
     const observer = new MutationObserver(() => {
@@ -151,6 +154,14 @@ test("a network neighbour moves from its zoomed position into the centre", async
     "opacity",
     "0",
   );
+  const previous = network.locator('.wn-stage [data-emphasis="Previous"]');
+  await expect(previous).toHaveAttribute("data-inspect", "inflammation");
+  await expect(previous).toHaveCSS("opacity", "1");
+  await expect(exit.locator(".wn-node[aria-current]")).toHaveCount(0);
+  const oldStart = (await previous.locator(".wn-halo").boundingBox())!;
+  expect(oldStart.x).toBeCloseTo(oldCentre.x, 0);
+  expect(oldStart.y).toBeCloseTo(oldCentre.y, 0);
+  expect(oldStart.width).toBeCloseTo(oldCentre.width, 0);
   const [start, middle, end] = await focus.evaluate((node) => {
     const move = node.getAnimations()[0]!;
     const duration = Number(move.effect!.getComputedTiming().duration);
@@ -173,7 +184,37 @@ test("a network neighbour moves from its zoomed position into the centre", async
   expect(middle!.x).toBeGreaterThan(end!.x);
   const box = (await network.boundingBox())!;
   expect(end!.x).toBeCloseTo(box.x + box.width / 2, 0);
+  const samples = await network.evaluate((root) => {
+    const incoming = root.querySelector(".wn-stage [aria-current]")!;
+    const leaving = root.querySelector('.wn-stage [data-emphasis="Previous"]')!;
+    const frame = (node: Element, t: number) => {
+      const move = node.getAnimations()[0]!;
+      move.currentTime = Number(move.effect!.getComputedTiming().duration) * t;
+      const r = node.querySelector(".wn-halo")!.getBoundingClientRect();
+      return {
+        x: r.x + r.width / 2,
+        y: r.y + r.height / 2,
+        radius: r.width / 2,
+      };
+    };
+    return Array.from({ length: 11 }, (_, i) => {
+      const a = frame(incoming, i / 10),
+        b = frame(leaving, i / 10);
+      return {
+        x: b.x,
+        radius: b.radius,
+        gap: Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius,
+      };
+    });
+  });
+  expect(samples[0]!.radius).toBeGreaterThan(samples[5]!.radius);
+  expect(samples[5]!.radius).toBeGreaterThan(samples[10]!.radius);
+  expect(samples[10]!.x).toBeLessThan(samples[0]!.x);
+  expect(samples.every(({ gap }) => gap > 0)).toBe(true);
   await page.getByTitle("Pause diagram").click();
+  expect(await previous.evaluate((node) => node.getAnimations().length)).toBe(
+    0,
+  );
   expect(await focus.evaluate((node) => node.getAnimations().length)).toBe(0);
   await expect(exit).toHaveCount(0);
   await expect(network.locator(".wn-connections")).toHaveCSS("opacity", "1");
@@ -196,6 +237,11 @@ test("paused and reduced-motion network selections centre immediately with keybo
     const focus = page.locator('.wn [data-focus="c5a"]');
     await expect(focus).toBeFocused();
     expect(await focus.evaluate((node) => node.getAnimations().length)).toBe(0);
+    const previous = page.locator('.wn-stage [data-emphasis="Previous"]');
+    await expect(previous).toHaveAttribute("data-inspect", "inflammation");
+    expect(await previous.evaluate((node) => node.getAnimations().length)).toBe(
+      0,
+    );
     await expect(page.locator(".wn-exit")).toHaveCount(0);
   }
 });

@@ -674,7 +674,7 @@ function Vertex({
         </g>
       </g>
       {emphasis && (
-        <g transform="translate(0 -45)">
+        <g className="wn-badge" transform="translate(0 -45)">
           <rect
             x="-47"
             y="-13"
@@ -711,8 +711,35 @@ function Vertex({
   );
 }
 
-// The keyed stage resets the camera and page. Carry the old diagram's
-// screen transform across that reset, including any zoom or pan.
+// Keep both live vertices in the new camera's coordinate system, including
+// when the old view was zoomed or panned.
+function position(box: DOMRect, inverse: DOMMatrix) {
+  return new DOMPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  ).matrixTransform(inverse);
+}
+
+function moveVertex(
+  node: SVGGElement,
+  from: DOMPoint,
+  to: DOMPoint,
+  scale: number,
+  bend: number,
+) {
+  const frames = Array.from({ length: 9 }, (_, index) => {
+    const t = index / 8;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t + bend * 4 * t * (1 - t);
+    const size = scale + (1 - scale) * t;
+    return { transform: `translate(${x}px, ${y}px) scale(${size})` };
+  });
+  return node.animate(frames, {
+    duration: 540,
+    easing: "cubic-bezier(0.35, 0.1, 0.2, 1)",
+  });
+}
+
 export function useNetworkTransition(
   root: RefObject<HTMLElement | null>,
   focus: string,
@@ -721,6 +748,7 @@ export function useNetworkTransition(
   const origin = useRef<{
     id: string;
     box: DOMRect;
+    centreBox: DOMRect;
     camera: DOMMatrix;
     backdrop: SVGGElement;
   } | null>(null);
@@ -731,16 +759,22 @@ export function useNetworkTransition(
     const svg = root.current?.querySelector<SVGSVGElement>(".wn");
     const stage = svg?.querySelector<SVGGElement>(".wn-stage");
     const node = stage?.querySelector<SVGGElement>(".wn-node[aria-current]");
-    if (!svg || !stage || !node) return;
+    const previous = stage?.querySelector<SVGGElement>(
+      '.wn-node[data-emphasis="Previous"]',
+    );
+    if (!svg || !stage || !node || !previous) return;
 
     // Suppress the normal camera entrance before measuring the destination.
     svg.style.animation = "none";
     stage.style.animation = "none";
     const inverse = svg.getScreenCTM()?.inverse();
     const target = node.querySelector(".wn-halo")?.getBoundingClientRect();
-    if (!inverse || !target?.width) return;
+    const previousTarget = previous
+      .querySelector(".wn-halo")
+      ?.getBoundingClientRect();
+    if (!inverse || !target?.width || !previousTarget?.width) return;
 
-    const { backdrop, box, camera } = start;
+    const { backdrop, box, centreBox, camera } = start;
     backdrop.style.transform = inverse.multiply(camera).toString();
     stage.before(backdrop);
     const exit = backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -750,18 +784,35 @@ export function useNetworkTransition(
     });
     exit.onfinish = () => backdrop.remove();
 
-    const { x, y } = new DOMPoint(
-      box.left + box.width / 2,
-      box.top + box.height / 2,
-    ).matrixTransform(inverse);
-    const scale = box.width / target.width;
-    const move = node.animate(
-      [
-        { transform: `translate(${x}px, ${y}px) scale(${scale})` },
-        { transform: `translate(${centre.x}px, ${centre.y}px) scale(1)` },
-      ],
-      { duration: 480, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" },
+    const from = position(box, inverse);
+    const to = position(target, inverse);
+    const old = position(centreBox, inverse);
+    const slot = position(previousTarget, inverse);
+    // When the two topics trade sides, bow their paths apart. Otherwise
+    // both can travel directly to their destinations without crossing.
+    const swap = (from.x - old.x) * (to.x - slot.x) < 0;
+    const separation = (from.y - old.y + to.y - slot.y) / 2;
+    const clearance = 210 * Math.sqrt(centreBox.width / target.width);
+    const arc = swap
+      ? ((separation < 0 ? -1 : 1) *
+          Math.max(0, clearance - Math.abs(separation))) /
+        2
+      : 0;
+    const move = moveVertex(node, from, to, box.width / target.width, arc);
+    const retreat = moveVertex(
+      previous,
+      old,
+      slot,
+      centreBox.width / previousTarget.width,
+      -arc,
     );
+    const badge = previous
+      .querySelector(".wn-badge")
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        delay: 325,
+        duration: 180,
+        fill: "backwards",
+      });
     const enter = stage.querySelector(".wn-connections")?.animate(
       [
         { opacity: 0, pointerEvents: "none" },
@@ -775,6 +826,8 @@ export function useNetworkTransition(
       exit.cancel();
       backdrop.remove();
       move.cancel();
+      retreat.cancel();
+      badge?.cancel();
       enter?.cancel();
     };
   }, [root, focus, paused]);
@@ -791,12 +844,16 @@ export function useNetworkTransition(
     const box = stage
       ?.querySelector(selector + " .wn-halo")
       ?.getBoundingClientRect();
-    if (!stage || !camera || !box?.width) return;
+    const centreBox = stage
+      ?.querySelector(".wn-node[aria-current] .wn-halo")
+      ?.getBoundingClientRect();
+    if (!stage || !camera || !box?.width || !centreBox?.width) return;
 
-    // Only the live node moves. The outgoing network is decorative and must
+    // Only the two live nodes move. The outgoing network is decorative and must
     // never receive focus, catch a tap or participate in the next selection.
     const backdrop = stage.cloneNode(true) as SVGGElement;
     backdrop.querySelector(selector)?.remove();
+    backdrop.querySelector(".wn-node[aria-current]")?.remove();
     backdrop.setAttribute("class", "wn-exit");
     backdrop.setAttribute("aria-hidden", "true");
     for (const control of backdrop.querySelectorAll('[role="button"]')) {
@@ -806,7 +863,7 @@ export function useNetworkTransition(
       control.removeAttribute("data-edge");
       control.removeAttribute("data-inspect");
     }
-    origin.current = { id, box, camera, backdrop };
+    origin.current = { id, box, centreBox, camera, backdrop };
   };
 }
 
@@ -845,6 +902,18 @@ export function WebNetwork({
           selected
           inspect={inspect}
         />
+        {/* The previous topic moves with the centre, outside the group
+            that fades in around them. It always occupies the first slot. */}
+        {visible[0]?.previous && (
+          <Vertex
+            id={visible[0].id}
+            entry={requiredItem(catalog, visible[0].id)}
+            emphasis="Previous"
+            {...slot(0, visible.length)}
+            selected={false}
+            inspect={inspect}
+          />
+        )}
         <g className="wn-connections">
           {visible.map(({ index, id, previous, lesson }, i) => {
             const emphasis = previous
@@ -863,14 +932,16 @@ export function WebNetwork({
                   count={visible.length}
                   showEdge={showEdge}
                 />
-                <Vertex
-                  emphasis={emphasis}
-                  id={id}
-                  entry={requiredItem(catalog, id)}
-                  {...slot(i, visible.length)}
-                  selected={false}
-                  inspect={inspect}
-                />
+                {!previous && (
+                  <Vertex
+                    emphasis={emphasis}
+                    id={id}
+                    entry={requiredItem(catalog, id)}
+                    {...slot(i, visible.length)}
+                    selected={false}
+                    inspect={inspect}
+                  />
+                )}
               </g>
             );
           })}
