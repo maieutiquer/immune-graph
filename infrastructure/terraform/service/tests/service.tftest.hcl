@@ -214,3 +214,28 @@ run "retire_preview_without_promoting_latest" {
     error_message = "Removing the tag must leave traffic pinned to the original serving revision."
   }
 }
+
+run "public_contact_page" {
+  command = plan
+  variables {
+    public_operator_details = "Example Operator"
+    public_contact_email    = "support@example.org"
+  }
+  assert {
+    condition = { for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
+      env.name => env.value if startswith(env.name, "PUBLIC_")
+      } == {
+      PUBLIC_OPERATOR_DETAILS = var.public_operator_details
+      PUBLIC_CONTACT_EMAIL    = var.public_contact_email
+    }
+    error_message = "Only publish the configured operator details and mailbox."
+  }
+}
+
+run "reject_mailto_parameters" {
+  command = plan
+  variables {
+    public_contact_email = "support@example.org?cc=other@example.org"
+  }
+  expect_failures = [var.public_contact_email]
+}

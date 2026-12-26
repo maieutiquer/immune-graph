@@ -123,6 +123,8 @@ try {
         ? {
             APP_ENV: environment,
             BETTER_AUTH_URL: "https://" + host,
+            PUBLIC_OPERATOR_DETAILS: "Example Operator",
+            PUBLIC_CONTACT_EMAIL: "support@example.org",
             RELEASE_SHA: "a".repeat(40),
             GOOGLE_CLOUD_PROJECT: "atlas-example",
           }

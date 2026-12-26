@@ -1,0 +1,70 @@
+import { Card } from "@/components/ui/card";
+
+import { Notice } from "../Notices";
+
+export function meta() {
+  return [{ title: "Scientific standards · Immune Routes" }];
+}
+
+export default function Science() {
+  return (
+    <Notice title="Scientific standards">
+      <p>
+        Immune Routes is a learning atlas of selected mechanisms in human and
+        mammalian immunology. Use it to explore a question and follow the
+        evidence back to its source.
+      </p>
+      <Card className="mt-6 p-5">
+        <strong className="text-primary">
+          Independent scientific review is pending
+        </strong>
+        <p>
+          Diagrams simplify biology. Do not use the atlas to diagnose a
+          condition, choose treatment or make decisions about patient care.
+        </p>
+      </Card>
+      <h2>Check a claim</h2>
+      <p>
+        Open <a href="/?journey=complement">the complement journey</a>, select a
+        topic and choose <strong>View evidence</strong>. Compare the claim with
+        the cited section or figure and read the limits. For a drawing, use{" "}
+        <strong>Diagram sources</strong> or select a labelled connection.
+      </p>
+      <p>
+        We use textbooks, reviews and research papers. We aim to identify the
+        species, cell state and experimental setting where they matter. Evidence
+        from isolated cells alone cannot establish where an interaction happens
+        in the body.
+      </p>
+      <h2>Read the drawings</h2>
+      <p>
+        Network positions organise connections. Anatomy shows an example
+        location. A mechanism can show one possible sequence among several.
+        Sizes, timing, colours and counts are illustrative. Journey order is a
+        reading guide. Cast dialogue is fictional.
+      </p>
+      <h2>How we check and correct the atlas</h2>
+      <p>
+        AI tools assist development and content preparation. Automated checks
+        connect topics, diagrams and quiz feedback to source records. Judging
+        whether the evidence supports a statement requires scientific review.
+      </p>
+      <p>
+        Our{" "}
+        <a href="https://github.com/maieutiquer/immune-routes/blob/main/packages/knowledge-base/README.md">
+          reading guide and review policy
+        </a>{" "}
+        describe what to check when a claim changes. We reserve expert review
+        labels for work a qualified reviewer has assessed.
+      </p>
+      <p>
+        <a href="/contact#corrections">Report a scientific error</a> with the
+        topic and source. Corrections can be traced in the{" "}
+        <a href="https://github.com/maieutiquer/immune-routes/commits/main/packages/knowledge-base/">
+          content history
+        </a>
+        .
+      </p>
+    </Notice>
+  );
+}

@@ -102,6 +102,10 @@ With the operator channel configured, separate log alerts flag identity changes,
 
 Before production adoption, confirm staging logs and actual notification delivery using a synthetic account event and a non-sensitive test secret. Confirm normal service reads are quiet. Repeat after changing sinks or recipients. Review production independently. Remove the alert resources if delivery is noisy while retaining the read trail.
 
+## Public notices
+
+The optional repository variables `PUBLIC_OPERATOR_DETAILS` (multiline identity, address, phone and registration text) and `PUBLIC_CONTACT_EMAIL` (a monitored mailbox) are public. The release plan copies them into Terraform state and the service environment. The [contact page](./apps/web/app/routes/contact.tsx) publishes them verbatim at runtime. Never use private details or secrets. Unset values show explicit preview placeholders. Verify staging before promotion and follow the [preview checklist](./docs/launch.md#public-preview-follow-up).
+
 ## Web and mail boundaries
 
 | Setting | Reason and ownership |

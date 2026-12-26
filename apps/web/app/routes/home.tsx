@@ -59,6 +59,7 @@ import {
   type Study,
 } from "../journey";
 import { panelLines, searchAside } from "../margins";
+import { NoticeLinks } from "../Notices";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
 import { Example, Review, StudyList, StudyMap } from "../Studies";
@@ -857,6 +858,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           </Card>
         )}
       </main>
+      <footer>
+        <NoticeLinks />
+      </footer>
       {sheet !== null && !state.evidence && (
         <DiagramDialog
           sheet={sheet}
@@ -1007,6 +1011,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Replay and the speed control. Reduced motion starts each
                 sequence paused. Topic tours follow reading order.
               </p>
+              <NoticeLinks />
               {setting}
               <Button className="mt-2.5" onClick={() => show("library")}>
                 Open library

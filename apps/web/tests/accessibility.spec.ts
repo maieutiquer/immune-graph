@@ -106,3 +106,38 @@ test("network, focused scenes and scene selection meet automated WCAG checks", a
     await page.keyboard.press("Escape");
   }
 });
+
+test("public notices are readable from the atlas without an account", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  for (const [label, path, heading] of [
+    ["Privacy", "/privacy", "Privacy Policy"],
+    ["Cookie settings", "/privacy#storage", "Cookies and browser storage"],
+    ["Terms", "/terms", "Terms of Service"],
+    ["Contact", "/contact", "Contact"],
+    ["Scientific standards", "/science", "Scientific standards"],
+  ] as const) {
+    const link = page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveAttribute("href", path);
+    await link.click();
+    await expect(
+      page.getByRole("heading", { name: heading, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("head title")).toHaveCount(1);
+    if (!path.includes("#"))
+      await expect(page).toHaveTitle(heading + " · Immune Routes");
+    else await expect(page.locator("#storage")).toBeInViewport();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (!path.includes("#")) await audit(page, label);
+  }
+  await page.getByRole("link", { name: "Open atlas" }).click();
+  await expect(page).toHaveTitle("Immune Routes — Interactive immune atlas");
+});

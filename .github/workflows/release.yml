@@ -261,7 +261,9 @@ jobs:
           TF_IN_AUTOMATION: '1'
           REHEARSED_REVISION: ${{ needs.rehearse.outputs.revision }}
           INFERRED_SOURCE: ${{ needs.rehearse.outputs.inferred }}
-          # Only a browser-public project token. Unset disables collection.
+          # These optional values are published verbatim on /contact.
+          TF_VAR_public_operator_details: ${{ vars.PUBLIC_OPERATOR_DETAILS }}
+          TF_VAR_public_contact_email: ${{ vars.PUBLIC_CONTACT_EMAIL }}
           TF_VAR_posthog_project_token: ${{ vars.POSTHOG_PROJECT_TOKEN }}
           TF_VAR_source_sha: ${{ env.IMAGE_SOURCE }}
           TF_VAR_image: ${{ steps.image.outputs.ref }}
