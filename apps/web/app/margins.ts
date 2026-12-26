@@ -7,7 +7,10 @@ export const margins = new Map([
     "I wish I could remember a face the way this lot remembers a target.",
   ],
   ["humoral", "Humoral immunity. Finally, a job for my sense of hum— oh."],
-  ["haematopoiesis", "I spelt that right on my first try. My third first try."],
+  [
+    "haematopoiesis",
+    "Haematopoiesis. Spelt it right on my first try. My third first try.",
+  ],
   ["thymus", "The thymus admissions office has a terrifying acceptance rate."],
   [
     "recombination",
