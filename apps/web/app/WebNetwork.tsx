@@ -1,7 +1,14 @@
 import type { Entry } from "@repo/knowledge-base";
 import { edges } from "@repo/knowledge-base/network";
 import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
-import { type KeyboardEvent, useId, useState } from "react";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { requiredItem } from "./catalog";
 
@@ -616,6 +623,7 @@ function Vertex({
       transform={`translate(${x} ${y})`}
       color={color}
       className="wn-node"
+      data-inspect={id}
       {...control(accessible, () => inspect(id))}
       aria-current={selected ? "true" : undefined}
       data-focus={selected ? id : undefined}
@@ -667,6 +675,97 @@ function Vertex({
   );
 }
 
+// The keyed stage resets the camera and page. Carry the old diagram's
+// screen transform across that reset, including any zoom or pan.
+export function useNetworkTransition(
+  root: RefObject<HTMLElement | null>,
+  focus: string,
+  paused: boolean,
+) {
+  const origin = useRef<{
+    id: string;
+    box: DOMRect;
+    camera: DOMMatrix;
+    backdrop: SVGGElement;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const start = origin.current;
+    origin.current = null;
+    if (!start || start.id !== focus || paused) return;
+    const svg = root.current?.querySelector<SVGSVGElement>(".wn");
+    const stage = svg?.querySelector<SVGGElement>(".wn-stage");
+    const node = stage?.querySelector<SVGGElement>(".wn-node[aria-current]");
+    if (!svg || !stage || !node) return;
+
+    // Suppress the normal camera entrance before measuring the destination.
+    svg.style.animation = "none";
+    stage.style.animation = "none";
+    const inverse = svg.getScreenCTM()?.inverse();
+    const target = node.querySelector(".wn-halo")?.getBoundingClientRect();
+    if (!inverse || !target?.width) return;
+
+    const { backdrop, box, camera } = start;
+    backdrop.style.transform = inverse.multiply(camera).toString();
+    stage.before(backdrop);
+    const exit = backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 180,
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    exit.onfinish = () => backdrop.remove();
+
+    const { x, y } = new DOMPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    ).matrixTransform(inverse);
+    const scale = box.width / target.width;
+    node.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) scale(${scale})` },
+        { transform: `translate(${centre.x}px, ${centre.y}px) scale(1)` },
+      ],
+      { duration: 480, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" },
+    );
+    stage.querySelector(".wn-connections")?.animate(
+      [
+        { opacity: 0, pointerEvents: "none" },
+        { opacity: 1, pointerEvents: "auto" },
+      ],
+      { delay: 145, duration: 300, easing: "ease-out", fill: "backwards" },
+    );
+  }, [root, focus, paused]);
+
+  return (id: string) => {
+    if (
+      paused ||
+      !window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+    )
+      return;
+    const stage = root.current?.querySelector<SVGGElement>(".wn-stage");
+    const camera = stage?.getScreenCTM();
+    const selector = `.wn-node[data-inspect="${CSS.escape(id)}"]`;
+    const box = stage
+      ?.querySelector(selector + " .wn-halo")
+      ?.getBoundingClientRect();
+    if (!stage || !camera || !box?.width) return;
+
+    // Only the live node moves. The outgoing network is decorative and must
+    // never receive focus, catch a tap or participate in the next selection.
+    const backdrop = stage.cloneNode(true) as SVGGElement;
+    backdrop.querySelector(selector)?.remove();
+    backdrop.setAttribute("class", "wn-exit");
+    backdrop.setAttribute("aria-hidden", "true");
+    for (const control of backdrop.querySelectorAll('[role="button"]')) {
+      control.removeAttribute("tabindex");
+      control.removeAttribute("role");
+      control.removeAttribute("data-focus");
+      control.removeAttribute("data-edge");
+      control.removeAttribute("data-inspect");
+    }
+    origin.current = { id, box, camera, backdrop };
+  };
+}
+
 export function WebNetwork(props: NetworkProps) {
   return <Neighbourhood key={props.focus} {...props} />;
 }
@@ -708,29 +807,31 @@ function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
           selected
           inspect={inspect}
         />
-        {visible.map((index, i) => {
-          const edge = edges[index]!;
-          const id = focus === edge.from ? edge.to : edge.from;
-          return (
-            <g key={index}>
-              <Link
-                focus={focus}
-                catalog={catalog}
-                i={i}
-                index={index}
-                count={visible.length}
-                showEdge={showEdge}
-              />
-              <Vertex
-                id={id}
-                entry={requiredItem(catalog, id)}
-                {...slot(i, visible.length)}
-                selected={false}
-                inspect={inspect}
-              />
-            </g>
-          );
-        })}
+        <g className="wn-connections">
+          {visible.map((index, i) => {
+            const edge = edges[index]!;
+            const id = focus === edge.from ? edge.to : edge.from;
+            return (
+              <g key={index}>
+                <Link
+                  focus={focus}
+                  catalog={catalog}
+                  i={i}
+                  index={index}
+                  count={visible.length}
+                  showEdge={showEdge}
+                />
+                <Vertex
+                  id={id}
+                  entry={requiredItem(catalog, id)}
+                  {...slot(i, visible.length)}
+                  selected={false}
+                  inspect={inspect}
+                />
+              </g>
+            );
+          })}
+        </g>
       </g>
       <g transform="translate(420 465)">
         <text

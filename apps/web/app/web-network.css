@@ -1,6 +1,9 @@
 .wn {
   font-family: var(--font-title);
 }
+.wn-exit {
+  pointer-events: none;
+}
 .wn [role="button"] {
   cursor: pointer;
   outline: none;

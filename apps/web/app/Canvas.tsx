@@ -50,7 +50,7 @@ import {
 } from "./Playback";
 import { Sites } from "./Sites";
 import { useDiagramZoom } from "./use-diagram-zoom";
-import { NetworkGlyph, WebNetwork } from "./WebNetwork";
+import { NetworkGlyph, useNetworkTransition, WebNetwork } from "./WebNetwork";
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -93,7 +93,10 @@ export function Canvas(props: CanvasProps) {
   } = props;
   const root = useRef<HTMLElement>(null);
   const moveFocus = useRef(false);
+  const [paused, setPaused] = useState(false);
+  const rememberNode = useNetworkTransition(root, focus, paused);
   function inspect(id: string) {
+    if (visual.kind === "network" && id !== focus) rememberNode(id);
     moveFocus.current =
       id !== focus && !!root.current?.querySelector(".diagram :focus-visible");
     props.inspect(id);
@@ -109,7 +112,6 @@ export function Canvas(props: CanvasProps) {
     );
     (marker ?? root.current)?.focus({ preventScroll: true });
   }, [focus]);
-  const [paused, setPaused] = useState(false);
   const [play, setPlay] = useState(0);
   const { scene } = state;
   const view = visual.kind === "all" ? "network" : state.view;

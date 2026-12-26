@@ -94,6 +94,90 @@ test("the follicular dendritic cell marker lands on a branching support cell", a
   ).toBe(true);
 });
 
+test("a network neighbour moves from its zoomed position into the centre", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?topic=inflammation");
+  await page.getByTitle("Zoom in").click();
+  const network = page.locator(".wn");
+  const source = network
+    .getByRole("button", { name: "Acute-phase response", exact: true })
+    .locator(".wn-halo");
+  await source.hover();
+  const before = (await source.boundingBox())!;
+  // Freeze the first frame at commit, even if the CI runner is slow.
+  await page.locator(".canvas").evaluate((root) => {
+    const observer = new MutationObserver(() => {
+      const next = root.querySelector('.wn [data-focus="acute-phase"]');
+      if (!next) return;
+      observer.disconnect();
+      for (const animation of root
+        .querySelector(".wn")!
+        .getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  });
+  await source.click();
+  const focus = network.locator('[data-focus="acute-phase"]');
+  await expect(focus).toBeVisible();
+  const exit = network.locator(".wn-exit");
+  await expect(exit.locator("[tabindex], [role=button]")).toHaveCount(0);
+  await expect(exit).toHaveCSS("opacity", "1");
+  await expect(network.locator(".wn-stage .wn-connections")).toHaveCSS(
+    "opacity",
+    "0",
+  );
+  const [start, middle, end] = await focus.evaluate((node) => {
+    const move = node.getAnimations()[0]!;
+    const duration = Number(move.effect!.getComputedTiming().duration);
+    return [0, 0.3, 1].map((fraction) => {
+      move.currentTime = duration * fraction;
+      const box = node.querySelector(".wn-halo")!.getBoundingClientRect();
+      return {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+        width: box.width,
+      };
+    });
+  });
+  expect(start!.x).toBeCloseTo(before.x + before.width / 2, 0);
+  expect(start!.y).toBeCloseTo(before.y + before.height / 2, 0);
+  expect(start!.width).toBeCloseTo(before.width, 0);
+  expect(middle!.x).toBeLessThan(start!.x);
+  expect(middle!.x).toBeGreaterThan(end!.x);
+  const box = (await network.boundingBox())!;
+  expect(end!.x).toBeCloseTo(box.x + box.width / 2, 0);
+  await network.evaluate((svg) => {
+    for (const animation of svg.getAnimations({ subtree: true }))
+      animation.play();
+  });
+  await expect(exit).toHaveCount(0);
+  await expect(network.locator(".wn-connections")).toHaveCSS("opacity", "1");
+});
+
+test("paused and reduced-motion network selections centre immediately with keyboard focus", async ({
+  page,
+}) => {
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/?topic=inflammation");
+    if (reducedMotion === "no-preference")
+      await page.getByTitle("Pause diagram").click();
+    await page
+      .locator(".wn")
+      .getByRole("button", { name: "C5a", exact: true })
+      .press("Enter");
+    const focus = page.locator('.wn [data-focus="c5a"]');
+    await expect(focus).toBeFocused();
+    expect(await focus.evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expect(page.locator(".wn-exit")).toHaveCount(0);
+  }
+});
+
 test("the full map and searchable directory lead to individual sources", async ({
   page,
 }) => {
