@@ -59,6 +59,7 @@ async function sync(owner: string, operation?: Operation) {
 
 type Snapshot = { owner: string; data: SavedProgress | null; error?: string };
 type ProgressControls = {
+  identified: boolean;
   data: Progress | null;
   record: (change: ProgressChange) => void;
   settings: React.ReactNode;
@@ -138,11 +139,27 @@ export function useProgress(owner: string | null): ProgressControls {
     };
   }, [owner, submit]);
 
+  // Only buffer visits for an identified owner while the initial opt-in
+  // request is pending. A session switch or disabled response drops the buffer.
+  const pending = useRef<ProgressChange[]>([]);
+  const loading = !!owner && !current;
+  useEffect(() => {
+    pending.current = [];
+  }, [owner]);
+  useEffect(() => {
+    if (loading) return;
+    const changes = pending.current;
+    pending.current = [];
+    if (generation) {
+      for (const change of changes) submit({ generation, change });
+    }
+  }, [loading, generation, submit]);
   const record = useMemo(
     () => (change: ProgressChange) => {
       if (generation) submit({ generation, change });
+      else if (loading) pending.current.push(change);
     },
-    [generation, submit],
+    [loading, generation, submit],
   );
 
   const settings = current && (
@@ -156,7 +173,7 @@ export function useProgress(owner: string | null): ProgressControls {
       saving={saving}
     />
   );
-  return { data, record, settings };
+  return { data, record, settings, identified: !!owner };
 }
 
 function ProgressSetting({
