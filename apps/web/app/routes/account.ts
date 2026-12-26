@@ -17,27 +17,41 @@ async function account(request: Request, save: boolean) {
       return save
         ? reply(null, 401)
         : reply({ user: null, place: null, ...methods });
-    const { id, name, email, savedPlace } = session.user;
+    const { id, name, email, savedPlace, commentary } = session.user;
     const data = {
-      user: { name, email },
+      user: { name, email, commentary: commentary ?? true },
       sessionTag: session.sessionTag,
       ...methods,
     };
     if (!save) return reply({ ...data, place: savedPlace ?? null });
     const body = await readAuthBody(request);
     if (body instanceof Response) return body;
-    if (typeof body?.place !== "string" || body.place.length > 512)
-      return reply(null, 400);
-    // Persist only canonical journey state and always take the owner from the session.
-    const place = linkState(
-      readState(new URLSearchParams(body.place), entries, studies),
-    ).toString();
-    const result = await db
+    // Update one field at a time so a stale tab cannot overwrite the other.
+    let update;
+    if ("commentary" in body) {
+      if (typeof body.commentary !== "boolean" || "place" in body)
+        return reply(null, 400);
+      update = { commentary: body.commentary };
+    } else {
+      if (typeof body.place !== "string" || body.place.length > 512)
+        return reply(null, 400);
+      update = {
+        savedPlace: linkState(
+          readState(new URLSearchParams(body.place), entries, studies),
+        ).toString(),
+      };
+    }
+    const [saved] = await db
       .update(users)
-      .set({ savedPlace: place })
-      .where(eq(users.id, id));
-    if (result.rowCount !== 1) return reply(null, 401);
-    return reply({ ...data, place });
+      .set(update)
+      .where(eq(users.id, id))
+      .returning({ place: users.savedPlace, commentary: users.commentary });
+    if (!saved) return reply(null, 401);
+    return reply({
+      ...data,
+      user: { name, email, commentary: saved.commentary },
+      place: saved.place,
+    });
   } catch (error) {
     return unavailable("account", error);
   }

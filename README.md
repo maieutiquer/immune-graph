@@ -62,7 +62,7 @@ Agents can run the app and browser tests concurrently in separate Git worktrees.
 
 ## Architecture
 
-React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. You can explore anonymously or sign in to save one private bookmark. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
+React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. Guests can mute cast commentary for the visit. Signing in saves the choice across devices, independently of the private bookmark. Both controls use the same [session-bound account endpoint](./apps/web/app/routes/account.ts), which updates one field per request to prevent a stale bookmark from overwriting the preference. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
 
 <!-- architecture:start -->
 

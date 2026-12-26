@@ -919,6 +919,32 @@ article p {
 .account-content .step-link > .lucide:first-child {
   color: var(--mint);
 }
+.commentary-setting {
+  margin-bottom: 22px;
+}
+.commentary-setting .switch-track {
+  flex: none;
+  margin-left: auto;
+  padding: 3px;
+  width: 40px;
+  border-radius: 12px;
+  background: #677991;
+}
+.switch-track::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.commentary-setting[aria-checked="true"] .switch-track {
+  background: var(--mint);
+}
+.commentary-setting[aria-checked="true"] .switch-track::before {
+  margin-left: auto;
+  background: var(--panel);
+}
 .account-content .saved,
 .sign-out {
   justify-content: center;
