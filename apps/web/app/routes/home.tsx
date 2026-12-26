@@ -517,7 +517,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </h2>
                 {!selected && !alternateView && current?.speaker && (
                   <Cast
-                    key={current.speaker}
+                    key={location.key}
                     speaker={current.speaker}
                     scriptIndex={scriptIndex}
                     setScriptIndex={setScriptIndex}

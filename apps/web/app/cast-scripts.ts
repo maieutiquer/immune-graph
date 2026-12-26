@@ -77,12 +77,12 @@ export const scripts = [
         [
           "Who’s in the group?",
           "antigen",
-          "Two cells and me. Hang on, why can everyone edit me?",
+          "Two cells and me. Wait. Who gave the B cell editing rights?",
         ],
       ],
     },
     bcell: {
-      line: "I may have taken “grab a source” literally.",
+      line: "I may have taken ‘grab a source’ literally.",
       aside: "B cell has named the file Untitled (8).",
       replies: [
         [
