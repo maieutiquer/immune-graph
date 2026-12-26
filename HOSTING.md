@@ -82,6 +82,8 @@ Two infrastructure scan findings reflect operating choices. Cloud Run probes `/h
 
 ### Monitoring rollout
 
+Follow the [observability guide](./docs/observability.md) for dashboard signals, cost assumptions and the staging correlation drill. Deploy the application through the release workflow and review the bootstrap dashboard separately in each project. No additional runtime credentials are required.
+
 Supply the existing region explicitly to both Terraform roots. Check the planned bucket, registry and service locations before applying. A change of region requires a separate migration.
 
 With domain mapping and the operator email configured, [bootstrap](./infrastructure/terraform/bootstrap/alerts.tf) checks the canonical HTTPS hostname in each environment every five minutes from multiple locations. It requires a valid certificate, HTTP 200 and a JSON status of `ok`. Two failing locations for one minute trigger an incident. The service policy also alerts on five server errors in five minutes or a five-minute p95 above three seconds for ten minutes. Tune these thresholds against actual traffic. The frequent check avoids waking Postgres. Daily readiness and drift checks, including the production apex redirect, remain in [Availability](./.github/workflows/availability.yml).

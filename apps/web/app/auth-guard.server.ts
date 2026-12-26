@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { isRecord } from "./account-data.ts";
-import { reportIncident } from "./report.server.ts";
+import { reportAccountWarning, reportIncident } from "./report.server.ts";
 import { reply } from "./response-headers.server.ts";
 import { rateLimit, session } from "./schema.server.ts";
 
@@ -98,13 +98,7 @@ export function createAuthGuard(
     }
     if ((nextWarning.get(scope) ?? 0) <= now) {
       nextWarning.set(scope, now + minute);
-      console.warn(
-        JSON.stringify({
-          severity: "WARNING",
-          event: "auth_rate_limited",
-          scope,
-        }),
-      );
+      reportAccountWarning("auth_rate_limited", scope);
     }
     const response = reject(429);
     response.headers.set(
@@ -154,13 +148,9 @@ export function createAuthGuard(
     if (result) {
       // Only the increment crossing the threshold emits an early warning.
       if (group === "delivery" && amount && result.count === verificationLimit)
-        console.warn(
-          JSON.stringify({ severity: "WARNING", event: "auth_mail_reserve" }),
-        );
+        reportAccountWarning("auth_mail_reserve");
       if (group === "delivery" && amount && result.count === dailyLimit)
-        console.warn(
-          JSON.stringify({ severity: "WARNING", event: "auth_mail_exhausted" }),
-        );
+        reportAccountWarning("auth_mail_exhausted");
       return;
     }
     if (cache.size >= 1024) cache.clear();

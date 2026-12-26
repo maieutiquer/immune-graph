@@ -33,7 +33,7 @@ resource "google_monitoring_dashboard" "service" {
     displayName = "Immune Routes ${var.environment} (${var.region})"
     gridLayout = {
       columns = "2"
-      widgets = [
+      widgets = concat([
         {
           title = "Requests per second by response class"
           xyChart = {
@@ -54,7 +54,7 @@ resource "google_monitoring_dashboard" "service" {
           }
         },
         {
-          title = "95th percentile request latency excluding startup (ms)"
+          title = "p95 request latency by response class excluding startup (ms)"
           xyChart = {
             dataSets = [{
               plotType = "LINE"
@@ -65,6 +65,7 @@ resource "google_monitoring_dashboard" "service" {
                     alignmentPeriod    = "60s"
                     perSeriesAligner   = "ALIGN_SUM"
                     crossSeriesReducer = "REDUCE_PERCENTILE_95"
+                    groupByFields      = ["metric.label.response_code_class"]
                   }
                 }
               }
@@ -109,22 +110,64 @@ resource "google_monitoring_dashboard" "service" {
             }]
           }
         },
+        ], [for chart in [
+          {
+            title  = "p95 memory utilization by revision"
+            filter = "metric.type = \"run.googleapis.com/container/memory/utilizations\""
+          },
+          {
+            title  = "p95 peak concurrent requests per active instance by revision"
+            filter = "metric.type = \"run.googleapis.com/container/max_request_concurrencies\" AND metric.labels.state = \"active\""
+          },
+          ] : {
+          title = chart.title
+          xyChart = {
+            dataSets = [{
+              plotType = "LINE"
+              timeSeriesQuery = {
+                timeSeriesFilter = {
+                  filter = "${chart.filter} AND ${local.revision_filter}"
+                  aggregation = {
+                    alignmentPeriod    = "60s"
+                    perSeriesAligner   = "ALIGN_SUM"
+                    crossSeriesReducer = "REDUCE_PERCENTILE_95"
+                    groupByFields      = ["resource.label.revision_name"]
+                  }
+                }
+              }
+            }]
+          }
+        }], [
         # Restrict panels to sanitized application events, excluding request URLs and IPs.
         {
-          title = "Authentication service failures"
+          title = "Application failures"
           logsPanel = {
-            filter        = "${local.revision_filter} AND jsonPayload.event = \"auth_service_error\""
+            filter        = "${local.revision_filter} AND jsonPayload.event = (\"atlas_error\" OR \"auth_service_error\" OR \"email_delivery_error\" OR \"readiness_error\")"
             resourceNames = ["projects/${var.project_id}"]
           }
         },
         {
-          title = "Authentication rate limits"
+          title = "Authentication limits and mail capacity"
           logsPanel = {
-            filter        = "${local.revision_filter} AND jsonPayload.event = \"auth_rate_limited\""
+            filter        = "${local.revision_filter} AND jsonPayload.event = (\"auth_rate_limited\" OR \"auth_budget_exhausted\" OR \"auth_mail_reserve\" OR \"auth_mail_exhausted\")"
             resourceNames = ["projects/${var.project_id}"]
           }
         },
-      ]
+        {
+          title = "Slow responses (rate-limited examples)"
+          logsPanel = {
+            filter        = "${local.revision_filter} AND jsonPayload.event = \"slow_response\""
+            resourceNames = ["projects/${var.project_id}"]
+          }
+        },
+        {
+          title = "Idle database disconnects"
+          logsPanel = {
+            filter        = "${local.revision_filter} AND jsonPayload.event = \"idle_database_disconnect\""
+            resourceNames = ["projects/${var.project_id}"]
+          }
+        },
+      ])
     }
   })
 }

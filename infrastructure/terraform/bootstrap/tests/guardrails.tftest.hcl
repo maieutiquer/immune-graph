@@ -169,10 +169,26 @@ run "restricted_deployment" {
       for widget in jsondecode(google_monitoring_dashboard.service.dashboard_json).gridLayout.widgets :
       widget.logsPanel.filter if can(widget.logsPanel)
       ]) == toset([
-      "${local.revision_filter} AND jsonPayload.event = \"auth_service_error\"",
-      "${local.revision_filter} AND jsonPayload.event = \"auth_rate_limited\"",
+      "${local.revision_filter} AND jsonPayload.event = (\"atlas_error\" OR \"auth_service_error\" OR \"email_delivery_error\" OR \"readiness_error\")",
+      "${local.revision_filter} AND jsonPayload.event = (\"auth_rate_limited\" OR \"auth_budget_exhausted\" OR \"auth_mail_reserve\" OR \"auth_mail_exhausted\")",
+      "${local.revision_filter} AND jsonPayload.event = \"slow_response\"",
+      "${local.revision_filter} AND jsonPayload.event = \"idle_database_disconnect\"",
     ])
     error_message = "Only show sanitized application events on the dashboard."
+  }
+  assert {
+    condition = toset(flatten([
+      for widget in jsondecode(google_monitoring_dashboard.service.dashboard_json).gridLayout.widgets : [
+        for series in try(widget.xyChart.dataSets, []) : series.timeSeriesQuery.timeSeriesFilter.filter
+        if series.timeSeriesQuery.timeSeriesFilter.aggregation.crossSeriesReducer == "REDUCE_PERCENTILE_95" &&
+        series.timeSeriesQuery.timeSeriesFilter.aggregation.perSeriesAligner == "ALIGN_SUM" &&
+        contains(series.timeSeriesQuery.timeSeriesFilter.aggregation.groupByFields, "resource.label.revision_name")
+      ]
+      ])) == toset([
+      "metric.type = \"run.googleapis.com/container/memory/utilizations\" AND ${local.revision_filter}",
+      "metric.type = \"run.googleapis.com/container/max_request_concurrencies\" AND metric.labels.state = \"active\" AND ${local.revision_filter}",
+    ])
+    error_message = "Compare memory and active concurrency distributions across serving revisions."
   }
   assert {
     condition = (

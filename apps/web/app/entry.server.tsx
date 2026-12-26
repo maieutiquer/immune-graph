@@ -17,7 +17,7 @@ import {
 import { closeServices } from "./auth.server";
 import { hostedOrigin } from "./origin.server";
 import { redirectApexDocument } from "./redirect.server";
-import { reportIncident, withRequest } from "./report.server";
+import { reportIncident, timeRequest, withRequest } from "./report.server";
 import {
   allowCompression,
   setBaselineHeaders,
@@ -31,6 +31,7 @@ export const httpRuntime = {
   closeServices,
   hostedOrigin,
   reportIncident,
+  timeRequest,
   withRequest,
   setBaselineHeaders,
 };
