@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createVisit } from "../app/analytics.ts";
+import { consentKey, createVisit } from "../app/analytics.ts";
 
 await test("each dispatch rechecks consent, browser privacy signals and storage access", (t) => {
   const prefs = { doNotTrack: "0", globalPrivacyControl: false };
   let saved: string | null = null;
   let blocked = false;
   const store = {
+    removeItem: (key: string) => {
+      assert.equal(key, consentKey);
+      saved = null;
+    },
     getItem: () => {
       if (blocked) throw new Error("blocked");
       return saved;
@@ -35,10 +39,15 @@ await test("each dispatch rechecks consent, browser privacy signals and storage 
   saved = "true";
   prefs.doNotTrack = "1";
   capture("atlas_opened");
+  assert.equal(saved, null);
   prefs.doNotTrack = "0";
+  capture("atlas_opened");
+  saved = "true";
   prefs.globalPrivacyControl = true;
   capture("atlas_opened");
+  assert.equal(saved, null);
   prefs.globalPrivacyControl = false;
+  saved = "true";
   blocked = true;
   capture("atlas_opened");
   assert.equal(send.mock.callCount(), 0);
