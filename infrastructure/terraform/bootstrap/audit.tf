@@ -58,6 +58,8 @@ locals {
       protoPayload.serviceName = "secretmanager.googleapis.com"
       protoPayload.methodName =~ "${local.secret_method}"
       NOT protoPayload.authenticationInfo.principalEmail = "${google_service_account.runtime.email}"
+      NOT (protoPayload.authenticationInfo.principalEmail = "immune-routes-migrate@${var.project_id}.iam.gserviceaccount.com"
+        AND protoPayload.resourceName =~ "/secrets/immune-routes-migration-url/versions/[^/]+$")
       NOT (protoPayload.authenticationInfo.principalEmail = "immune-routes-recovery@${var.project_id}.iam.gserviceaccount.com"
         AND protoPayload.resourceName =~ "/secrets/immune-routes-recovery-reader/versions/[^/]+$")
     FILTER

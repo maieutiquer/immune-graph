@@ -38,6 +38,7 @@ globalThis.fetch = async (url) => {
 await assert.rejects(import("./scripts/smoke.mjs"), {actual:"other", expected:"reviewed"});
 JS
 cd "$work"
+real_node=$(command -v node)
 cat > gh <<'GH'
 #!/usr/bin/env bash
 [[ "$*" == "api repos/example/app/git/ref/heads/main --jq .object.sha" ]] || exit 1
@@ -47,6 +48,12 @@ export ACTIONS_ID_TOKEN_REQUEST_TOKEN=mock ACTIONS_ID_TOKEN_REQUEST_URL='https:/
 cat > curl <<'CURL'
 #!/usr/bin/env bash
 set -eu
+if [[ "$*" == *"https://staging.immuneroutes.org/readyz" && "$*" != *"issuer.invalid"* ]]; then
+  grep -qx 'X-Readiness-Token: synthetic.probe.token'
+  [[ "$CASE" != old-unready ]] || exit 1
+  echo '{"status":"ready"}'
+  exit 0
+fi
 [[ "$*" == *"https://issuer.invalid/?job=release&audience=https://staging.immuneroutes.org/readyz"* ]]
 [[ "$*" == *"-fsS --header @- --max-time 10 --proto =https "* ]]
 grep -q 'Authorization: bearer mock'
@@ -55,6 +62,11 @@ CURL
 cat > node <<'NODE'
 #!/usr/bin/env bash
 set -eu
+if [[ "$1" == "$GITHUB_WORKSPACE/scripts/migrate-release.mjs" ]]; then
+  [[ "$CASE" != stale && "$CASE" != fail-migration ]] || exit 1
+  echo migrate >> "$LOG"
+  exit 0
+fi
 [[ -z "${GH_TOKEN-}${GOOGLE_OAUTH_ACCESS_TOKEN-}${ACTIONS_ID_TOKEN_REQUEST_TOKEN-}${ACTIONS_ID_TOKEN_REQUEST_URL-}" ]] || exit 1
 [[ "$READINESS_TOKEN" == synthetic.probe.token ]] || exit 1
 expected=immune-routes-new
@@ -141,6 +153,57 @@ esac
 TF
 chmod +x gh terraform node curl
 export PATH="$work:$PATH"
+# Run the actual Cloud Run client with fake HTTP and the same main guard.
+for scenario in update retry stale wrong-secret wrong-role wrong-command failed wrong-result; do
+  CASE="$scenario" BOOTSTRAP=false ROLLBACK=false TF_VAR_project_id=immune-routes-staging-example \
+    EXPECTED_DIGEST="${TF_VAR_image##*@}" \
+    TF_VAR_image="us-central1-docker.pkg.dev/immune-routes-staging-example/immune-routes/immune-routes@${TF_VAR_image##*@}" \
+    "$real_node" --input-type=module <<'JS'
+import assert from "node:assert/strict";
+const {CASE, TF_VAR_image:image, TF_VAR_project_id:project}=process.env;
+const location="projects/"+project+"/locations/us-central1";
+const job=location+"/jobs/immune-routes-migrate";
+const container={
+  image: CASE==="retry"?image:"old", command:["/usr/bin/node"],
+  args:["./scripts/migrate.ts",CASE==="wrong-command"?"provision":"release","staging"],
+  volumeMounts:[{name:"migration",mountPath:"/migration"}],
+};
+const task={
+  containers:[container],maxRetries:0,
+  serviceAccount:CASE==="wrong-role"?"web":"immune-routes-migrate@"+project+".iam.gserviceaccount.com",
+  volumes:[{name:"migration",secret:{secret:"immune-routes-migration-url",items:[{path:"url",version:CASE==="wrong-secret"?"latest":"1"}]}}],
+};
+const config={name:job,etag:"before",terminalCondition:{state:"CONDITION_SUCCEEDED"},template:{taskCount:1,template:task}};
+const calls=[];
+globalThis.fetch=async (url,options)=>{
+  const method=options.method;
+  calls.push(method);
+  assert.equal(url,"https://run.googleapis.com/v2/"+job+(method==="POST"?":run":""));
+  if(method==="GET")return Response.json(config);
+  const body=JSON.parse(options.body);
+  const operation={name:location+"/operations/example",done:true};
+  if(method==="PATCH"){
+    container.image=image;
+    assert.deepEqual(body,config);
+    config.etag="after";
+    return Response.json({...operation,response:config});
+  }
+  assert.deepEqual(body,{etag:config.etag});
+  assert.equal(container.image,image);
+  if(CASE==="failed")return Response.json({...operation,error:{message:"private"}});
+  return Response.json({...operation,response:{name:job+"/executions/one",succeededCount:1,taskCount:1,
+    template:{containers:[{image:CASE==="wrong-result"?"other":image}]},conditions:[{type:"Completed",state:"CONDITION_SUCCEEDED"}]}});
+};
+const diagnostics=[];
+console.error=(message)=>diagnostics.push(message);
+await import(process.env.GITHUB_WORKSPACE+"/scripts/migrate-release.mjs");
+assert.ok(!diagnostics.join("").includes("private"));
+const success=["retry","update"].includes(CASE);
+assert.equal(process.exitCode??0,success?0:1);
+assert.deepEqual(calls,CASE==="retry"?["GET","POST"]:["update","failed","wrong-result"].includes(CASE)?["GET","PATCH","GET","POST"]:["GET"]);
+process.exitCode=0;
+JS
+done
 # Exercise the pre-marker attestation path against a synthetic registry.
 mkdir legacy
 cat > legacy/gh <<'GH'
@@ -209,26 +272,29 @@ check() {
     test ! -s "$GITHUB_OUTPUT"
   fi
 }
-for command in init plan show apply; do check "error-$command" fail ""; done
-check error-output fail "apply-preview"
-check failed-final-read fail "apply-preview preview apply-final"
+for command in init plan show; do check "error-$command" fail ""; done
+check error-apply fail "migrate"
+check fail-migration fail ""
+check old-unready fail "migrate"
+check error-output fail "migrate apply-preview"
+check failed-final-read fail "migrate apply-preview preview apply-final"
 check malformed fail ""
 for failure in wrong-image wrong-project wrong-account extra drift stale create superseded; do check "$failure" fail ""; done
 check create pass "apply-final provider" true
-INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check inferred pass "apply-preview preview apply-final provider public"
+INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check inferred pass "migrate apply-preview preview apply-final provider public"
 INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check mismatch fail ""
-check no-op pass "provider public"
-check fail-preview fail "apply-preview preview apply-cleanup"
-check broken-plan fail "apply-preview preview apply-cleanup"
-check moved fail "apply-preview preview"
-check unsafe fail "apply-preview preview"
-check changed-value fail "apply-preview preview"
-check reordered pass "apply-preview preview apply-final provider public"
-check retagged fail "apply-preview preview"
-check fail-provider fail "apply-preview preview apply-final provider"
-check fail-public fail "apply-preview preview apply-final provider public"
-check update pass "apply-preview preview apply-final provider public"
+check no-op pass "migrate provider public"
+check fail-preview fail "migrate apply-preview preview apply-cleanup"
+check broken-plan fail "migrate apply-preview preview apply-cleanup"
+check moved fail "migrate apply-preview preview"
+check unsafe fail "migrate apply-preview preview"
+check changed-value fail "migrate apply-preview preview"
+check reordered pass "migrate apply-preview preview apply-final provider public"
+check retagged fail "migrate apply-preview preview"
+check fail-provider fail "migrate apply-preview preview apply-final provider"
+check fail-public fail "migrate apply-preview preview apply-final provider public"
+check update pass "migrate apply-preview preview apply-final provider public"
 check rollback pass "apply-preview preview apply-final provider public"
 TF_VAR_image=example@sha256:8fa6ab4c21c3306769e7edef082d8cf6242fa44f9635f55e140df6848a8ad787
 check legacy pass "apply-preview preview apply-final provider public"
-check update pass "apply-preview preview apply-final provider public"
+check update pass "migrate apply-preview preview apply-final provider public"

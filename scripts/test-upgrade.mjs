@@ -61,7 +61,18 @@ async function rehearse() {
     const runtime = { ...app, TEST_DATABASE: "1" };
     run(base, migration, "apps/web/scripts/migrate.ts", "local");
     run(base, runtime, fixture, "seed");
-    run(current, migration, "apps/web/scripts/migrate.ts", "local");
+    const login = execFileSync(
+      process.execPath,
+      ["apps/web/scripts/setup-migrator.ts", "local"],
+      {
+        env: { ...process.env, ...migration },
+        encoding: "utf8",
+      },
+    );
+    const upgrade = { APP_ENV: "local", DATABASE_URL: login };
+    // Exercise the hosted role on the upgrade and on an idempotent retry.
+    for (let attempt = 0; attempt < 2; attempt++)
+      run(current, upgrade, "apps/web/scripts/migrate.ts", "release", "local");
     // Run each version's own auth flow against the upgraded database. Use
     // separate keys so one test suite cannot consume the other's rate limits.
     for (const cwd of [current, base]) {

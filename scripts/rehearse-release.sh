@@ -42,5 +42,5 @@ printf 'revision=%s\nsource=%s\n' "$revision" "$source_sha" >> "$GITHUB_OUTPUT"
   printf '### %s release review\n\n' "$TARGET"
   printf 'Serving revision %s at %s passed the upgrade and rollback rehearsal against %s.\n\n' "$revision" "$source_sha" "$GITHUB_SHA"
   printf 'Candidate image %s. [Review the changes](%s/%s/compare/%s...%s).\n\n' "$EXPECTED_DIGEST" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$source_sha" "$GITHUB_SHA"
-  echo 'Confirm independent review, scan findings, backup freshness, private migration journal and retained rollback digest separately. This test uses disposable data.'
+  echo 'Confirm independent review, scan findings, backup freshness and retained rollback digest separately. This rehearsal uses disposable data. The migration job checks the live journal before preview.'
 } >> "$GITHUB_STEP_SUMMARY"

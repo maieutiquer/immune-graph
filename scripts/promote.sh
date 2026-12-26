@@ -186,6 +186,19 @@ if [[ "$ROLLBACK" == false ]]; then
     rm -f "$TF_DATA_DIR/config.json"
     EXPECTED_DIGEST=$previous bash "$GITHUB_WORKSPACE/scripts/verify-release.sh" "$TF_DATA_DIR/immune-routes" "$INFERRED_SOURCE"
   fi
+  # Even a no-op release must reconcile its live journal. Never run HEAD
+  # migrations during a rollback. A failed job leaves traffic untouched.
+  node "$GITHUB_WORKSPACE/scripts/migrate-release.mjs"
+  token=$(bash "$GITHUB_WORKSPACE/scripts/readiness-token.sh" "$PUBLIC_HOST")
+  echo "::add-mask::$token"
+  printf 'X-Readiness-Token: %s\n' "$token" |
+    curl -fsS --header @- --max-time 25 --proto '=https' "https://$PUBLIC_HOST/readyz" |
+    jq -e '.status == "ready"' >/dev/null || {
+      echo "::error::Serving revision failed readiness after migration. Check compatibility before retrying."
+      exit 1
+    }
+  unset token
+  echo "Drizzle journal, schema and runtime permissions verified for $TF_VAR_environment." >> "$GITHUB_STEP_SUMMARY"
 fi
 if [[ "$actions" == update ]]; then
   # An interrupted preview can leave latest != serving. Use actual traffic.

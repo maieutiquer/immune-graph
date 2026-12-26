@@ -4,6 +4,7 @@
     "apps/web/scripts/*.ts",
     "apps/web/tests/*.integration.ts",
     "scripts/dependabot.mjs",
+    "scripts/migrate-release.mjs",
     "scripts/recovery/template.mjs"
   ],
   "ignoreBinaries": ["age", "codex", "terraform"]
