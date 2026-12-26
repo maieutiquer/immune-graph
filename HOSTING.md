@@ -32,6 +32,11 @@ See the [threat model](./docs/threat-model.md) for trust boundaries, tests and r
 
 Public checks cannot confirm account MFA, private IAM grants, inbox delivery, billing or recovery on a replacement computer. Verify these separately. Keep account contacts, credentials, private Terraform inputs and state out of Git.
 
+### Operator changes on 26 December 2026
+
+- **DNS and recovery.** Published both managed issuers and the wildcard restriction at the apex. All authoritative servers agreed. Imported the three records with read-only credentials and confirmed a clean second plan. Restored both current encrypted archives offline.
+- **Staging access.** Restricted federation to the reusable release workflow and observed token issuance in the audit logs. Google rejected a separate audit configuration for the [Service Account Credentials API](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds). Keep that API enabled. IAM governs its optional permission checks and token generation is logged by default.
+
 ### Operator changes on 25 December 2026
 
 - **Neon and recovery.** Verified both encrypted backups before applying [two cleanup indexes](./apps/web/drizzle/20261225171448_auth_cleanup_indexes/migration.sql). Matched both migration journals to Git and checked readiness. Updated the shared [recovery tools](./scripts/recovery/README.md) and verified both archives offline again.

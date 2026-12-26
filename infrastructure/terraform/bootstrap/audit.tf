@@ -1,11 +1,12 @@
 # These bindings are authoritative per service. Check existing audit exemptions
 # in the operator plan before adopting them.
+# IAM also controls optional Service Account Credentials checks. The provider
+# rejects a separate audit config for iamcredentials.googleapis.com.
 resource "google_project_iam_audit_config" "access" {
   for_each = toset([
     "secretmanager.googleapis.com",
     "sts.googleapis.com",
     "iam.googleapis.com",
-    "iamcredentials.googleapis.com",
   ])
   depends_on = [google_project_service.api]
   project    = var.project_id
