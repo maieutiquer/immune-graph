@@ -19,11 +19,10 @@ function words(item: RecordItem) {
       return [item.prompt, ...item.options, item.explanation];
     case "Connections":
       return [item.from, item.to];
+    case "Illustrations":
+      return [item.description];
     case "Anatomy":
-      return [
-        item.description,
-        ...item.regions.flatMap((r) => [r.label, ...r.topics]),
-      ];
+      return [item.description, ...item.regions.map((r) => r.label)];
     case "Mechanisms":
       return [
         item.description,
@@ -41,12 +40,15 @@ function normalize(value: string) {
 export function searchable(items: RecordItem[]) {
   // A paper can support a topic without using the same name or abbreviation.
   const topicNames = new Map<string, string[]>();
+  const claimNames = new Map<string, string[]>();
   for (const item of items) {
     if (item.category !== "Topics") continue;
+    const labels = [item.title, ...item.aliases];
+    topicNames.set(item.id, labels);
     for (const id of item.claims) {
-      const names = topicNames.get(id) ?? [];
-      names.push(item.title, ...item.aliases);
-      topicNames.set(id, names);
+      const names = claimNames.get(id) ?? [];
+      names.push(...labels);
+      claimNames.set(id, names);
     }
   }
   return items.map((item) => ({
@@ -61,7 +63,10 @@ export function searchable(items: RecordItem[]) {
         item.id,
         item.title,
         ...words(item),
-        ...("claims" in item ? item.claims : (topicNames.get(item.id) ?? [])),
+        ...("claims" in item ? item.claims : (claimNames.get(item.id) ?? [])),
+        ...("topics" in item
+          ? item.topics.flatMap((id) => topicNames.get(id) ?? [])
+          : []),
       ].join("\n"),
     ),
   }));

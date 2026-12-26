@@ -54,6 +54,7 @@ function Citation({
           </h2>
           <Link
             className={linkStyle}
+            id={"view-" + id}
             to={"?claim=" + id}
             aria-label={"View claim " + id + " and where it is used"}
           >
@@ -91,8 +92,10 @@ const relations: Record<string, [string, string]> = {
 
 function Reading({
   item,
+  current,
 }: {
   item: Exclude<RecordItem, { category: "Claims" }>;
+  current: string | null;
 }) {
   return (
     <>
@@ -140,8 +143,16 @@ function Reading({
                   {region.y})
                 </span>
               </dt>
-              <dd className="m-0 text-secondary-foreground">
-                {region.topics.join(", ")}
+              <dd className="m-0 flex flex-wrap gap-x-3">
+                {region.topics.map((topic) => (
+                  <a
+                    key={topic.href}
+                    href={topic.href}
+                    className="py-1 text-primary hover:underline"
+                  >
+                    {topic.title}
+                  </a>
+                ))}
               </dd>
             </div>
           ))}
@@ -155,7 +166,12 @@ function Reading({
               className="flex min-w-0 flex-1 items-center gap-2 max-md:flex-col"
             >
               <div className="min-w-0 flex-1 rounded-lg bg-secondary p-3 max-md:w-full">
-                <strong>{actor.name}</strong>
+                <a
+                  className="inline-block py-1 font-semibold text-primary hover:underline"
+                  href={actor.href}
+                >
+                  {actor.name}
+                </a>
                 {actor.title !== actor.name && <div>{actor.title}</div>}
                 <div className="text-secondary-foreground">{actor.detail}</div>
               </div>
@@ -171,15 +187,26 @@ function Reading({
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <div className="flex flex-wrap gap-1.5">
-          {item.claims.map((id) => (
-            <Link
-              key={id}
-              to={"?claim=" + id}
-              className="rounded-md border bg-secondary px-2 py-1 font-mono text-sm text-primary hover:border-primary"
-            >
-              {id}
-            </Link>
-          ))}
+          {item.claims.map((id) =>
+            id === current ? (
+              <span
+                key={id}
+                aria-current="page"
+                className="rounded-md border bg-selected px-2 py-1 font-mono text-sm text-selected-foreground"
+              >
+                {id}
+              </span>
+            ) : (
+              <Link
+                key={id}
+                id={item.category + "-" + item.id + "-" + id}
+                to={"?claim=" + id}
+                className="rounded-md border bg-secondary px-2 py-1 font-mono text-sm text-primary hover:border-primary"
+              >
+                {id}
+              </Link>
+            ),
+          )}
         </div>
         {item.category === "Connections" ? (
           <div className="flex flex-wrap gap-x-4">
@@ -201,7 +228,13 @@ function Reading({
   );
 }
 
-function Result({ item, expanded }: { item: RecordItem; expanded?: boolean }) {
+function Result({
+  item,
+  current = null,
+}: {
+  item: RecordItem;
+  current?: string | null;
+}) {
   return (
     <article
       tabIndex={-1}
@@ -209,9 +242,9 @@ function Result({ item, expanded }: { item: RecordItem; expanded?: boolean }) {
     >
       <Card className="rounded-xl p-5 mobile:p-4">
         {item.category === "Claims" ? (
-          <Citation item={item} expanded={!!expanded} />
+          <Citation item={item} expanded={item.id === current} />
         ) : (
-          <Reading item={item} />
+          <Reading item={item} current={current} />
         )}
       </Card>
     </article>
@@ -224,6 +257,7 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const lastLink = useRef("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("All");
   const [limit, setLimit] = useState(pageSize);
@@ -256,6 +290,9 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
   const detail = claimId !== null;
   useEffect(() => {
     if (claimId !== null) heading.current?.focus({ preventScroll: true });
+    else if (lastLink.current) {
+      document.getElementById(lastLink.current)?.focus();
+    }
   }, [claimId]);
   useEffect(() => {
     if (limit > pageSize)
@@ -287,13 +324,17 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
             </h1>
             {selected ? (
               <>
-                <Result item={selected} expanded />
+                <Result item={selected} current={selected.id} />
                 <h2 className="mt-8 mb-4">
                   Where this claim is used ({results.length})
                 </h2>
                 <div className="grid gap-4">
                   {results.map((item) => (
-                    <Result key={item.category + item.id} item={item} />
+                    <Result
+                      key={item.category + item.id}
+                      item={item}
+                      current={selected.id}
+                    />
                   ))}
                 </div>
               </>
@@ -380,7 +421,13 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
                 >
                   {results.length} {results.length === 1 ? "result" : "results"}
                 </output>
-                <div className="grid gap-4" ref={list}>
+                <div
+                  className="grid gap-4"
+                  ref={list}
+                  onFocusCapture={(event) => {
+                    lastLink.current = event.target.id;
+                  }}
+                >
                   {results.slice(0, limit).map((item) => (
                     <Result key={item.category + item.id} item={item} />
                   ))}
