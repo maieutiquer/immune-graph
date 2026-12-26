@@ -193,7 +193,7 @@ export function Directory({
             className="my-0 border-0 bg-transparent p-2.5 text-foreground"
             id="network-filter"
             aria-label="Filter network"
-            aria-describedby="network-results"
+            aria-controls="network-results"
             type="search"
             placeholder={"Find " + tab.toLowerCase()}
             value={filter}

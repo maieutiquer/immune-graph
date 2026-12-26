@@ -49,15 +49,25 @@ export function SearchStatus({
   count: number;
   empty: string;
 }) {
+  // Keep the result summary reachable by heading when speech is interrupted.
+  // Referencing the live text as the field description reads each update twice.
+  const summary = count
+    ? count + (count === 1 ? " result" : " results")
+    : empty;
   return (
-    <output
+    <h3
       id={id}
-      aria-live="polite"
-      aria-atomic="true"
-      className={count ? "sr-only" : "my-3 block text-secondary-foreground"}
+      aria-labelledby={id + "-text"}
+      className={
+        count
+          ? "sr-only"
+          : "my-3 text-body font-normal tracking-normal text-secondary-foreground normal-case"
+      }
     >
-      {count ? count + (count === 1 ? " result" : " results") : empty}
-    </output>
+      <output aria-live="polite" aria-atomic="true">
+        <span id={id + "-text"}>{summary}</span>
+      </output>
+    </h3>
   );
 }
 

@@ -1048,7 +1048,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               <Input
                 type="search"
                 aria-label="Search terms"
-                aria-describedby="atlas-results"
+                aria-controls="atlas-results"
                 placeholder="Search cells, molecules, interactions..."
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
