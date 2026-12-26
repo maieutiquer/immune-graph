@@ -538,6 +538,8 @@ function Link({
     <g
       {...control(name + ", connection evidence", () => showEdge(index))}
       className="wn-link"
+      aria-haspopup="dialog"
+      aria-description="View supporting passages and limits."
       color={color}
       data-edge={index}
     >
@@ -624,6 +626,7 @@ function Vertex({
       color={color}
       className="wn-node"
       data-inspect={id}
+      aria-description={entry.kind}
       {...control(accessible, () => inspect(id))}
       aria-current={selected ? "true" : undefined}
       data-focus={selected ? id : undefined}

@@ -135,6 +135,7 @@ test("keyboard readers can skip the diagram, follow a step and resume a detour",
   const step = page.getByRole("heading", { name: "Capture the protein" });
   await page.getByRole("button", { name: "Next step" }).press("Enter");
   await expect(step).toBeFocused();
+  await expect(step).toHaveAttribute("aria-live", "off");
   await expect(step).toBeInViewport();
   await page.getByRole("button", { name: "Search atlas..." }).press("Enter");
   const search = page.getByRole("searchbox");

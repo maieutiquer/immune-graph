@@ -49,6 +49,7 @@ export function SearchStatus({
 }) {
   return (
     <output
+      aria-live="polite"
       aria-atomic="true"
       className={count ? "sr-only" : "my-3 block text-secondary-foreground"}
     >
@@ -59,11 +60,13 @@ export function SearchStatus({
 
 export function Dialog({
   title,
+  describedBy,
   mascot,
   close,
   children,
 }: {
   title: string;
+  describedBy?: string | undefined;
   mascot?: boolean;
   close: () => void;
   children: ReactNode;
@@ -72,8 +75,11 @@ export function Dialog({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement;
+    // Give the native dialog its initial target before opening. Otherwise
+    // readers encounter the close button and then a second focus change.
+    const input = dialog.querySelector("input:enabled");
+    if (input instanceof HTMLInputElement) input.autofocus = true;
     dialog.showModal();
-    dialog.querySelector("input")?.focus();
     return () => {
       dialog.close();
       // React may detach the focused control during this commit. Don't
@@ -93,6 +99,7 @@ export function Dialog({
       className="max-h-[85dvh] w-[min(480px,94vw)] rounded-2xl border border-input bg-popover p-0 text-popover-foreground"
       ref={ref}
       aria-label={title}
+      aria-describedby={describedBy}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -157,25 +164,37 @@ export function Topics({
 }
 
 export function Share({ state }: { state: AtlasState }) {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "manual">(
+    "idle",
+  );
   const ref = useRef<HTMLInputElement>(null);
   const url = new URL(window.location.origin);
   url.pathname = window.location.pathname;
   url.search = linkState(state).toString();
 
   async function copyLink() {
+    setCopyStatus("idle");
     try {
       await navigator.clipboard.writeText(url.href);
-      setCopied(true);
+      setCopyStatus("copied");
     } catch {
       ref.current?.select();
-      setCopied(document.execCommand("copy"));
+      try {
+        if (document.execCommand("copy")) {
+          setCopyStatus("copied");
+          return;
+        }
+      } catch {
+        // Clipboard access may be blocked by the browser.
+      }
+      ref.current?.focus();
+      setCopyStatus("manual");
     }
   }
 
   return (
     <>
-      <p>
+      <p id="share-intro">
         Anyone with this link can open the same view and journey step. The link
         excludes quiz answers.
       </p>
@@ -187,7 +206,7 @@ export function Share({ state }: { state: AtlasState }) {
         value={url.href}
       />
       <Button className="mt-2.5" onClick={() => void copyLink()}>
-        {copied ? (
+        {copyStatus === "copied" ? (
           <>
             <Check />
             Link copied
@@ -199,6 +218,15 @@ export function Share({ state }: { state: AtlasState }) {
           </>
         )}
       </Button>
+      <output
+        className={copyStatus === "manual" ? "mt-2 block text-sm" : "sr-only"}
+      >
+        {copyStatus === "copied"
+          ? "Link copied"
+          : copyStatus === "manual"
+            ? "Copy the selected link using your device’s copy command."
+            : ""}
+      </output>
     </>
   );
 }

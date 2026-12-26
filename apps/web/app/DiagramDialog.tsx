@@ -40,9 +40,9 @@ export function Sources({
             className="border-t pt-4.5 pb-1.5 text-caption text-secondary-foreground"
           >
             <div className="eyebrow">{id}</div>
-            <strong className="my-2 block text-body text-foreground">
+            <h3 className="my-2 text-body leading-normal font-bold tracking-normal text-foreground normal-case">
               {c.text}
-            </strong>
+            </h3>
             <a
               className="my-2 block text-sm text-primary hover:underline"
               href={c.url}
@@ -50,8 +50,11 @@ export function Sources({
               rel="noreferrer"
             >
               {c.source} <ExternalLink className="w-3.5 align-middle" />
+              <small className="mt-2 block text-caption text-secondary-foreground">
+                {c.locator}
+              </small>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
-            <small className="block text-caption">{c.locator}</small>
             <p className="text-caption">{c.limit}</p>
             <a
               className="inline-block py-1 text-primary hover:underline"
@@ -108,8 +111,13 @@ export function DiagramDialog({
   if (typeof sheet === "number") {
     const edge = edges[sheet]!;
     return (
-      <Dialog title="Connection evidence" mascot={mascot} close={close}>
-        <div className="edge-summary">
+      <Dialog
+        title="Connection evidence"
+        describedBy="connection"
+        mascot={mascot}
+        close={close}
+      >
+        <div id="connection" className="edge-summary">
           <Button variant="ghost" onClick={() => inspect(edge.from)}>
             {requiredItem(catalog, edge.from).title} <ArrowRight />
           </Button>

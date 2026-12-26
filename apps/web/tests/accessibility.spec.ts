@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { claims } from "@repo/knowledge-base";
 
 import { withAccountRefresh } from "./account-refresh";
 
@@ -43,6 +44,20 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   const evidence = page.getByRole("dialog", { name: "Evidence" });
   await expect(evidence).toBeVisible();
   await audit(page, "evidence");
+  // The same book supplies several distinct passages in this lesson.
+  for (const id of ["C-001", "C-002"]) {
+    const claim = claims[id]!;
+    const article = evidence
+      .getByRole("article")
+      .filter({ hasText: claim.text });
+    await expect(
+      article.getByRole("heading", { level: 3 }),
+    ).toHaveAccessibleName(claim.text);
+    await expect(article.getByRole("link")).toHaveAccessibleName(
+      claim.source + " " + claim.locator + " (opens in a new tab)",
+    );
+    await expect(article.getByRole("link")).toHaveAttribute("href", claim.url);
+  }
   await expect(evidence.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(evidence).toBeHidden();
@@ -52,6 +67,7 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sign in" });
   await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(/Save your place/);
   await audit(page, "sign-in");
   await dialog.getByLabel("Password", { exact: true }).focus();
   await expect(dialog.locator(".book-blink")).toBeVisible();
@@ -95,6 +111,20 @@ test("network, focused scenes and scene selection meet automated WCAG checks", a
   await audit(page, "full map");
   await page.locator(".directory .index-items button").first().click();
   await expect(page.locator(".wn-link").first()).toBeVisible();
+  const connection = page.locator(".wn-link").first();
+  await expect(connection).toHaveAccessibleDescription(
+    "View supporting passages and limits.",
+  );
+  await connection.press("Enter");
+  const evidence = page.getByRole("dialog", { name: "Connection evidence" });
+  await expect(evidence).toHaveAccessibleDescription(
+    (await connection.getAttribute("aria-label"))!.replace(
+      ", connection evidence",
+      "",
+    ),
+  );
+  await page.keyboard.press("Escape");
+  await expect(connection).toBeFocused();
   await audit(page, "neighbourhood");
   for (const name of ["Anatomy", "Mechanism"]) {
     await page.getByRole("button", { name, exact: true }).click();
@@ -191,14 +221,62 @@ test("checking an answer gives keyboard focus to feedback", async ({
   page,
 }) => {
   await withAccountRefresh(page, () => page.goto("/?step=5"));
+  const result = page.getByRole("status");
+  // Catch even brief insertions that readers can queue between renders.
+  const messages = await result.evaluateHandle((node) => {
+    const seen: string[] = [];
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const child of change.addedNodes)
+          if (child instanceof HTMLElement && child.matches("strong"))
+            seen.push(child.textContent.trim());
+    }).observe(node, { childList: true });
+    return seen;
+  });
   for (const [index, message] of ["Try again", "Correct!"].entries()) {
     await page.getByRole("radio").nth(index).press("Space");
     await page.getByRole("button", { name: "Check answer" }).press("Enter");
-    const result = page.getByRole("status");
     await expect(result).toContainText(message);
+    await expect(result).toHaveAttribute("aria-live", "off");
     await expect(result).toBeFocused();
     await expect(result).toBeInViewport();
   }
+  expect(await messages.jsonValue()).toEqual(["Try again", "Correct!"]);
+});
+
+test("sharing reports success and offers manual copy when the clipboard is blocked", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?step=2"));
+  const share = page.getByRole("button", { name: "Share", exact: true });
+  const dialog = page.getByRole("dialog");
+  const copy = dialog.getByRole("button", { name: "Copy link" });
+  const status = dialog.getByRole("status");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => {} },
+      configurable: true,
+    });
+  });
+  await share.press("Enter");
+  await copy.press("Enter");
+  await expect(status).toHaveText("Link copied");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await share.press("Enter");
+  await copy.press("Enter");
+  await expect(status).toContainText("Copy the selected link");
+  const field = dialog.getByRole("textbox", { name: "Share link" });
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate(
+      (el: HTMLInputElement) =>
+        el.selectionStart === 0 && el.selectionEnd === el.value.length,
+    ),
+  ).toBe(true);
 });
 
 test("contrast themes distinguish current steps, frames and views", async ({

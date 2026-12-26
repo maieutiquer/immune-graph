@@ -186,7 +186,11 @@ function Quiz({
 }) {
   const fetcher = useFetcher<typeof clientAction>();
   const [answer, setAnswer] = useState("");
-  const [submitted, setSubmitted] = useState("");
+  const [submitted, setSubmitted] = useState<{
+    answer: string;
+    previous: typeof fetcher.data;
+    keyboard: boolean;
+  } | null>(null);
   const feedback = useRef<HTMLOutputElement>(null);
   const keyboardSubmitter = useRef<Element | null>(null);
   const pendingVisit = useRef<typeof visit>(null);
@@ -210,8 +214,13 @@ function Quiz({
     keyboardSubmitter.current = null;
     pendingVisit.current = null;
   }, [fetcher.data, fetcher.state, visit]);
+  // The fetcher retains its last response until the next request finishes.
+  // Never announce it as feedback for a newly submitted answer.
   const result =
-    submitted === answer && fetcher.state === "idle" && fetcher.data;
+    submitted?.answer === answer &&
+    submitted.previous !== fetcher.data &&
+    fetcher.state === "idle" &&
+    fetcher.data;
   return (
     <>
       <fetcher.Form
@@ -220,7 +229,11 @@ function Quiz({
           keyboardSubmitter.current =
             event.currentTarget.querySelector(":focus-visible");
           pendingVisit.current = visit;
-          setSubmitted(answer);
+          setSubmitted({
+            answer,
+            previous: fetcher.data,
+            keyboard: !!keyboardSubmitter.current,
+          });
         }}
       >
         <fieldset disabled={fetcher.state !== "idle"}>
@@ -236,7 +249,10 @@ function Quiz({
                 name="answer"
                 value={study ? study.id + "/" + i : i}
                 checked={answer === String(i)}
-                onChange={() => setAnswer(String(i))}
+                onChange={() => {
+                  setSubmitted(null);
+                  setAnswer(String(i));
+                }}
               />
               {option}
             </label>
@@ -244,6 +260,7 @@ function Quiz({
         </fieldset>
         <output
           ref={feedback}
+          aria-live={submitted?.keyboard ? "off" : "polite"}
           tabIndex={-1}
           className={
             result
@@ -323,6 +340,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const all = state.map === "all";
   const canvasExpanded = expanded;
   const body = useRef<HTMLDivElement>(null);
+  const [announceHeading, setAnnounceHeading] = useState(true);
   const pendingFocus = useRef<{ query: string; id: Destination } | null>(null);
   useEffect(() => {
     const target = pendingFocus.current;
@@ -367,6 +385,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       !state.evidence &&
       !!active &&
       !active.closest(".diagram, .switch, .study-grid");
+    // A heading that receives focus is already announced by the reader.
+    setAnnounceHeading(!(follow && destination === "reading"));
     pendingFocus.current = follow ? { query, id: destination } : null;
     if (follow && !navigating && !panel && sheet === null && !expanded) {
       pendingFocus.current = null;
@@ -577,8 +597,14 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         if (!document.querySelector("dialog[open]")) show("search");
       }
     }
+    // Browser history bypasses change() and does not request heading focus.
+    const historyNavigation = () => setAnnounceHeading(true);
+    window.addEventListener("popstate", historyNavigation);
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("popstate", historyNavigation);
+      window.removeEventListener("keydown", shortcut);
+    };
   }, [state.evidence, panel, sheet]);
   const viewEvidence = (
     <Button
@@ -771,7 +797,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </Button>
               )}
               <div className="step-heading grid grid-cols-[1fr_auto] items-center gap-x-2">
-                <h2 id="reading" tabIndex={-1} aria-live="polite">
+                <h2
+                  id="reading"
+                  tabIndex={-1}
+                  aria-live={announceHeading ? "polite" : "off"}
+                >
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
                 {voice &&
@@ -961,6 +991,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       {panel && panel !== "account" && (
         <Dialog
           key={panel}
+          describedBy={panel === "share" ? "share-intro" : undefined}
           title={
             {
               search: "Search atlas",

@@ -40,6 +40,7 @@ These checks apply to the free service too. The public pages are a preview. Plac
 | Publish sign-in and support | Confirm the production Google OAuth audience, scopes, consent screen, support contact and verified domain. Demonstrate sign-in, password recovery, a real-device passkey and controlled mail delivery. Check capacity and sender reports before enabling public enrollment. |
 | Content and distribution | Confirm rights and attribution separately for code, artwork, fonts and text. Publish attribution and reuse terms including classroom and institutional rights. Reassess intended use before introducing clinical features. Recheck deployment protection availability before any visibility change. |
 | Scientific review | Have a qualified immunologist check the [evidence index](https://www.immuneroutes.org/evidence) against the cited passages, rendered diagrams and quiz explanations for the release. Record reviewer qualifications, date, revision, AI assistance, scope, limits and resolutions under the [review policy](../packages/knowledge-base/README.md). Verify source links, publish a correction history and keep the pending-review notice until the review is complete. Confirm the index remains public when adding paid access. |
+| Accessibility | Assess EU and Bulgarian accessibility requirements and any microenterprise exemption. Publish tested capabilities, barriers and a feedback route. Repeat the [screen reader assessment](./accessibility.md) on the release candidate with people who use VoiceOver and NVDA. Verify keyboard access, reduced motion and diagram alternatives. Complete sign-in, recovery, hosted checkout, error correction, withdrawal and cancellation with test accounts. Fix and retest blockers before taking payment. |
 | Payments and access | Choose hosted checkout. Review CSP and payment permissions for the actual flow. Separate test and live credentials. Verify signatures against bounded original webhook bytes, deduplicate provider events durably, and change server-side entitlements transactionally. Test duplicate, reordered, missing and delayed events, cancellations, refunds and reconciliation after restore. Demonstrate detection and repair of a paid account missing access even when checkout and webhook HTTP responses both succeeded. |
 
 ## Consumer subscriptions
@@ -56,8 +57,17 @@ These checks apply to the free service too. The public pages are a preview. Plac
 
 | Work | Completion evidence |
 | --- | --- |
-| Accessibility | Assess EU and Bulgarian accessibility requirements and any microenterprise exemption. Publish tested capabilities, barriers and a feedback route. Verify keyboard, screen reader, reduced motion and diagram alternatives through checkout and cancellation. |
 | Institutional sales | Before a pilot, agree licence, seats, teaching rights, admin reporting, support, invoices, security, incident notice, renewal, exit and deletion. Publish a security summary and subprocessor locations. Determine controller roles per purpose and sign an Article 28 agreement where needed. Test roster isolation, learner privacy and seat removal. |
 | Additional markets | Check privacy obligations for existing visitors. Before targeting the UK, Switzerland or the US, review local rules separately. For the US include recurring billing, state privacy and health inferences, children, education records and sales tax. |
 
 Pricing assumptions checked in December 2026. Recalculate for the actual regions, billing account and expected volume before committing to a provider.
+
+## After paid launch
+
+Keep these recurring accessibility checks here. Record the date, release, owner and outcome in the private operator log.
+
+| When | Follow-up |
+| --- | --- |
+| Each change to lessons, diagrams, authentication or billing | Repeat affected [screen reader tasks](./accessibility.md), including third-party screens. Check that the diagram's text route still conveys the relationship, evidence and limits. Add a regression test for any new barrier. |
+| Each accessibility report | Acknowledge it through the monitored support channel. Track the affected task, browser, reader, workaround and owner. Prioritise blocked learning or account access, then verify the fix with the reporter if they agree. Keep identifying details out of Git. |
+| Each quarter and after major platform updates | Repeat the desktop checks, sample iOS VoiceOver and Android TalkBack on physical devices, and refresh the published accessibility information. Include new scientific content and revisit comprehension with blind and low-vision learners. |
