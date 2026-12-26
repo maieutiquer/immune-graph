@@ -411,7 +411,14 @@ run "account_and_access_events" {
       !can(regex(local.service_method, "google.cloud.run.v2.Services.GetService")) &&
       length(google_monitoring_alert_policy.incident) == 5 &&
       strcontains(google_monitoring_alert_policy.incident["configuration"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail = \"deploy@example.org\"") &&
-      strcontains(google_monitoring_alert_policy.incident["impersonation"].conditions[0].condition_matched_log[0].filter, "Generate(Access|Id)Token") &&
+      alltrue([for method in ["GenerateAccessToken", "GenerateIdToken", "google.iam.credentials.v1.IAMCredentials.GenerateAccessToken", "google.iam.credentials.v1.IAMCredentials.GenerateIdToken"] :
+        can(regex(local.token_method, method))
+      ]) &&
+      !can(regex(local.token_method, "ReGenerateAccessToken")) &&
+      !can(regex(local.token_method, "GenerateAccessTokenExtra")) &&
+      alltrue([for clause in [local.token_method, "iamcredentials.googleapis.com", "principalEmail =~ \"@\"", "NOT protoPayload.authenticationInfo.principalEmail =~ \"[.]gserviceaccount[.]com$\""] :
+        strcontains(google_monitoring_alert_policy.incident["impersonation"].conditions[0].condition_matched_log[0].filter, clause)
+      ]) &&
       strcontains(google_monitoring_alert_policy.incident["accounts"].conditions[0].condition_matched_log[0].filter, "auth_mail_reserve") &&
       strcontains(google_monitoring_alert_policy.incident["identity"].conditions[0].condition_matched_log[0].filter, "CreateServiceAccountKey") &&
       strcontains(google_monitoring_alert_policy.incident["secrets"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail = \"runtime@example.org\"")

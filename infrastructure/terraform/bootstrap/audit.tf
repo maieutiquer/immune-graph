@@ -29,6 +29,8 @@ locals {
   secret_method   = "[.]SecretManagerService[.]AccessSecretVersion$"
   config_method   = "[.]((Add|Enable|Disable|Destroy|Undelete)SecretVersion|(Create|Update|Delete)(Sink|Exclusion))$"
   service_method  = "[.](Create|Replace|Update|Delete)Service$"
+  # Credential audit entries can use bare method names.
+  token_method = "(^|[.])Generate(Access|Id)Token$"
   # In manual deployments every service change should be reviewed.
   deploy_exception = var.github_enabled ? "NOT protoPayload.authenticationInfo.principalEmail = \"${google_service_account.deploy[0].email}\"" : ""
   incident_filters = {
@@ -43,7 +45,7 @@ locals {
     impersonation = <<-FILTER
       log_id("cloudaudit.googleapis.com/data_access")
       protoPayload.serviceName = "iamcredentials.googleapis.com"
-      protoPayload.methodName =~ "[.]Generate(Access|Id)Token$"
+      protoPayload.methodName =~ "${local.token_method}"
       protoPayload.authenticationInfo.principalEmail =~ "@"
       NOT protoPayload.authenticationInfo.principalEmail =~ "[.]gserviceaccount[.]com$"
     FILTER
