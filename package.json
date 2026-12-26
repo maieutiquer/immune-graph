@@ -7,6 +7,8 @@
     "lint": "oxlint && pnpm run check:imports",
     "format": "oxfmt --write .",
     "check-types": "pnpm run check:scripts && turbo run check-types",
+    "check:commits": "node scripts/release-notes.mjs check",
+    "release:notes": "node scripts/release-notes.mjs notes",
     "check:scripts": "tsc -p tsconfig.scripts.json",
     "typecheck": "pnpm run check-types",
     "test": "turbo run test",

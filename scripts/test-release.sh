@@ -76,6 +76,7 @@ reject bash scripts/verify-release.sh "$MANIFEST"
 export RESPONSE='{"status":"ok","revision":"immune-routes-123","source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
 bash scripts/rehearse-release.sh
 grep -qx 'revision=immune-routes-123' "$GITHUB_OUTPUT"
+grep -qx "source=$PREVIOUS" "$GITHUB_OUTPUT"
 : > "$GITHUB_OUTPUT"
 INCOMPATIBLE=yes reject bash scripts/rehearse-release.sh
 RESPONSE="${RESPONSE/$PREVIOUS/dddddddddddddddddddddddddddddddddddddddd}" reject bash scripts/rehearse-release.sh
@@ -87,6 +88,7 @@ LEGACY_BASELINE="immune-routes-999:$PREVIOUS" reject bash scripts/rehearse-relea
 [[ ! -s "$GITHUB_OUTPUT" ]] || exit 1
 LEGACY_BASELINE="immune-routes-123:$PREVIOUS" bash scripts/rehearse-release.sh
 grep -qx 'revision=immune-routes-123' "$GITHUB_OUTPUT"
+grep -qx "source=$PREVIOUS" "$GITHUB_OUTPUT"
 
 # Rollback must tolerate changed copy while rejecting broken transport,
 # database and origin behavior. Exercise the real client with local responses.
