@@ -44,7 +44,32 @@ await test("the redirect carries no credentials or arbitrary destinations", () =
   assert.equal(response.headers.has("authorization"), false);
 });
 
-await test("only the production apex document redirects", () => {
+await test("public notices use the atlas consent origin and discard all query parameters", () => {
+  process.env.APP_ENV = "production";
+  for (const method of ["GET", "HEAD"]) {
+    for (const path of ["/privacy", "/terms", "/contact", "/science"]) {
+      const response = redirectApexDocument(
+        new Request(apex + path.toUpperCase() + "/?topic=private&code=secret", {
+          method,
+        }),
+      );
+      assert.equal(response?.status, 308);
+      assert.equal(response?.headers.get("location"), canonical + path);
+    }
+  }
+  assert.equal(
+    redirectApexDocument(new Request(apex + "/%70rivacy"))?.headers.get(
+      "location",
+    ),
+    canonical + "/privacy",
+  );
+  assert.equal(
+    redirectApexDocument(new Request(apex + "/privacy", { method: "POST" })),
+    undefined,
+  );
+});
+
+await test("only the production apex documents redirect", () => {
   process.env.APP_ENV = "production";
   for (const url of [
     canonical,
@@ -56,6 +81,10 @@ await test("only the production apex document redirects", () => {
     apex + "/api/account",
     apex + "/_.data?index",
     apex + "/mark.svg",
+    apex + "/privacy/extra",
+    apex + "/privacy.data",
+    apex + "/%zz",
+    canonical + "/privacy",
     apex + "/health",
     apex + "/readyz",
   ]) {

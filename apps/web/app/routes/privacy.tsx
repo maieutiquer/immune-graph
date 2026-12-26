@@ -55,6 +55,12 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         profile. Older records may still contain Google tokens. Resend delivers
         verification and recovery codes.
       </p>
+      <p>
+        We keep verification records and sessions that can include browser and
+        device information. During Google sign-in, a temporary verification
+        record in Neon includes the atlas view to return to, even if you have
+        not bookmarked it.
+      </p>
       <h2 id="storage">Cookies and browser storage</h2>
       <p>
         Immune Routes uses the following storage for features you request.
@@ -119,8 +125,9 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         keep hosting logs and mail records.
       </p>
       <p>
-        Providers may process data outside the European Economic Area, including
-        in the US. See{" "}
+        Google Cloud hosts the atlas and Neon stores account data in the US,
+        outside the European Economic Area. Optional analytics also go to the
+        US. See{" "}
         <a href="https://posthog.com/dpa">PostHog’s data processing terms</a>.
         Our review of transfer safeguards is pending.
       </p>
