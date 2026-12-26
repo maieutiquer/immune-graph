@@ -1110,9 +1110,13 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
       {site.points.map(([label, x, y, ids], i) => {
         const id = ids[0]!;
         const lines = wrapLabel(label);
-        const left = i % 2 === 0;
+        // Keep leader lines in vertical order on each side of the cutaway.
+        const left = x < 420;
+        const side = site.points.filter((point) => point[1] < 420 === left);
+        const row = side.filter((point) => point[2] < y).length;
         const bx = left ? 126 : 714;
-        const by = y < site.points[(i + 2) % 4]![2] ? 158 : 358;
+        const by =
+          258 + (row - (side.length - 1) / 2) * (side.length > 2 ? 116 : 200);
         const selected = i === index;
         const colour = selected ? sea : "#b9cddd";
         const title = requiredItem(catalog, id).title;
@@ -1121,6 +1125,7 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
             key={label}
             role="button"
             className="site-key"
+            aria-current={selected || undefined}
             aria-label={label === title ? title : label + " · Explore " + title}
             tabIndex={0}
             data-inspect={id}
@@ -1178,6 +1183,7 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
                 fontSize={line.length > 11 ? 19 : 21}
                 fill={selected ? "#93fff1" : "#eff6ff"}
               >
+                {j > 0 ? " " : ""}
                 {line}
               </text>
             ))}

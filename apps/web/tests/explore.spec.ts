@@ -83,3 +83,35 @@ test("journey focus follows the view and playback controls", async ({
   await canvas.getByRole("button", { name: "Replay animation" }).click();
   await expect(canvas).toHaveAttribute("data-paused", "false");
 });
+
+test("switching away from linked recognition keeps a visible antigen", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator("aside")
+    .getByRole("button", { name: /Protein antigen/ })
+    .click();
+  await page.getByRole("button", { name: "Mechanism", exact: true }).click();
+  await expect(page.locator('[data-focus="antigen"]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[data-focus="antigen"]')).toBeVisible();
+});
+
+test("a study quiz opens without a highlighted answer", async ({ page }) => {
+  await page.goto("/?journey=memory&step=5&view=mechanism");
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await expect(page.locator(".atlas-map")).toBeVisible();
+  await expect(page.locator("[data-focus]")).toHaveCount(0);
+});
+
+test("keyboard focus follows a newly selected actor", async ({ page }) => {
+  await page.goto("/?journey=memory&view=mechanism");
+  await page
+    .locator(".mech")
+    .getByRole("button", { name: /Memory CD8/ })
+    .press("Enter");
+  await expect(
+    page.locator('[data-focus="memory-t"] [role=button]'),
+  ).toBeFocused();
+});

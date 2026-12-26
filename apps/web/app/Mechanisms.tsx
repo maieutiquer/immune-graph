@@ -103,74 +103,52 @@ export function Mechanisms({ focus, catalog, inspect }: Props) {
             )}
             <g
               transform={`translate(${x} 260)`}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- SVG targets support Enter and Space below.
-              role="button"
-              aria-label={catalog[topic]?.title ?? name}
-              aria-describedby={uid + "-" + topic}
-              aria-current={active ? "true" : undefined}
-              tabIndex={0}
               data-focus={active ? focus : undefined}
               className="mech-target"
               color={color}
-              onClick={() => inspect(topic)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  inspect(topic);
-                }
-              }}
             >
-              <desc id={uid + "-" + topic}>
-                {name} · {detail}
-              </desc>
-              <ellipse
-                rx={count === 1 ? 258 : radius + 22}
-                ry={radius + 18}
-                fill={`url(#${uid}-light)`}
-              />
-              <g
-                className="mech-beacon"
-                transform={count === 1 ? "scale(2 1)" : undefined}
-              >
-                <circle
-                  r={radius}
-                  stroke="currentColor"
-                  strokeOpacity=".44"
-                  strokeWidth="1.8"
-                  fill="none"
-                  strokeDasharray="1 6"
-                  strokeLinecap="round"
-                />
-                <circle
-                  className="mech-dial"
-                  r={radius}
-                  fill="none"
-                  strokeWidth="3"
-                  stroke="currentColor"
-                  strokeDasharray="7 18"
-                  pathLength={100}
-                  strokeLinecap="round"
-                />
-              </g>
-              <path
-                d={`M0 ${-radius}V-130M0 ${radius}V131`}
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeOpacity=".6"
-              />
-              <g transform={`scale(${radius / 100})`}>
-                <g className="mech-actor">
-                  <MechanismActor topic={topic} />
-                </g>
-              </g>
-              <rect
-                x={count === 1 ? -244 : -110}
-                y={-178}
-                width={count === 1 ? 488 : 220}
-                height={355}
-                fill="transparent"
-              />
               <g aria-hidden="true">
+                <ellipse
+                  rx={count === 1 ? 258 : radius + 22}
+                  ry={radius + 18}
+                  fill={`url(#${uid}-light)`}
+                />
+                <g
+                  className="mech-beacon"
+                  transform={count === 1 ? "scale(2 1)" : undefined}
+                >
+                  <circle
+                    r={radius}
+                    stroke="currentColor"
+                    strokeOpacity=".44"
+                    strokeWidth="1.8"
+                    fill="none"
+                    strokeDasharray="1 6"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    className="mech-dial"
+                    r={radius}
+                    fill="none"
+                    strokeWidth="3"
+                    stroke="currentColor"
+                    strokeDasharray="7 18"
+                    pathLength={100}
+                    strokeLinecap="round"
+                  />
+                </g>
+                <path
+                  d={`M0 ${-radius}V-130M0 ${radius}V131`}
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeOpacity=".6"
+                />
+                <g transform={`scale(${radius / 100})`}>
+                  <g className="mech-actor">
+                    <MechanismActor topic={topic} />
+                  </g>
+                </g>
+
                 <rect
                   className="mech-label"
                   x={-Math.max(72, name.length * 6.2 + 16)}
@@ -192,6 +170,7 @@ export function Mechanisms({ focus, catalog, inspect }: Props) {
                   {name}
                 </text>
                 <text
+                  id={uid + "-" + topic}
                   y="161"
                   fontSize={detail.length > 16 ? 19 : 21}
                   fontWeight="550"
@@ -200,6 +179,30 @@ export function Mechanisms({ focus, catalog, inspect }: Props) {
                   {detail}
                 </text>
               </g>
+              <rect
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- SVG targets support Enter and Space below.
+                role="button"
+                aria-label={
+                  catalog[topic]?.title === name
+                    ? name
+                    : name + " · " + catalog[topic]?.title
+                }
+                aria-describedby={uid + "-" + topic}
+                aria-current={active ? "true" : undefined}
+                tabIndex={0}
+                onClick={() => inspect(topic)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    inspect(topic);
+                  }
+                }}
+                x={count === 1 ? -244 : -110}
+                y={-178}
+                width={count === 1 ? 488 : 220}
+                height={355}
+                fill="transparent"
+              />
             </g>
           </g>
         );

@@ -1,30 +1,30 @@
-.mech-target {
+.mech-target [role="button"] {
   outline: none;
   cursor: pointer;
 }
 .mech-beacon {
   opacity: 0.19;
 }
-.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-beacon {
+.mech-target:is(:hover, :has(:focus-visible), [data-focus]) .mech-beacon {
   opacity: 1;
 }
-.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-label {
+.mech-target:is(:hover, :has(:focus-visible), [data-focus]) .mech-label {
   stroke-opacity: 1;
   stroke-width: 2.5;
   fill: #1b3148;
 }
-.mech-target:focus-visible .mech-label {
+.mech-target:has(:focus-visible) .mech-label {
   stroke: white;
   stroke-width: 4;
 }
-.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-dial {
+.mech-target:is(:hover, :has(:focus-visible), [data-focus]) .mech-dial {
   filter: drop-shadow(0 0 4px currentColor);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mech-target[aria-current] .mech-dial {
+  .mech-target[data-focus] .mech-dial {
     animation: mech-orbit 24s linear infinite;
   }
-  .mech-target[aria-current] .mech-actor {
+  .mech-target[data-focus] .mech-actor {
     animation: mech-enlarge 0.5s ease-out;
   }
   .mech-flow {

@@ -296,7 +296,7 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
 .study .playback-panel {
   display: grid;
   gap: 8px;
-  grid-template-columns: minmax(0,1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 .study .explanation {
   flex-direction: column;

@@ -529,7 +529,7 @@ function Link({
     requiredItem(catalog, edge.to).title;
   return (
     <g
-      {...control(name + ", view evidence", () => showEdge(index))}
+      {...control(name + ", connection evidence", () => showEdge(index))}
       className="wn-link"
       color={color}
       data-edge={index}
@@ -580,6 +580,7 @@ function Link({
               textLength={l.length >= 12 ? 99 : undefined}
               lengthAdjust="spacingAndGlyphs"
             >
+              {n > 0 ? " " : ""}
               {l}
             </tspan>
           ))}
@@ -606,17 +607,20 @@ function Vertex({
 }) {
   const r = selected ? 77 : 49;
   const color = palette(id, entry.kind)[0];
-  const lines = wrap(shortTitles[id] ?? entry.title, 16);
+  const label = shortTitles[id] ?? entry.title;
+  const lines = wrap(label, 16);
+  const accessible =
+    label === entry.title ? label : label + " · " + entry.title;
   return (
     <g
       transform={`translate(${x} ${y})`}
       color={color}
       className="wn-node"
-      {...control(entry.title, () => inspect(id))}
+      {...control(accessible, () => inspect(id))}
       aria-current={selected ? "true" : undefined}
       data-focus={selected ? id : undefined}
     >
-      <title>{entry.title}</title>
+      <title>{accessible}</title>
       <circle
         r={r + 6}
         fill="currentColor"
@@ -654,6 +658,7 @@ function Vertex({
             textLength={l.length > 14 ? (selected ? 200 : 156) : undefined}
             lengthAdjust="spacingAndGlyphs"
           >
+            {n > 0 ? " " : ""}
             {l}
           </tspan>
         ))}

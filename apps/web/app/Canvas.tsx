@@ -22,6 +22,7 @@ import {
   type PointerEvent,
   type ReactNode,
   Suspense,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -31,7 +32,12 @@ import { AtlasMap } from "./AtlasMap";
 import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
-import { diagramFrames, inspectedFrame, Playback, usePlaybackSettings } from "./Playback";
+import {
+  diagramFrames,
+  inspectedFrame,
+  Playback,
+  usePlaybackSettings,
+} from "./Playback";
 import { NetworkGlyph, WebNetwork } from "./WebNetwork";
 
 const Sites = lazy(async () => ({ default: (await import("./Sites")).Sites }));
@@ -77,14 +83,26 @@ export function Canvas(props: CanvasProps) {
     children,
     catalog,
   } = props;
-  const {paused,setPaused} = usePlaybackSettings();
+  const root = useRef<HTMLElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    root.current
+      ?.querySelector<SVGElement>(
+        '.diagram [role="button"][aria-current="true"]',
+      )
+      ?.focus({ preventScroll: true });
+  }, [focus]);
+  const { paused, setPaused } = usePlaybackSettings();
   const [play, setPlay] = useState(0);
-  const { scene, view } = state;
+  const { scene } = state;
+  const view = visual.kind === "all" ? "network" : state.view;
   const site = visual.kind === "site" ? visual.place : undefined;
   const mechanism = visual.kind === "mechanism" ? visual.mechanism : undefined;
   const title =
     view === "network"
-      ? visual.kind === "all"
+      ? state.map === "all"
         ? "Back to journey"
         : "Full network"
       : view === "anatomy"
@@ -100,6 +118,7 @@ export function Canvas(props: CanvasProps) {
   const preview = !children && !expanded && visual.kind === "linked" && !focus;
   return (
     <section
+      ref={root}
       className="canvas"
       aria-label="Interactive atlas"
       data-paused={!lesson && paused}
@@ -118,66 +137,92 @@ export function Canvas(props: CanvasProps) {
             </button>
           ))}
         </div>
-      {preview ? (
-        <button className="atlas-preview" onClick={browse}>
-          <span className="specimens">
-            {["macrophage", "neutrophil", "nk", "dendritic"].map((id) => (
-              <svg
-                key={id}
-                aria-hidden="true"
-                width="38"
-                height="38"
-                viewBox="-58 -58 116 116"
-              >
-                <NetworkGlyph id={id} kind="Cell" />
-              </svg>
-            ))}
-          </span>
-          <span>
-            Explore{" "}
-            {Object.values(catalog).filter((e) => e.kind === "Cell").length}{" "}
-            cells · {edges.length} connections
-          </span>{" "}
-          <ChevronDown />
-        </button>
-      ) : (
-        <button className="place" title={title} onClick={browse}>
-          {view === "anatomy" ? (
-            <MapPin />
-          ) : view === "network" ? (
-            <Waypoints />
-          ) : (
-            <Dna />
-          )}
-          <span>{title}</span> <ChevronDown />
-        </button>
+        {preview ? (
+          <button className="atlas-preview" onClick={browse}>
+            <span className="specimens">
+              {["macrophage", "neutrophil", "nk", "dendritic"].map((id) => (
+                <svg
+                  key={id}
+                  aria-hidden="true"
+                  width="38"
+                  height="38"
+                  viewBox="-58 -58 116 116"
+                >
+                  <NetworkGlyph id={id} kind="Cell" />
+                </svg>
+              ))}
+            </span>
+            <span>
+              Explore{" "}
+              {Object.values(catalog).filter((e) => e.kind === "Cell").length}{" "}
+              cells · {edges.length} connections
+            </span>{" "}
+            <ChevronDown />
+          </button>
+        ) : (
+          <button className="place" title={title} onClick={browse}>
+            {view === "anatomy" ? (
+              <MapPin />
+            ) : view === "network" ? (
+              <Waypoints />
+            ) : (
+              <Dna />
+            )}
+            <span>{title}</span> <ChevronDown />
+          </button>
         )}
       </div>
       {lesson ? (
-        <Playback key={key} frames={diagramFrames(view, scene)} inspecting={focus} selection={inspectedFrame(view, scene, focus)} quiz={props.quiz}>
-          <Stage {...props} play={play}/>
+        <Playback
+          key={key}
+          frames={diagramFrames(view, scene)}
+          inspecting={focus}
+          selection={inspectedFrame(view, scene, focus)}
+          quiz={props.quiz}
+        >
+          <Stage {...props} play={play} />
         </Playback>
-      ) : (      <Stage key={key} {...props} play={play} />
-      )}
-      {!lesson && !props.quiz && <div className="playback box">
-        <button
-          onClick={() => setPaused(!paused)}
-          aria-label={paused ? "Play animation" : "Pause animation"}
-          title={paused ? "Play animation" : "Pause animation"}
-        >
-          {paused ? <Play /> : <Pause />}
-        </button>
-        <button
-          title="Replay animation"
-          aria-label="Replay animation"
-          onClick={() => {
-            setPaused(false);
-            setPlay((n) => n + 1);
+      ) : (
+        <Stage
+          key={key}
+          {...props}
+          play={play}
+          inspect={(id) => {
+            moveFocus.current =
+              id !== focus &&
+              !!root.current?.querySelector(".diagram :focus-visible");
+            props.inspect(id);
           }}
-        >
-          <RotateCcw />
-        </button>
-      </div>}
+        />
+      )}
+      {visual.kind === "all" && (
+        <div className="map-key">
+          <span>Locations</span>
+          <span>Molecules &amp; structures</span>
+          <span>Other topics</span>
+        </div>
+      )}
+      {!lesson && !props.quiz && (
+        <div className="playback box">
+          <button
+            onClick={() => setPaused(!paused)}
+            aria-label={paused ? "Play animation" : "Pause animation"}
+            title={paused ? "Play animation" : "Pause animation"}
+          >
+            {paused ? <Play /> : <Pause />}
+          </button>
+          <button
+            title="Replay animation"
+            aria-label="Replay animation"
+            onClick={() => {
+              setPaused(false);
+              setPlay((n) => n + 1);
+            }}
+          >
+            <RotateCcw />
+          </button>
+        </div>
+      )}
       {visual.kind !== "all" && (
         <button
           className="diagram-sources"
@@ -236,13 +281,7 @@ function Illustration({
             : focus === "bcell" || focus === "bcr"
               ? "bcell"
               : "location"
-        : [
-              "capture",
-              "recognition",
-              "comparison",
-              "location",
-              "priming",
-            ].includes(focus)
+        : ["capture", "recognition"].includes(focus)
           ? part
           : focus || part;
       return (

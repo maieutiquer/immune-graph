@@ -10,7 +10,7 @@ function place(
   title: string,
   description: string,
   claims: string[],
-  points: [Point, Point, Point, Point],
+  points: [Point, ...Point[]],
 ) {
   return {
     id,
@@ -215,13 +215,14 @@ export const sites = [
   place(
     "gut",
     "Small intestine",
-    "Distinct examples along the gut lining. An M cell lies above a Peyer’s patch. Elsewhere, epithelial cells carry IgA towards the lumen.",
+    "Distinct examples along the gut lining. An M cell lies above a Peyer’s patch. Elsewhere, a plasma cell below the lining releases IgA. Epithelial cells carry it towards the lumen.",
     ["C-500", "C-501", "C-502", "C-503", "C-504", "C-103"],
     [
       ["Peyer’s patch", 333, 339, ["peyer-patch", "malt"]],
       ["Gut lumen", 520, 139, ["microbiota", "secretory-component", "iga"]],
       ["M cell", 296, 225, ["microfold"]],
-      ["IgA transport", 527, 248, ["pigr", "dimeric-iga", "plasma"]],
+      ["IgA transport", 527, 248, ["pigr", "dimeric-iga"]],
+      ["Plasma cell", 514, 354, ["plasma"]],
     ],
   ),
   place(
@@ -317,21 +318,25 @@ export const sites = [
     "tumour",
     "Tumour tissue",
     "A tissue example with abnormal cells and nearby lymphocytes. A checkpoint interaction can restrain a T-cell response.",
-    ["C-323", "C-324", "C-325", "C-326", "C-714"],
     [
-      ["Tumour cells", 311, 197, ["tumour-antigen", "mhc-i"]],
+      "C-323",
+      "C-324",
+      "C-325",
+      "C-326",
+      "C-714",
+      "C-204",
+      "C-205",
+      "C-125",
+      "C-126",
+    ],
+    [
       [
-        "Lymphocyte",
-        495,
-        171,
-        [
-          "immune-surveillance",
-          "cell-mediated",
-          "cd8",
-          "apoptosis",
-          "missing-self",
-        ],
+        "Tumour cells",
+        311,
+        197,
+        ["tumour-antigen", "mhc-i", "apoptosis", "missing-self"],
       ],
+      ["Lymphocyte", 495, 171, ["immune-surveillance", "cell-mediated", "cd8"]],
       ["Local tissue", 314, 350, ["immune-evasion"]],
       ["Checkpoint", 516, 305, ["pd-l1"]],
     ],
