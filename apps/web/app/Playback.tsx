@@ -286,14 +286,14 @@ export function Playback({
             ) : frame.kind ? (
               <KindIcon key={phase} kind={frame.kind} />
             ) : null)}
-          <div className="script" aria-live={playing ? "off" : "polite"}>
+          <div className="script">
             <div className="cue">
               {frame.title}
               <span>
                 {phase + 1} / {frames.length}
               </span>
             </div>
-            <div>{frame.caption}</div>
+            <div aria-live={playing ? "off" : "polite"}>{frame.caption}</div>
           </div>
         </div>
         <div className="transport">

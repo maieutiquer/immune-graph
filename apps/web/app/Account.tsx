@@ -255,7 +255,7 @@ function Credentials({
   const needsCode = verify || reset;
   const introduction = (
     <>
-      <p className={introClasses}>
+      <p id="account-intro" className={introClasses}>
         {commentaryAvailable
           ? "Save your place and keep cast commentary on or off across devices."
           : "Save your place across devices."}
@@ -293,12 +293,12 @@ function Credentials({
     <>
       {(create || login) && introduction}
       {mode === "email-otp/request-password-reset" && (
-        <p className={introClasses}>
+        <p id="account-intro" className={introClasses}>
           Enter your account email to request a six-digit reset code.
         </p>
       )}
       {needsCode && (
-        <p className={introClasses}>
+        <p id="account-intro" className={introClasses}>
           Check <strong>{email}</strong> for a six-digit code. Codes expire in
           five minutes.
         </p>
@@ -1015,6 +1015,7 @@ export function useAccount({
       {open && (
         <Dialog
           key={account ? title : "loading"}
+          describedBy={account && !user ? "account-intro" : undefined}
           title={title}
           mascot={showCommentary}
           close={() => {

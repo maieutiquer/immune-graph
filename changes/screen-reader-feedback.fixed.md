@@ -1,0 +1,1 @@
+Jump between evidence claims by heading and hear which passage each link opens. Screen readers now announce copy results, avoid repeating step titles and stop reading the previous quiz result when you change an answer.

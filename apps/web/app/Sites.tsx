@@ -1089,7 +1089,9 @@ export function Sites({ focus, site, catalog, inspect, showRegion }: Props) {
       aria-labelledby={prefix + "title"}
       aria-describedby={prefix + "description"}
     >
-      <title id={prefix + "title"}>{site.title + " · " + name}</title>
+      <title id={prefix + "title"}>
+        {site.title === name ? name : site.title + " · " + name}
+      </title>
       <desc id={prefix + "description"}>
         {site.description} The ring marks the region relevant to {name}. This is
         one example setting. Positions and cell counts are schematic.
