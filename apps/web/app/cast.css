@@ -24,11 +24,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-.cast-reply .lucide {
-  width: 14px;
-  height: 14px;
-  transform: none;
-}
 .cast-reply::after {
   content: "";
   position: absolute;
@@ -97,6 +92,7 @@
 }
 .cast-answer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 90px;
   scroll-margin-bottom: 18px;
 }

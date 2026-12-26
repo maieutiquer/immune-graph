@@ -257,7 +257,7 @@ function Message({
             aria-haspopup="dialog"
             onClick={reply}
           >
-            <Reply /> Reply
+            <span aria-hidden="true">↩</span> Reply
           </button>
         )}
       </figcaption>
@@ -326,6 +326,8 @@ export function Cast({
   const [chat, setChat] = useState(false);
   const script = scripts[scriptIndex]!;
   const scene = script[speaker];
+  const position = `Script ${scriptIndex + 1} of ${scripts.length}`;
+  const nextLabel = `Next script · Now playing ${script.title} (${position})`;
   function cycle(direction: number) {
     setScriptIndex((scriptIndex + direction + scripts.length) % scripts.length);
   }
@@ -335,8 +337,8 @@ export function Cast({
         {enabled && (
           <button
             className="cast-toggle"
-            aria-label="Next script"
-            title="Next script"
+            aria-label={nextLabel}
+            title={nextLabel}
             onClick={() => cycle(1)}
           >
             <Clapperboard />
@@ -353,7 +355,11 @@ export function Cast({
         </button>
       </div>
       {enabled && (
-        <div className="cast-preview" aria-live="polite" aria-atomic="true">
+        <div
+          className="cast-preview"
+          aria-live={chat ? "off" : "polite"}
+          aria-atomic="true"
+        >
           <Message
             from={speaker}
             prop={script.prop}
@@ -373,9 +379,7 @@ export function Cast({
               <ChevronLeft />
             </button>
             <div aria-live="polite" aria-atomic="true">
-              <span className="eyebrow">
-                Script {scriptIndex + 1} of {scripts.length}
-              </span>
+              <span className="eyebrow">{position}</span>
               <strong>{script.title}</strong>
             </div>
             <button
@@ -387,9 +391,7 @@ export function Cast({
             </button>
           </div>
           <div className="cast-chat">
-            <div aria-live="polite" aria-atomic="true">
-              <Message from={speaker} line={scene.line} prop={script.prop} />
-            </div>
+            <Message from={speaker} line={scene.line} prop={script.prop} />
             <Conversation key={script.title} scene={scene} prop={script.prop} />
           </div>
         </Dialog>

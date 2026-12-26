@@ -10,7 +10,9 @@ test("the script follows the lesson but each exchange stays in its own scene", a
   const chat = page.getByRole("dialog", { name: "Cast chat" });
   const reply = page.getByRole("button", { name: "Reply to Protein" });
   await reply.press("Enter");
-  await chat.getByRole("button", { name: "Read the small print." }).click();
+  await chat
+    .getByRole("button", { name: "Read the small print." })
+    .press("Space");
   await expect(chat).toContainText("Nothing about leaving.");
   await chat.getByRole("button", { name: "Previous script" }).click();
   await expect(chat).toContainText("The awards show");
@@ -23,6 +25,17 @@ test("the script follows the lesson but each exchange stays in its own scene", a
   await page.keyboard.press("Escape");
   await expect(reply).toBeFocused();
   await expect(page).toHaveURL("/");
+  await expect(
+    page.getByRole("button", { name: "Next script" }),
+  ).toHaveAttribute("aria-label", /The awards show/);
+  await reply.click();
+  await chat.getByRole("button", { name: "Close" }).click();
+  await expect(reply).toBeFocused();
+  await reply.click();
+  await expect(chat).toBeVisible();
+  await page.mouse.click(2, 2);
+  await expect(chat).toBeHidden();
+  await expect(reply).toBeFocused();
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(page.getByRole("figure")).toContainText("Best Capture");
   await page.getByRole("button", { name: "Next script" }).click();
@@ -63,4 +76,23 @@ test("both punchlines work in every script and leave the lesson URL alone", asyn
   await expect(
     page.getByRole("button", { name: /Reply to|Next script/ }),
   ).toHaveCount(0);
+});
+
+test("returning to evidence through history closes chat but keeps the script", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  await page.getByRole("button", { name: "View evidence" }).click();
+  const evidence = page.getByRole("dialog", { name: "Evidence" });
+  await evidence.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button", { name: "Next script" }).click();
+  await page.getByRole("button", { name: "Reply to Protein" }).click();
+  await expect(page.getByRole("dialog", { name: "Cast chat" })).toBeVisible();
+  await page.goForward();
+  await expect(evidence).toBeVisible();
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.goBack();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.getByRole("figure")).toContainText("group project");
 });
