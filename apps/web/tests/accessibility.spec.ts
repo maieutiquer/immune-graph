@@ -188,6 +188,7 @@ test("readers can bypass the full list and hear network and scene matches", asyn
   const filter = page.getByRole("searchbox", { name: "Filter network" });
   await filter.fill("no-such-cell");
   await expect(page.getByRole("status")).toHaveText("No matches in cells.");
+  await expect(filter).toHaveAccessibleDescription("No matches in cells.");
   await filter.clear();
   await expect(page.getByRole("status")).toHaveText(/\d+ results/);
   await filter.press("Tab");
@@ -215,6 +216,7 @@ test("readers can bypass the full list and hear network and scene matches", asyn
     "No scenes match",
   );
   await expect(scenes).toBeFocused();
+  await expect(scenes).toHaveAccessibleDescription(/No scenes match/);
 });
 
 test("checking an answer gives keyboard focus to feedback", async ({
@@ -242,6 +244,38 @@ test("checking an answer gives keyboard focus to feedback", async ({
     await expect(result).toBeInViewport();
   }
   expect(await messages.jsonValue()).toEqual(["Try again", "Correct!"]);
+});
+
+test("a delayed quiz response is announced without pulling focus back", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?step=5"));
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === "/_.data",
+    async (route) => {
+      await pending;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const button = page.getByRole("button", { name: "Check answer" });
+  const evidence = page.getByRole("button", { name: "View evidence" });
+  const result = page.getByRole("status");
+  await page.getByRole("radio").first().press("Space");
+  try {
+    await button.press("Enter");
+    await expect(button).toBeDisabled();
+    await evidence.focus();
+    await expect(result).toHaveAttribute("aria-live", "polite");
+  } finally {
+    release();
+  }
+  await expect(result).toContainText("Try again");
+  await expect(evidence).toBeFocused();
 });
 
 test("sharing reports success and offers manual copy when the clipboard is blocked", async ({

@@ -195,6 +195,18 @@ function Quiz({
   const keyboardSubmitter = useRef<Element | null>(null);
   const pendingVisit = useRef<typeof visit>(null);
   useEffect(() => {
+    if (fetcher.state === "idle" || !submitted?.keyboard) return;
+    // If the reader moves on, switch to a polite status before the reply
+    // arrives. Never pull focus back from another control.
+    function moved(event: FocusEvent) {
+      if (event.target === keyboardSubmitter.current) return;
+      keyboardSubmitter.current = null;
+      setSubmitted((current) => current && { ...current, keyboard: false });
+    }
+    document.addEventListener("focusin", moved);
+    return () => document.removeEventListener("focusin", moved);
+  }, [fetcher.state, submitted?.keyboard]);
+  useEffect(() => {
     if (fetcher.state !== "idle") return;
     if (
       visit &&
@@ -1036,11 +1048,13 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               <Input
                 type="search"
                 aria-label="Search terms"
+                aria-describedby="atlas-results"
                 placeholder="Search cells, molecules, interactions..."
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
               <SearchStatus
+                id="atlas-results"
                 count={matching.length}
                 empty="No results. Try “B cell” or “MHC”."
               />

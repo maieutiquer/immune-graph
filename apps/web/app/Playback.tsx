@@ -308,12 +308,13 @@ export function Playback({
             {playing ? <Pause /> : <Play />}
           </Button>
           <div className="chapters">
-            {frames.map(({ title }, i) => (
+            {frames.map(({ title, caption }, i) => (
               <Button
                 variant="control"
                 type="button"
                 key={i}
                 title={title}
+                aria-description={caption}
                 aria-label={`Frame ${i + 1}: ${title}`}
                 aria-pressed={i === phase}
                 onClick={() => {
