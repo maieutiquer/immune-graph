@@ -124,3 +124,21 @@ test("diagram sources are reachable on a phone and the expanded lesson fits in l
   expect((await drawing.boundingBox())!.height).toBeGreaterThan(170);
   await expect(page.locator(".playback-panel")).toBeInViewport({ ratio: 1 });
 });
+
+test("keyboard links from a topic bring the requested diagram into view", async ({
+  page,
+}) => {
+  for (const [topic, action] of [
+    ["bcr", "See mechanism"],
+    ["location", "See anatomy"],
+  ] as const) {
+    await withAccountRefresh(page, () => page.goto("/?topic=" + topic));
+    const show = page.getByRole("button", { name: action });
+    await show.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await show.press("Enter");
+    await expect(
+      page.getByRole("region", { name: "Interactive atlas" }),
+    ).toBeFocused();
+    await expect(page.locator(".diagram")).toBeInViewport();
+  }
+});
