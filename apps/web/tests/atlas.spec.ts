@@ -520,6 +520,33 @@ test("detours within the current journey and into an illustration preserve the r
     page.getByRole("dialog").locator("[aria-current=true]"),
   ).toContainText("Finding infected cells");
 });
+
+test("a basophil search opens the cell and its mouse study keeps its scope", async ({
+  page,
+}) => {
+  await page.goto("/?journey=helpers&step=2");
+  await page.getByRole("button", { name: "Search atlas" }).click();
+  await page.getByRole("searchbox").fill("Basophil");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /\bBasophil\b/ })
+    .click();
+  const panel = page.getByRole("complementary");
+  await panel
+    .getByRole("button", { name: /Join Innate cells in conversation/ })
+    .click();
+  await expect(page).toHaveURL("/?journey=innate-signals&step=4");
+  await panel.getByRole("button", { name: "Next step" }).click();
+  await expect(panel.locator(".body > p")).toContainText("mouse");
+  await panel.getByRole("button", { name: "View evidence" }).click();
+  const evidence = page.getByRole("dialog", { name: "Evidence" });
+  await expect(evidence.getByRole("article")).toContainText("mouse");
+  await expect(evidence.getByRole("link")).toHaveAttribute(
+    "href",
+    /2017.01422\/full$/,
+  );
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test.describe(`motion preference: ${reducedMotion}`, () => {
     test.use({ reducedMotion });

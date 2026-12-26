@@ -82,8 +82,8 @@ flowchart LR
 ```
 
 - Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts)
-- [Journeys](./apps/web/app/journey.ts) · 20 journeys, 117 steps including quizzes
-- [Catalog](./packages/knowledge-base/src/content.ts) · 106 concepts, 103 claims
+- [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
+- [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 142 claims
 
 <!-- architecture:end -->
 

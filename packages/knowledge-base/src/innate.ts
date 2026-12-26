@@ -267,11 +267,7 @@ export const innateEntries: Record<string, Entry> = {
     description:
       "Even without antibody, spontaneous changes in C3 can start this pathway. It also amplifies all three pathways. A surface fragment called C3b can help form an enzyme that makes still more C3b.",
     claims: ["C-115", "C-118"],
-    aliases: [
-      "Alternative complement pathway",
-      "C3 convertase",
-      "Complement amplification",
-    ],
+    aliases: ["Alternative complement pathway", "Complement amplification"],
   },
   c3b: {
     title: "C3b and opsonisation",
@@ -279,7 +275,7 @@ export const innateEntries: Record<string, Entry> = {
     description:
       "Splitting C3 releases C3a and produces C3b, which can stick to a bacterium. Coating a target to help a phagocyte recognise and take it up is called opsonisation.",
     claims: ["C-115", "C-119"],
-    aliases: ["C3b", "C3a", "Opsonin", "Opsonization", "iC3b"],
+    aliases: ["C3b", "C3a", "Opsonin", "Opsonization"],
   },
   c5a: {
     title: "C5a",
@@ -294,8 +290,8 @@ export const innateEntries: Record<string, Entry> = {
     kind: "Complex",
     description:
       "The other piece of C5, C5b, starts the assembly of C6 through C9 into a pore. This membrane attack complex can kill susceptible bacteria. A protective protein called CD59 limits pore formation on our own cells.",
-    claims: ["C-121", "C-122"],
-    aliases: ["MAC", "C5b-9", "CD59", "Complement regulation"],
+    claims: ["C-121", "C-122", "C-547"],
+    aliases: ["MAC", "C5b-9"],
   },
   interferons: {
     title: "Type I interferons",
@@ -548,7 +544,7 @@ export const innateClaims: Record<string, Claim> = {
     source: janeway,
     url: complement,
     locator: "§2-13, Figure 2.24, and §2-14, paragraph on CD59",
-    text: "C5b initiates assembly of a membrane pore with C6, C7, C8 and C9. On host cells CD59 can interfere with C9 binding.",
+    text: "C5b initiates assembly of a membrane pore with C6, C7, C8 and C9. CD59 on host cells can inhibit pore formation.",
     limit:
       "CD59 acts late in the cascade. Other proteins regulate earlier steps.",
   },
