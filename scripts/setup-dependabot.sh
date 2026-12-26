@@ -29,7 +29,7 @@ mkdir -p "$root" "$HOME/Library/LaunchAgents"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then
   launchctl bootout "$domain/$label"
 fi
-install -m 600 scripts/{dependabot,dependabot-policy,dependabot-review,github-policy,json}.mjs "$root/"
+install -m 600 scripts/{dependabot,dependabot-policy,dependabot-pnpm,dependabot-review,github-policy,json}.mjs "$root/"
 python3 -I - "$root" "$label" "$node_path" "$(command -v gh)" "$(command -v codex)" "$plist" <<'PY'
 from pathlib import Path
 import plistlib,sys

@@ -84,6 +84,19 @@ jobs:
       - name: Check PR commit headers and release notes
         if: github.event_name == 'pull_request'
         run: pnpm run check:commits HEAD^1 HEAD^2
+      - name: Reproduce pnpm pins from the base revision
+        if: >-
+          github.event_name == 'pull_request' &&
+          startsWith(github.head_ref, 'dependabot/docker/pnpm/pnpm-')
+        run: |
+          # A Docker-only proposal has no generated pins to verify yet.
+          if git diff --quiet HEAD^1 HEAD -- package.json pnpm-lock.yaml; then exit 0; fi
+          scratch=$(mktemp -d)
+          git archive HEAD^1 | tar -x -C "$scratch"
+          cp Dockerfile "$scratch/"
+          (cd "$scratch" && pnpm run sync:pnpm)
+          cmp package.json "$scratch/package.json"
+          cmp pnpm-lock.yaml "$scratch/pnpm-lock.yaml"
       - run: pnpm audit --audit-level moderate
       - run: pnpm audit engines
       - run: pnpm peers check

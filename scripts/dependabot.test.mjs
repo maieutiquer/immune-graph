@@ -194,3 +194,14 @@ await test("GHCR waits exactly 72 hours per digest across polls and rebases", (t
   writeFileSync(join(state, "ghcr-" + first + ".seen"), "");
   assert.throws(() => ghcrCooldown(state, docker, batch.until), /Invalid/);
 });
+
+await test("only a recorded second commit on the exact PR head qualifies", () => {
+  const synced = { ...pr, commits: 2 };
+  assert.ok(candidate(synced, head));
+  assert.ok(ready(synced, head, main, main, head));
+  assert.ok(!candidate(synced, main));
+  assert.ok(!candidate(synced));
+  assert.ok(!candidate({ ...synced, commits: 3 }, head));
+  assert.ok(!candidate({ ...synced, user: { id: 123 } }, head));
+  assert.ok(!ready(synced, head, main, head, head));
+});
