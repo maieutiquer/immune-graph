@@ -18,10 +18,8 @@ import {
   Waypoints,
 } from "lucide-react";
 import {
-  lazy,
   type PointerEvent,
   type ReactNode,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -32,13 +30,10 @@ import { AtlasMap } from "./AtlasMap";
 import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
+import { Mechanisms } from "./Mechanisms";
 import { diagramFrames, inspectedFrame, Playback } from "./Playback";
+import { Sites } from "./Sites";
 import { NetworkGlyph, WebNetwork } from "./WebNetwork";
-
-const Sites = lazy(async () => ({ default: (await import("./Sites")).Sites }));
-const Mechanisms = lazy(async () => ({
-  default: (await import("./Mechanisms")).Mechanisms,
-}));
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -386,20 +381,7 @@ function Stage(props: CanvasProps & { play: number }) {
                 }
           }
         >
-          {visual.kind === "site" || visual.kind === "mechanism" ? (
-            <Suspense
-              key={play}
-              fallback={
-                <span className="drawing-loading" aria-live="polite">
-                  Loading illustration…
-                </span>
-              }
-            >
-              <Illustration {...props} />
-            </Suspense>
-          ) : (
-            <Illustration key={play} {...props} />
-          )}
+          <Illustration key={play} {...props} />
         </div>
         {ping && (
           <span
