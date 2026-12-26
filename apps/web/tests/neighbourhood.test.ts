@@ -38,3 +38,20 @@ await test("lesson links follow the incoming edge without inventing adjacency", 
   assert.ok(!links.some((link) => link.id === "c3b"));
   assert.ok(!neighbourhood("bcell", "c3b").some((link) => link.previous));
 });
+
+await test("backtracking on a dense topic keeps both the last centre and the next return point visible", () => {
+  const links = neighbourhood("bcell", "scid", ["plasma", "memory-b"], "cd40");
+  assert.deepEqual(
+    links.slice(0, 2).map((link) => link.id),
+    ["scid", "cd40"],
+  );
+  assert.deepEqual(
+    links.filter((link) => link.previous).map((link) => link.id),
+    ["scid"],
+  );
+  assert.ok(
+    !neighbourhood("bcell", "scid", [], "c3b").some(
+      (link) => link.id === "c3b",
+    ),
+  );
+});

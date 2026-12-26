@@ -8,6 +8,7 @@ export function neighbourhood(
   focus: string,
   previousTopic?: string,
   lessonTopics: readonly string[] = [],
+  returnTopic?: string,
 ) {
   const links = edges.flatMap(({ from, to }, index) => {
     if (from !== focus && to !== focus) return [];
@@ -24,6 +25,9 @@ export function neighbourhood(
   return links.sort(
     (a, b) =>
       Number(b.previous) - Number(a.previous) ||
+      // After Back, the next topic in history can differ from the one
+      // just left. Keep it reachable even in a dense neighbourhood.
+      Number(b.id === returnTopic) - Number(a.id === returnTopic) ||
       Number(b.lesson) - Number(a.lesson),
   );
 }

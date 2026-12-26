@@ -41,7 +41,7 @@ import type { Visual } from "./explore";
 import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
 import { Mechanisms } from "./Mechanisms";
-import { neighbourhood, type Neighbours } from "./neighbourhood";
+import type { Neighbours } from "./neighbourhood";
 import {
   applyRate,
   diagramFrames,
@@ -52,7 +52,7 @@ import {
 } from "./Playback";
 import { Sites } from "./Sites";
 import { useDiagramZoom } from "./use-diagram-zoom";
-import { NetworkGlyph, useNetworkTransition, WebNetwork } from "./WebNetwork";
+import { NetworkGlyph, NetworkTransition, WebNetwork } from "./WebNetwork";
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -99,13 +99,7 @@ export function Canvas(props: CanvasProps) {
   const moveFocus = useRef(false);
   const [paused, setPaused] = useState(false);
   const [highlightLesson, setHighlightLesson] = useState(true);
-  const links =
-    visual.kind === "network"
-      ? neighbourhood(focus, props.previousTopic, props.lessonTopics)
-      : [];
-  const rememberNode = useNetworkTransition(root, focus, paused);
   function inspect(id: string) {
-    if (visual.kind === "network" && id !== focus) rememberNode(id);
     moveFocus.current =
       id !== focus &&
       !!root.current?.querySelector(
@@ -148,7 +142,7 @@ export function Canvas(props: CanvasProps) {
     ? view + scene
     : visual.kind + (site?.id ?? mechanism?.id ?? focus);
   const preview = !children && !expanded && visual.kind === "linked" && !focus;
-  const stage = (
+  const stage = (links: Neighbours = []) => (
     <Stage
       key={key}
       {...props}
@@ -230,21 +224,33 @@ export function Canvas(props: CanvasProps) {
           selection={inspectedFrame(view, scene, focus)}
           quiz={props.quiz}
         >
-          {stage}
+          {stage()}
         </Playback>
-      ) : (
-        stage
-      )}
-      {visual.kind === "network" && (
-        <Connections
-          key={focus}
-          links={links}
+      ) : visual.kind === "network" ? (
+        <NetworkTransition
+          root={root}
           focus={focus}
-          catalog={catalog}
-          inspect={inspect}
-          highlight={highlightLesson}
-          toggle={() => setHighlightLesson(!highlightLesson)}
-        />
+          paused={paused}
+          previousTopic={props.previousTopic}
+          lessonTopics={props.lessonTopics}
+        >
+          {(links) => (
+            <>
+              {stage(links)}
+              <Connections
+                key={focus}
+                links={links}
+                focus={focus}
+                catalog={catalog}
+                inspect={inspect}
+                highlight={highlightLesson}
+                toggle={() => setHighlightLesson(!highlightLesson)}
+              />
+            </>
+          )}
+        </NetworkTransition>
+      ) : (
+        stage()
       )}
       {visual.kind === "all" && (
         <div className="map-key">
