@@ -244,7 +244,7 @@ jobs:
               migrations=(apps/web/drizzle/*/migration.sql)
               tip=$(basename "$(dirname "${migrations[-1]}")")
               [[ "$tip" =~ ^[0-9]+_[a-zA-Z0-9_-]+$ ]]
-              printf 'Required migration tip %s. Confirm a verified backup and apply pending migrations as owner before rollout.\n\n' "$tip"
+              printf 'Required migration tip %s. Normal releases run the migration job before preview. Bootstrap requires a provisioned database.\n\n' "$tip"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -254,7 +254,7 @@ jobs:
           IMAGE: ${{ steps.image.outputs.ref }}
         run: node scripts/scan-image.mjs --docker "$IMAGE" "$RUNNER_TEMP/rollback.spdx.json"
 
-      - name: Apply the exact ${{ inputs.environment }} plan
+      - name: Migrate and apply the exact ${{ inputs.environment }} plan
         id: apply
         working-directory: infrastructure/terraform/service
         env:

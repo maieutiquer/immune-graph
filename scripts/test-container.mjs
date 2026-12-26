@@ -91,23 +91,8 @@ try {
       operation: "http",
     });
   }
-  // Supply the operator code only to this one-off migration container.
-  start(
-    migration,
-    ...[
-      "scripts/migrate.ts",
-      "drizzle",
-      "app/schema.server.ts",
-      "app/table-policy.server.ts",
-      "app/database-ready.server.ts",
-    ].flatMap((path) => [
-      "-v",
-      `${process.cwd()}/apps/web/${path}:/app/${path}:ro`,
-    ]),
-    image,
-    "./scripts/migrate.ts",
-    "local",
-  );
+  // Exercise the migration files baked into the release image.
+  start(migration, image, "./scripts/migrate.ts", "local");
   // Check both hosted origins with the exact same image. Never pass hosted
   // credentials to tests. Exercise real database and browser flows locally.
   for (const [environment, host, commentary] of [

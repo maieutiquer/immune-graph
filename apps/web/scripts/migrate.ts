@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +26,7 @@ async function checkHistory(
   client: Client,
   folder: string,
   existing: Set<string>,
+  complete = false,
 ) {
   const local = readMigrationFiles({ migrationsFolder: folder });
   if (!local.length)
@@ -46,6 +48,7 @@ async function checkHistory(
   );
   if (
     !history.rowCount ||
+    (complete && history.rowCount !== local.length) ||
     history.rows.some(
       ({ name, hash, created_at }, i) =>
         !local[i] ||
@@ -62,9 +65,10 @@ async function checkHistory(
 
 async function migrate() {
   const [, , mode = "", target = ""] = process.argv;
-  if (!["local", "migrate", "provision"].includes(mode))
+  if (!["local", "migrate", "provision", "release"].includes(mode))
     throw new Error("Invalid mode");
-  const local = mode === "local";
+  const release = mode === "release";
+  const local = mode === "local" || (release && target === "local");
   if (
     !local &&
     (process.stdin.isTTY || (mode === "provision" && process.stdout.isTTY))
@@ -78,7 +82,9 @@ async function migrate() {
   const url = new URL(
     local
       ? (process.env.DATABASE_URL ?? "")
-      : (await text(process.stdin)).trim(),
+      : release
+        ? readFileSync("/migration/url", "utf8").trim()
+        : (await text(process.stdin)).trim(),
   );
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw new Error("Expected PostgreSQL");
@@ -92,23 +98,28 @@ async function migrate() {
     if (
       !url.hostname.endsWith(".neon.tech") ||
       url.hostname.split(".")[0]?.endsWith("-pooler") ||
+      (release && url.pathname !== "/neondb") ||
       !url.password
     )
-      throw new Error("Use a direct Neon owner URL");
+      throw new Error("Use a direct Neon URL");
     url.search = "?sslmode=verify-full&channel_binding=require";
   }
   if (!local && !["staging", "production"].includes(target))
     throw new Error("Expected staging or production");
 
+  const migrator = "immune_routes_migrator_" + target;
+  if (release && url.username !== migrator)
+    throw new MigrationError("Wrong migration login for this environment.");
   const client = new Client({
     connectionString: url.href,
     connectionTimeoutMillis: 15000,
     enableChannelBinding: !local,
   });
   const role = local ? "immune_routes_app" : "immune_routes_" + target;
-  const password = local
-    ? process.env.IR_APP_PASSWORD
-    : randomBytes(32).toString("hex");
+  const password =
+    local && !release
+      ? process.env.IR_APP_PASSWORD
+      : randomBytes(32).toString("hex");
   if (!password || !/^[a-f0-9]{64}$/.test(password))
     throw new Error("Invalid generated password");
   try {
@@ -139,7 +150,7 @@ async function migrate() {
         migrationsFolder,
         existing,
       );
-      if (mode === "migrate" && !initialized)
+      if ((release || mode === "migrate") && !initialized)
         throw new MigrationError(
           "Missing migration journal. Provision a fresh database first.",
         );
@@ -149,7 +160,18 @@ async function migrate() {
         throw new MigrationError(
           "Database or runtime role already exists. Use db:migrate for subsequent updates.",
         );
+      if (release) {
+        const login = await client.query(
+          `SELECT FROM pg_roles WHERE rolname=current_user AND rolname=$1
+           AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)
+           AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=pg_roles.oid)`,
+          [migrator],
+        );
+        if (!login.rowCount)
+          throw new MigrationError("Unexpected migration privileges.");
+      }
       await applyMigrations(tx, { migrationsFolder });
+      await checkHistory(client, migrationsFolder, existing, true);
       // Operator-only DDL. Keep existing logins and every unrelated grant intact.
       if (!runtime.rowCount) {
         await client.query("SELECT set_config('atlas.role_password',$1,true)", [
@@ -162,11 +184,13 @@ async function migrate() {
       // pg's query_timeout is a caller deadline. Bound work on the server
       // itself, including when a pooled client disconnects. Allow for the
       // eight-second mail timeout inside an authentication transaction.
-      await client.query(`ALTER ROLE ${role} SET statement_timeout = '8s'`);
-      await client.query(`ALTER ROLE ${role} SET lock_timeout = '4s'`);
-      await client.query(
-        `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
-      );
+      if (!release) {
+        await client.query(`ALTER ROLE ${role} SET statement_timeout = '8s'`);
+        await client.query(`ALTER ROLE ${role} SET lock_timeout = '4s'`);
+        await client.query(
+          `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
+        );
+      }
       // Database-specific role settings supersede global role defaults.
       // Refuse conflicting overrides rather than changing them implicitly.
       const overrides = await client.query(

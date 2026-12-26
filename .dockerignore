@@ -6,6 +6,8 @@
 !apps/web/package.json
 !apps/web/react-router.config.ts
 !apps/web/server.mjs
+!apps/web/scripts/migrate.ts
+!apps/web/drizzle/*/migration.sql
 !apps/web/vite.config.ts
 !apps/web/tsconfig.json
 !apps/web/app/**/*.ts
