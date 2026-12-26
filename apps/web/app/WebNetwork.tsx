@@ -685,7 +685,7 @@ function Vertex({
             stroke={accent(emphasis)}
           />
           <text y="5" fill={accent(emphasis)} fontSize="16" fontWeight="700">
-            {emphasis}
+            {emphasis}{" "}
           </text>
         </g>
       )}

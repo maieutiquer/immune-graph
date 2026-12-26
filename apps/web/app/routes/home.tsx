@@ -509,18 +509,37 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     },
   });
   const commentary = voice?.enabled ?? false;
-  const { data: learning, record } = progress;
+  const { data: learning, record, identified } = progress;
   const journeyId = study?.id ?? "linked";
   const focus = topic || studyTopic;
   // A shared page can mark a topic read but must never replace a checkpoint.
-  const reading =
-    !all && !canvasExpanded && !state.evidence && !panel && sheet === null
-      ? focus
-      : undefined;
+  // A cookie refresh, opt-in or another tab changing accounts must not
+  // replay an already displayed topic into a different reader's history.
+  const observed = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (reading)
-      record({ topic: reading, revision: revisions[reading]?.revised ?? 1 });
-  }, [reading, record]);
+    if (!identified || observed.current === focus) return;
+    observed.current = focus;
+    if (
+      focus &&
+      !document.hidden &&
+      !all &&
+      !canvasExpanded &&
+      !state.evidence &&
+      !panel &&
+      sheet === null
+    ) {
+      record({ topic: focus, revision: revisions[focus]?.revised ?? 1 });
+    }
+  }, [
+    focus,
+    identified,
+    record,
+    all,
+    canvasExpanded,
+    state.evidence,
+    panel,
+    sheet,
+  ]);
   const go = (
     n: number,
     route: Study | null | undefined = study,
@@ -529,10 +548,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     visit?.("journey_started");
     setExpanded(false);
     const next = route?.topics[n - 1];
-    if (
-      learning &&
-      (explicitStep || n !== step || route !== study || (!topic && !all))
-    ) {
+    if (explicitStep || n !== step || route !== study || (!topic && !all)) {
       record({
         journey: route?.id ?? "linked",
         step: n,

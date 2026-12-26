@@ -727,3 +727,123 @@ test("returning from Google refreshes other tabs once", async ({
     ),
   ).toBeNull();
 });
+
+test("a session change cannot copy an open tab's topic into the next reader's history", async ({
+  page,
+  context,
+}) => {
+  const key = "immune-routes:guest-progress";
+  const progress = {
+    generation: "account",
+    baseline: 1,
+    seen: {},
+    journeys: {},
+  };
+  const writes: string[] = [];
+  let signedIn = true;
+  await page.route(endpoint, (route) =>
+    route.fulfill({
+      json: {
+        google: true,
+        passwordLogin: false,
+        emailService: false,
+        place: null,
+        user: signedIn
+          ? { name: "Sam", email: "sam@example.org", commentary: true }
+          : null,
+        sessionTag: signedIn ? "test-session" : undefined,
+      },
+    }),
+  );
+  await page.route("**/api/account?progress", (route) => {
+    if (route.request().method() === "POST")
+      writes.push(route.request().postDataJSON().change.topic);
+    return route.fulfill({ json: progress });
+  });
+  await page.addInitScript(
+    ({ key, progress }) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...progress, generation: "guest" }),
+      ),
+    { key, progress },
+  );
+  await page.goto("/?topic=scid");
+  await expect.poll(() => writes).toEqual(["scid"]);
+  const other = await context.newPage();
+  await other.goto("/terms");
+  async function notify() {
+    await other.evaluate(() => {
+      const channel = new BroadcastChannel("immune-routes:account");
+      channel.postMessage(null);
+      channel.close();
+    });
+  }
+  signedIn = false;
+  await notify();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Unvisited" })).toBeVisible();
+  await dialog.getByRole("button", { name: /^Macrophage / }).click();
+  const guestVisits = () =>
+    page.evaluate(
+      (k) => Object.keys(JSON.parse(localStorage.getItem(k)!).seen),
+      key,
+    );
+  await expect.poll(guestVisits).toEqual(["macrophage"]);
+  signedIn = true;
+  await notify();
+  await expect(
+    page.getByRole("button", { name: "Account", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Unvisited" })).toBeVisible();
+  await dialog
+    .getByRole("button", { name: /^Neutrophil / })
+    .first()
+    .click();
+  await expect.poll(() => writes).toEqual(["scid", "neutrophil"]);
+});
+
+test("an explicit step survives a slow opt-in read for the same account", async ({
+  page,
+}) => {
+  await page.route(endpoint, (route) =>
+    route.fulfill({
+      json: {
+        google: false,
+        passwordLogin: true,
+        emailService: false,
+        place: null,
+        user: { name: "Sam", email: "sam@example.org", commentary: true },
+        sessionTag: "test-session",
+      },
+    }),
+  );
+  const read = page.waitForRequest("**/api/account?progress");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const steps: number[] = [];
+  await page.route("**/api/account?progress", async (route) => {
+    if (route.request().method() === "GET") {
+      await gate;
+    } else {
+      const change = route.request().postDataJSON().change;
+      if (change.step) steps.push(change.step);
+    }
+    await route.fulfill({
+      json: { generation: "account", baseline: 1, seen: {}, journeys: {} },
+    });
+  });
+  await page.goto("/?journey=complement&step=3");
+  await read;
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page).toHaveURL("/?journey=complement&step=4");
+  release();
+  await expect.poll(() => steps).toEqual([4]);
+});
