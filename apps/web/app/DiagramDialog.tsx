@@ -3,13 +3,7 @@ import { mechanisms } from "@repo/knowledge-base/mechanisms";
 import { normalizeLabel } from "@repo/knowledge-base/model";
 import { edges } from "@repo/knowledge-base/network";
 import { sites } from "@repo/knowledge-base/sites";
-import {
-  ArrowRight,
-  ChevronRight,
-  Dna,
-  ExternalLink,
-  MapPin,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, Dna, MapPin } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { requiredItem } from "./catalog";
 import { Dialog, SearchStatus, Topics } from "./Controls";
 import { diagramClaims, type Visual } from "./explore";
+import { SourceLink } from "./SourceLink";
 
 type Catalog = Record<string, Entry>;
 type Evidence = Record<string, Claim>;
@@ -43,18 +38,7 @@ export function Sources({
             <h3 className="my-2 text-body leading-normal font-bold tracking-normal text-foreground normal-case">
               {c.text}
             </h3>
-            <a
-              className="my-2 block text-sm text-primary hover:underline"
-              href={c.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {c.source} <ExternalLink className="w-3.5 align-middle" />
-              <small className="mt-2 block text-caption text-secondary-foreground">
-                {c.locator}
-              </small>
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
+            <SourceLink claim={c} />
             <p className="text-caption">{c.limit}</p>
             <a
               className="inline-block py-1 text-primary hover:underline"

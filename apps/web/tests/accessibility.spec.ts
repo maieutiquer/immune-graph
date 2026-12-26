@@ -53,10 +53,14 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
     await expect(
       article.getByRole("heading", { level: 3 }),
     ).toHaveAccessibleName(claim.text);
-    await expect(article.getByRole("link")).toHaveAccessibleName(
+    const source = article.getByRole("link", { name: /opens in a new tab/ });
+    await expect(source).toHaveAccessibleName(
       claim.source + " " + claim.locator + " (opens in a new tab)",
     );
-    await expect(article.getByRole("link")).toHaveAttribute("href", claim.url);
+    await expect(source).toHaveAttribute("href", claim.url);
+    await expect(
+      article.getByRole("link", { name: "Where " + id + " is used" }),
+    ).toHaveAttribute("href", "/evidence?claim=" + id);
   }
   await expect(evidence.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");

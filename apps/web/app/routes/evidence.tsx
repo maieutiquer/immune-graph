@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   BookOpen,
   ChevronRight,
-  ExternalLink,
   Search,
   X,
 } from "lucide-react";
@@ -17,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { type RecordItem, search, searchable } from "../evidence-search";
 import { evidenceIndex } from "../evidence.server";
 import { PublicPage } from "../Notices";
+import { SourceLink } from "../SourceLink";
 import type { Route } from "./+types/evidence";
 
 export function meta() {
@@ -66,15 +66,7 @@ function Citation({
         {claim.text}
       </p>
       <div className="border-t pt-3">
-        <a
-          className={linkStyle}
-          href={claim.url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {claim.source} <ExternalLink className="size-4" />
-        </a>
-        <div className="text-sm text-secondary-foreground">{claim.locator}</div>
+        <SourceLink claim={claim} />
       </div>
       <p className="mb-0 text-sm">
         <strong className="text-foreground">Scope</strong> · {claim.limit}
