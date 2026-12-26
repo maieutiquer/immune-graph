@@ -26,7 +26,11 @@ export function StudyMap({
   return (
     <section className="study" aria-label="Journey overview">
       <div>
-        <button className="eyebrow" onClick={browse}>
+        <button
+          className="eyebrow"
+          aria-label={study.section + ", browse all journeys"}
+          onClick={browse}
+        >
           <RouteIcon /> {study.section} <ChevronRight />
         </button>
         <h2>{study.question}</h2>
@@ -70,7 +74,11 @@ export function StudyList({
   return (
     <>
       <h3>Illustrated journey</h3>
-      <button className="step-link" onClick={() => start()}>
+      <button
+        className="step-link"
+        aria-current={!current ? "true" : undefined}
+        onClick={() => start()}
+      >
         Linked recognition {!current ? <CircleCheck /> : <ArrowRight />}
       </button>
       {[...new Set(studies.map((study) => study.section))].map((section) => (
@@ -82,12 +90,13 @@ export function StudyList({
               <button
                 key={study.id}
                 className="step-link"
+                aria-current={study.id === current?.id ? "true" : undefined}
                 onClick={() => start(study)}
               >
-                <div>
+                <span>
                   <b>{study.title}</b>
                   <small>{study.question}</small>
-                </div>
+                </span>
                 {study.id === current?.id ? <CircleCheck /> : <ArrowRight />}
               </button>
             ))}

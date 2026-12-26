@@ -238,6 +238,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const [filter, setFilter] = useState("");
   const [commentary, setCommentary] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const canvasExpanded = expanded && !overview;
   const body = useRef<HTMLDivElement>(null);
   const show = (next: Panel) => {
     setFilter("");
@@ -439,7 +440,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           </button>
         </div>
       </header>
-      <main className={expanded ? "expanded" : ""}>
+      <main className={canvasExpanded ? "expanded" : ""}>
         {overview ? (
           <StudyMap
             study={overview}
@@ -460,7 +461,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             toggle={() => setExpanded(!expanded)}
           />
         )}
-        {(!expanded || overview) && (
+        {!canvasExpanded && (
           <aside aria-label="Guided journey">
             <div className="journey-head">
               <div className="between">
@@ -541,7 +542,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                             : requiredItem(catalog, current!.concepts[0])
                                 .description)}
                   </p>
-                  {selected && overview && (
+                  {selected && overview && overview !== study && (
                     <button
                       className="subaction"
                       onClick={() =>
@@ -697,7 +698,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                   aria-current={step === i + 1 ? "step" : undefined}
                   onClick={() => go(i + 1)}
                 >
-                  <span>{i + 1}</span>
+                  <span className="step-number">{i + 1}</span>
                   {title}
                   <ChevronRight />
                 </button>

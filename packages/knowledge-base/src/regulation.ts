@@ -143,7 +143,7 @@ export const regulationEntries: Record<string, Entry> = {
     title: "Central tolerance",
     kind: "Process",
     description:
-      "Developing T cells encounter the body’s own antigens in the thymus. A cell that binds too strongly can die by programmed cell death. This is called negative selection.",
+      "One example is negative selection in the thymus. Developing T cells encounter the body’s own antigens there. A cell that binds too strongly can die by programmed cell death.",
     claims: ["C-300"],
     aliases: ["Thymic deletion", "Negative selection", "Self-tolerance"],
   },
@@ -159,7 +159,7 @@ export const regulationEntries: Record<string, Entry> = {
     title: "Peripheral tolerance",
     kind: "Process",
     description:
-      "Outside the thymus, a naïve T cell can recognise a self antigen without receiving the additional signals needed for activation. It may then respond poorly even when it meets that antigen again. This state is called anergy.",
+      "One example is T-cell anergy. Outside the thymus, a naïve T cell can recognise a self antigen without receiving the additional signals needed for activation. It may then respond poorly when it meets that antigen again.",
     claims: ["C-302"],
     aliases: ["T-cell anergy", "Anergy"],
   },

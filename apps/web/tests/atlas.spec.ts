@@ -488,3 +488,32 @@ test("the server grades each journey and explains the correct answer", async ({
     await expect(page).toHaveURL(url);
   }
 });
+
+test("detours within the current journey and into an illustration preserve the return step", async ({
+  page,
+}) => {
+  const original = "/?journey=presentation&step=3";
+  await page.goto(original);
+  const journey = page.getByRole("complementary");
+  await page.getByRole("button", { name: "Search atlas" }).click();
+  await page.getByRole("searchbox").fill("Dendritic cell");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Dendritic cell/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Dendritic cell" }),
+  ).toBeVisible();
+  await expect(journey.getByRole("button", { name: /Join / })).toHaveCount(0);
+  await journey.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL(original);
+  await journey.getByRole("button", { name: /MHC II/ }).click();
+  await page.getByRole("button", { name: "See mechanism" }).click();
+  await expect(page.locator(".diagram")).toBeVisible();
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL(original);
+  await page.getByRole("button", { name: "Journeys", exact: true }).click();
+  await expect(
+    page.getByRole("dialog").locator("[aria-current=true]"),
+  ).toContainText("Finding infected cells");
+});
