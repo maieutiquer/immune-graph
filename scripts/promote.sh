@@ -9,18 +9,33 @@ TF_DATA_DIR=$(mktemp -d)
 export TF_DATA_DIR
 trap 'rm -rf "$TF_DATA_DIR"' EXIT
 plan="$TF_DATA_DIR/release.tfplan"
-terraform init -input=false -lockfile=readonly \
+
+# Refresh can reveal out-of-band configuration before the drift check runs.
+# Only machine-readable results go to callers. Never echo provider diagnostics.
+release_terraform() (
+  case "$1" in
+    show|output) ;;
+    *) exec >/dev/null ;;
+  esac
+  terraform "$@" 2>/dev/null || {
+    echo "::error::Terraform $1 failed. Inspect the service and state privately before retrying." >&2
+    return 1
+  }
+)
+
+release_terraform init -input=false -lockfile=readonly \
   -backend-config="bucket=$STATE_BUCKET" -backend-config="prefix=$TF_VAR_environment"
 
+# jq diagnostics can quote values from malformed plans and state.
 make_plan() {
-  terraform plan -input=false -lock-timeout=3m -out="$plan" "$@"
+  release_terraform plan -input=false -lock-timeout=3m -out="$plan" "$@"
   # Refuse destructive changes and mismatched targets before applying.
-  terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
-  jq -e -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null || {
+  release_terraform show -json "$plan" > "$TF_DATA_DIR/plan.json"
+  jq 2>/dev/null -e -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null || {
       echo "::error::Cloud Run configuration drifted outside Terraform. Review the live service before applying."
       exit 1
     }
-  jq -e --arg host "$PUBLIC_HOST" --arg runURL "$CLOUD_RUN_URL" \
+  jq 2>/dev/null -e --arg host "$PUBLIC_HOST" --arg runURL "$CLOUD_RUN_URL" \
     --arg target "$TF_VAR_environment" \
     --arg databaseVersion "$TF_VAR_database_secret_version" \
     --arg authVersion "$TF_VAR_auth_secret_version" \
@@ -56,16 +71,18 @@ apply_plan() {
     echo "::error::main changed before apply. Restart Deploy with its current commit."
     exit 1
   }
-  terraform apply -input=false -lock-timeout=3m "$plan"
-  [[ "$(terraform output -raw deployed_image)" == "$TF_VAR_image" ]] || exit 1
+  release_terraform apply -input=false -lock-timeout=3m "$plan"
+  local deployed_image
+  deployed_image=$(release_terraform output -raw deployed_image)
+  [[ "$deployed_image" == "$TF_VAR_image" ]] || exit 1
 }
 
 # A failed candidate still has its own public URL. Retire only this run's tag,
 # using a fresh plan that cannot route traffic to latest or edit the template.
 retire_preview() {
   make_plan "-var=preview={serving=\"$serving\"}"
-  jq -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
-  jq -e --arg tag "$tag" --arg serving "$serving" --arg candidate "$candidate" "$change"' |
+  jq 2>/dev/null -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
+  jq 2>/dev/null -e --arg tag "$tag" --arg serving "$serving" --arg candidate "$candidate" "$change"' |
     def pinned:
       .percent == 100 and .type == "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION" and
       (.revision | split("/")[-1]) == $serving and (.tag // "") == "";
@@ -77,7 +94,7 @@ retire_preview() {
       any(.[]; .tag == $tag and (.percent // 0) == 0 and (.revision | split("/")[-1]) == $candidate)) and
     (.after.traffic | length == 1 and (.[0] | pinned))' "$TF_DATA_DIR/plan.json" >/dev/null
   apply_plan
-  terraform show -json | jq -e --arg serving "$serving" '
+  release_terraform show -json | jq 2>/dev/null -e --arg serving "$serving" '
     .values.root_module.resources[] | select(.address == "google_cloud_run_v2_service.app") | .values |
     .reconciling == false and (.traffic_statuses | length == 1 and .[0].percent == 100 and
       (.[0].tag // "") == "" and (.[0].revision | split("/")[-1]) == $serving)' >/dev/null
@@ -103,7 +120,7 @@ preview_failed() {
 # Read the revision from the applied state, independently of the HTTP endpoint.
 # Reject a failed reconciliation even if an older revision is still serving.
 revision() {
-  terraform show -json | jq -er --arg tag "${1:-}" '
+  release_terraform show -json | jq 2>/dev/null -er --arg tag "${1:-}" '
     .values.root_module.resources[] | select(.address == "google_cloud_run_v2_service.app") | .values |
     select(.reconciling == false and .template[0].containers[0].image == $ENV.TF_VAR_image) |
     (.latest_ready_revision | split("/")[-1]) as $ready |
@@ -134,7 +151,7 @@ smoke() {
 
 make_plan
 change='.resource_changes[] | select(.address == "google_cloud_run_v2_service.app") | .change'
-actions=$(jq -er "$change | .actions | join(\",\")" "$TF_DATA_DIR/plan.json")
+actions=$(jq 2>/dev/null -er "$change | .actions | join(\",\")" "$TF_DATA_DIR/plan.json")
 if [[ "$BOOTSTRAP" == true ]]; then
   [[ "$actions" == create && "$ROLLBACK" == false ]] || exit 1
   apply_plan
@@ -149,7 +166,7 @@ fi
 }
 if [[ "$ROLLBACK" == false ]]; then
   [[ "$REHEARSED_REVISION" =~ ^immune-routes-[a-z0-9-]+$ ]] || exit 1
-  jq -e --arg rehearsed "$REHEARSED_REVISION" "$change"' |
+  jq 2>/dev/null -e --arg rehearsed "$REHEARSED_REVISION" "$change"' |
     .before.traffic_statuses | map(select(.percent == 100)) |
     length == 1 and (.[0].revision | split("/")[-1]) == $rehearsed' "$TF_DATA_DIR/plan.json" >/dev/null || {
       echo "::error::Serving revision changed since rehearsal. Restart Deploy."
@@ -158,7 +175,7 @@ if [[ "$ROLLBACK" == false ]]; then
   if [[ -n "${INFERRED_SOURCE:-}" ]]; then
     # The template identifies the serving image only when latest is serving.
     # A previous interrupted preview or legacy rollback needs an explicit record.
-    previous=$(jq -er --arg serving "$REHEARSED_REVISION" "$change"' | .before |
+    previous=$(jq 2>/dev/null -er --arg serving "$REHEARSED_REVISION" "$change"' | .before |
       select((.latest_ready_revision | split("/")[-1]) == $serving and
              (.latest_created_revision | split("/")[-1]) == $serving) |
       .template[0].containers[0].image | split("@")[-1]' "$TF_DATA_DIR/plan.json")
@@ -172,13 +189,13 @@ if [[ "$ROLLBACK" == false ]]; then
 fi
 if [[ "$actions" == update ]]; then
   # An interrupted preview can leave latest != serving. Use actual traffic.
-  serving=$(jq -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |
+  serving=$(jq 2>/dev/null -er "$change | .before.traffic_statuses | map(select(.percent == 100)) |
     select(length == 1) | .[0].revision | split(\"/\")[-1]" "$TF_DATA_DIR/plan.json")
   [[ "$serving" =~ ^immune-routes-[a-z0-9-]+$ ]] || exit 1
   echo "Previously serving revision $serving. Check schema and credential compatibility before restoring it." >> "$GITHUB_STEP_SUMMARY"
   tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
   make_plan "-var=preview={serving=\"$serving\",tag=\"$tag\"}"
-  jq -e --arg serving "$serving" --arg tag "$tag" "$change"' |
+  jq 2>/dev/null -e --arg serving "$serving" --arg tag "$tag" "$change"' |
     .before.traffic_statuses as $current | .after.traffic as $next |
     .actions == ["update"] and
     any($current[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
@@ -193,8 +210,8 @@ if [[ "$actions" == update ]]; then
 
   # Promote only the template and tagged revision just tested.
   make_plan
-  jq -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
-  jq -e --arg tag "$tag" --arg candidate "$candidate" --arg serving "$serving" "$change"' |
+  jq 2>/dev/null -e --arg phase promote -f "$GITHUB_WORKSPACE/scripts/cloud-run-drift.jq" "$TF_DATA_DIR/plan.json" >/dev/null
+  jq 2>/dev/null -e --arg tag "$tag" --arg candidate "$candidate" --arg serving "$serving" "$change"' |
     .actions == ["update"] and
     (.before.latest_ready_revision | split("/")[-1]) == $candidate and
     any(.before.traffic_statuses[]; .percent == 100 and (.revision | split("/")[-1]) == $serving) and
@@ -208,7 +225,7 @@ if [[ "$actions" == update ]]; then
 else
   candidate=$(revision)
 fi
-url=$(terraform output -raw service_url)
+url=$(release_terraform output -raw service_url)
 [[ "$url" == "https://$PUBLIC_HOST" ]] || exit 1
 smoke "$candidate" "$CLOUD_RUN_URL" "$PUBLIC_HOST"
 smoke "$candidate" "$url"

@@ -61,6 +61,11 @@ NODE
 cat > terraform <<'TF'
 #!/usr/bin/env bash
 set -eu
+echo "tf-marker-$1-stderr" >&2
+case "$1" in
+  init|plan|apply) echo "tf-marker-$1-stdout" ;;
+esac
+[[ "$CASE" != "error-$1" ]] || exit 1
 case "$1" in
   init) exit 0 ;;
   plan)
@@ -102,6 +107,7 @@ case "$1" in
     if $case == "wrong-image" then .resource_changes[0].change.after.template[0].containers[0].image = "other"
     elif $case == "wrong-project" then .resource_changes[0].change.after.project = "other"
     elif $case == "wrong-account" then .resource_changes[0].change.after.template[0].service_account = "other"
+    elif $case == "malformed" then .resource_changes[0].change.before.traffic_statuses = "tf-marker"
     elif $case == "extra" then .resource_changes += [{mode:"managed",change:{actions:["create"]}}]
     elif $case == "drift" then .resource_drift = [$service + {change:{before:$app,after:($app | .traffic=[])}}]
     elif ($case == "reordered" or $case == "changed-value") and $current == "preview" then
@@ -155,12 +161,18 @@ check() {
   if [[ "$CASE" == no-op ]]; then echo final; else echo old; fi > current
   result=pass
   bash "$GITHUB_WORKSPACE/scripts/promote.sh" > diagnostics 2>&1 || result=fail
+  if grep -Fq tf-marker diagnostics "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"; then
+    echo "Terraform data escaped into public output for $CASE" >&2
+    exit 1
+  fi
   if [[ "$result" != "$2" || "$(paste -sd ' ' "$LOG")" != "$3" ]]; then
     echo "Unexpected promotion result for $CASE ($result)"
     cat diagnostics "$LOG"
     exit 1
   fi
   case "$CASE" in
+    malformed) grep -Fq "Serving revision changed since rehearsal" diagnostics ;;
+    error-*) grep -Fq "Terraform ${CASE#error-} failed" diagnostics ;;
     fail-preview|broken-plan)
       grep -q "Retired verify-123-1. Traffic remains on immune-routes-old" "$GITHUB_STEP_SUMMARY"
       [[ "$(cat current)" == cleanup ]] ;;
@@ -174,6 +186,9 @@ check() {
     test ! -s "$GITHUB_OUTPUT"
   fi
 }
+for command in init plan show apply; do check "error-$command" fail ""; done
+check error-output fail "apply-preview"
+check malformed fail ""
 for failure in wrong-image wrong-project wrong-account extra drift stale create superseded; do check "$failure" fail ""; done
 check create pass "apply-final provider" true
 INFERRED_SOURCE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa check inferred pass "apply-preview preview apply-final provider public"
