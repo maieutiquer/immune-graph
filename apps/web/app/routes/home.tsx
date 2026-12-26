@@ -189,7 +189,7 @@ function Quiz({
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState("");
   const feedback = useRef<HTMLOutputElement>(null);
-  const focusFeedback = useRef(false);
+  const keyboardSubmitter = useRef<Element | null>(null);
   const pendingVisit = useRef<typeof visit>(null);
   useEffect(() => {
     if (fetcher.state !== "idle") return;
@@ -199,11 +199,16 @@ function Quiz({
       fetcher.data?.correct != null
     )
       visit("quiz_submitted");
-    // Disabling the submit button can drop keyboard focus onto the body.
-    // Leave it alone if the reader has moved on while waiting for the server.
-    if (focusFeedback.current && document.activeElement === document.body)
+    // A fast response may keep the button focused. Disabling it while
+    // waiting can also move focus to the body. Respect a move elsewhere.
+    const submitter = keyboardSubmitter.current;
+    if (
+      submitter &&
+      (document.activeElement === document.body ||
+        document.activeElement === submitter)
+    )
       feedback.current?.focus();
-    focusFeedback.current = false;
+    keyboardSubmitter.current = null;
     pendingVisit.current = null;
   }, [fetcher.data, fetcher.state, visit]);
   const result =
@@ -213,8 +218,8 @@ function Quiz({
       <fetcher.Form
         method="post"
         onSubmit={(event) => {
-          focusFeedback.current =
-            !!event.currentTarget.querySelector(":focus-visible");
+          keyboardSubmitter.current =
+            event.currentTarget.querySelector(":focus-visible");
           pendingVisit.current = visit;
           setSubmitted(answer);
         }}
