@@ -5,6 +5,7 @@ umask 077
 target=${1:-}
 case "$target" in staging|production) ;; *) exit 2 ;; esac
 [[ $(uname -s) == Darwin && -z ${CI:-} ]] || exit 1
+bash scripts/check-install-source.sh </dev/null
 root="$HOME/Library/Application Support/Immune Routes/Recovery"
 dir="$root/$target"
 label="org.immuneroutes.recovery.$target"
@@ -12,7 +13,6 @@ plist="$HOME/Library/LaunchAgents/$label.plist"
 
 # Both jobs run the installed copy, independent of checkouts or branch changes.
 install_tools() {
-  bash scripts/check-install-source.sh </dev/null
   local img
   img=$(IR_POSTGRES_PASSWORD=unused docker compose config --images db)
   [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]] || exit 1

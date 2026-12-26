@@ -86,6 +86,25 @@ if [ "$2" = apply ]; then test -f "$4"; fi
 
 const calls = () => readFileSync("calls", "utf8");
 
+await test("both installers check the checkout before touching a job", (t) => {
+  const root = process.cwd();
+  fixture(t);
+  delete process.env.CI;
+  writeFileSync("uname", "#!/bin/sh\necho Darwin\n", { mode: 0o700 });
+  writeFileSync("scripts/check-install-source.sh", "exit 37\n");
+  for (const [file, ...args] of [
+    ["scripts/setup-dependabot.sh", "enable"],
+    ["scripts/recovery/setup.sh", "staging", "enable"],
+    ["scripts/recovery/setup.sh", "production", "prepare"],
+  ]) {
+    const result = spawnSync("bash", [join(root, file), ...args], {
+      stdio: "ignore",
+    });
+    assert.equal(result.status, 37);
+    assert.ok(!existsSync("Library"));
+  }
+});
+
 await test("scheduled tools install only from a clean fetched main", (t) => {
   const script = join(process.cwd(), "scripts/check-install-source.sh");
   const base = fixture(t);
