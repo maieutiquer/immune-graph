@@ -25,7 +25,12 @@ export function privacySignal() {
 
 export function optedIn() {
   try {
-    return !privacySignal() && localStorage.getItem(consentKey) === "true";
+    if (privacySignal()) {
+      // A privacy signal withdraws an earlier choice, even if later disabled.
+      localStorage.removeItem(consentKey);
+      return false;
+    }
+    return localStorage.getItem(consentKey) === "true";
   } catch {
     return false;
   }

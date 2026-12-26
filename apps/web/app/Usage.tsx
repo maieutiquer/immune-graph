@@ -32,9 +32,11 @@ export function useUsage(
     sync();
     window.addEventListener("storage", sync);
     window.addEventListener("pageshow", sync);
+    window.addEventListener("focus", sync);
     return () => {
       window.removeEventListener("storage", sync);
       window.removeEventListener("pageshow", sync);
+      window.removeEventListener("focus", sync);
     };
   }, [config]);
 

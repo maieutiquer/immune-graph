@@ -40,7 +40,7 @@ Cloud Run's request count covers traffic reaching the revision. Requests rejecte
 
 ## Voluntary usage sharing
 
-In **Help and about**, **Share usage data** starts off. A reader can turn it off there at any time. A browser privacy signal (Do Not Track or Global Privacy Control) or unavailable storage prevents capture. The choice belongs to the browser on that origin. Signing in does not sync it to other devices. The app stores a preference only. Reloading creates a new random visit ID.
+In **Help and about**, **Share usage data** starts off. A reader can turn it off there at any time. A browser privacy signal (Do Not Track or Global Privacy Control) or unavailable storage prevents capture. A detected privacy signal also clears the saved opt-in when storage is accessible. The choice belongs to the browser on that origin. Signing in does not sync it to other devices. The app stores a preference only. Reloading creates a new random visit ID.
 
 The [capture client](../apps/web/app/analytics.ts) sends only fixed event names, a public project token, a random ID, the deployment environment and two privacy flags to the [US capture endpoint](https://posthog.com/docs/api/capture). The request omits credentials and referrer. The receiving service sees network metadata, including the IP address. Keep **Discard client IP data** enabled. Person processing and GeoIP enrichment are disabled per event. No remote scripts, autocapture, session recordings, account IDs, URLs, answers or text from exceptions are needed.
 
