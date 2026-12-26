@@ -162,12 +162,13 @@ export const follicleClaims: Record<string, Claim> = {
       "The patches also occur elsewhere in the small intestine. Figure 1 itself shows human appendix.",
   },
   "C-501": {
-    ...gut,
+    source: "Kobayashi et al. · Frontiers in Immunology (2019)",
+    url: "https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2019.02345/full",
     text: "Microfold cells in the epithelium over gut lymphoid tissue can move particulate antigens from the intestinal lumen to the tissue beneath.",
     locator:
-      "Paragraph immediately before Figure 1 on microfold cells and the follicle-associated epithelium",
+      "Introduction, paragraphs on uptake at the apical surface and transcytosis, and Figure 1",
     limit:
-      "This review of human gut immunity describes selective sampling. It does not imply that every particle crosses or triggers an antibody response.",
+      "This review includes mouse studies of selective sampling. Only some particles cross, and uptake need not trigger an antibody response.",
   },
   "C-502": {
     ...transport,
@@ -188,7 +189,7 @@ export const follicleClaims: Record<string, Claim> = {
   "C-504": {
     source: "Janeway et al. · Immunobiology, 5th ed. (2001)",
     url: "https://www.ncbi.nlm.nih.gov/sites/books/NBK27162/",
-    text: "IgA from plasma cells beneath the epithelium can cross an epithelial cell with its receptor by transcytosis. An enzyme then cuts the receptor at the luminal surface, leaving a fragment attached to IgA.",
+    text: "An epithelial cell can carry IgA and its receptor in a vesicle from the tissue side to the lumen by transcytosis. An enzyme then cuts the receptor at the luminal surface, leaving a fragment attached to IgA.",
     locator: "§9-13, opening paragraphs and Figure 9.20 on IgA transport",
     limit:
       "This account follows dimeric IgA through a mucosal epithelial cell. Other antibody classes can use different transport systems.",

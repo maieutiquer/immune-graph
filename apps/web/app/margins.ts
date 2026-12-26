@@ -292,7 +292,7 @@ export const marginLines: [string, string][] = [
   ["ilc2", "Five and thirteen. My lucky interleukins."],
   [
     "basophil-help",
-    "In this mouse story the team gets bigger by dividing. Maths is wild.",
+    "In the dish, the team gets bigger by dividing. Maths is wild.",
   ],
   ["positive-selection", "The audition notes say ‘a little feeling, please’."],
   ["thymic-medulla", "AIRE has scripts for parts we don’t usually play here."],

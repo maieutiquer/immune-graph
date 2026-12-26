@@ -21,7 +21,7 @@ export const sentinelRoutes: StudyRoute[] = [
     topics: ["ilc1", "il-33", "ilc2", "basophil", "basophil-help"],
     quiz: {
       prompt:
-        "In the mouse skin study, what did basophils supply to help group 2 innate lymphoid cells divide?",
+        "In the mouse study, what did basophils supply to help ILC2s accumulate in inflamed skin?",
       options: ["IL-4", "Interferon gamma", "IL-33"],
       answer: 0,
       topic: "basophil-help",
@@ -34,7 +34,7 @@ export const sentinelEntries: Record<string, Entry> = {
     title: "Plasmacytoid dendritic cell",
     kind: "Cell",
     description:
-      "A pDC can detect single-stranded viral RNA with a sensor called TLR7. It can respond by releasing large amounts of type I interferons, signals that warn other cells.",
+      "A pDC can detect single-stranded viral RNA with a sensor called TLR7 in a compartment called an endosome. It can respond by releasing large amounts of type I interferons, signals that warn other cells.",
     claims: ["C-400"],
     aliases: ["pDC", "TLR7", "Toll-like receptor 7"],
   },
@@ -98,7 +98,7 @@ export const sentinelEntries: Record<string, Entry> = {
     title: "Basophils and ILC2s",
     kind: "Interaction",
     description:
-      "In a mouse study, basophils and group 2 innate lymphoid cells gathered together in inflamed skin. Interleukin 4 (IL-4) from the basophils helped the ILC2s divide.",
+      "In a mouse study, interleukin 4 (IL-4) from basophils helped group 2 innate lymphoid cells (ILC2s) accumulate in inflamed skin. The same signal helped ILC2s divide in cell culture.",
     claims: ["C-408"],
     aliases: ["Basophil-derived IL-4", "ILC2 proliferation"],
   },
@@ -110,11 +110,11 @@ const lymphoid =
 
 export const sentinelClaims: Record<string, Claim> = {
   "C-400": {
-    text: "Human plasmacytoid dendritic cells can sense viral RNA through TLR7 and produce abundant type I interferons that signal to other cells.",
+    text: "Human plasmacytoid dendritic cells can sense viral RNA through endosomal TLR7 and produce abundant type I interferons that signal to other cells.",
     source: "Guo et al. · Immunity, Inflammation and Disease (2023)",
     url: dendritic,
     locator:
-      "§2.3.2, opening paragraph, Table 3 on TLR7 and Figure 1 on interferon signalling",
+      "Introduction on endosomal sensing, §2.3.2, Table 3 on TLR7 and Figure 1 on interferon signalling",
     limit:
       "This is one sensing pathway. These cells can also respond to certain DNA sequences through TLR9.",
   },
@@ -181,12 +181,12 @@ export const sentinelClaims: Record<string, Claim> = {
       "IgE is one route to activation. Other signals, including the complement fragment C5a, can activate basophils.",
   },
   "C-408": {
-    text: "In a mouse model of skin inflammation, basophils clustered with ILC2s. IL-4 from basophils was required for ILC2s to multiply and accumulate in the inflamed skin.",
-    source: "Symowski and Voehringer · Frontiers in Immunology (2017)",
-    url: "https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2017.01422/full",
+    text: "In a mouse model of skin inflammation, basophils clustered with ILC2s. Basophil-derived IL-4 helped ILC2s accumulate in the skin and promoted their division in cell culture.",
+    source: "Kim et al. · Journal of Immunology (2014)",
+    url: "https://pubmed.ncbi.nlm.nih.gov/25156365/",
     locator:
-      "ILC2s and Basophils, mouse model of atopic dermatitis (reference 82)",
+      "Abstract, results on skin accumulation in vivo and ILC2 proliferation ex vivo",
     limit:
-      "The study tested this requirement in mice. Whether human ILC2s rely on the same signal in inflamed skin is a separate question.",
+      "Only the abstract was used. The authors also observed clusters in human skin. They tested the role of basophil IL-4 in mice.",
   },
 };

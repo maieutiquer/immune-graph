@@ -122,7 +122,7 @@ export const adaptiveEntries: Record<string, Entry> = {
     title: "Cross-presentation",
     kind: "Process",
     description:
-      "A dendritic cell can take up material from another cell and show a peptide from it on MHC I. This can alert CD8 T cells even when the virus has never infected the dendritic cell.",
+      "A dendritic cell can take up material from an infected cell and display a peptide from it on MHC I. This is cross-presentation. With additional signals, it can activate a naïve CD8 T cell, a process called cross-priming.",
     claims: ["C-201"],
     aliases: ["Crosspresentation", "Exogenous antigen on MHC I"],
   },
@@ -331,7 +331,7 @@ export const adaptiveClaims: Record<string, Claim> = {
       "This follows a migratory dendritic cell. The journey from tissue describes one route by which antigen reaches a node.",
   },
   "C-201": {
-    text: "Dendritic cells can display peptides from an external source on MHC I. This can initiate CD8 T-cell responses to viruses that infect other cells.",
+    text: "Dendritic cells can display peptides from an external source on MHC I. With appropriate signals, they can prime naïve CD8 T cells against viruses that infect other cells.",
     source: "Cruz et al. · Seminars in Immunology (2023)",
     locator:
       "Abstract and §1, discussion of cross-priming and tissue-restricted viruses",
@@ -398,14 +398,13 @@ export const adaptiveClaims: Record<string, Claim> = {
     limit: "The contribution of these cells can vary across fungal infections.",
   },
   "C-209": {
-    text: "Follicular helper T cells support germinal centre formation in B-cell areas of lymphoid organs. Their IL-21 promotes B-cell division.",
-    source:
-      "Uwadiae · British Society for Immunology, T follicular helper cells",
+    text: "Follicular helper T cells provide signals including IL-21 and CD40 ligand that support B-cell division and germinal centre formation.",
+    source: "Crotty · Immunity (2019)",
     locator:
-      "Opening paragraph on lymphoid organs and ‘Tfh function’, paragraphs 1–2",
-    url: "https://www.immunology.org/public-information/bitesized-immunology/cells/t-follicular-helper-cells",
+      "Figure 3A and accompanying discussion of IL-21 and CD40L signals from follicular helper T cells",
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6532429/",
     limit:
-      "This describes help in a follicle. Cells with follicular helper features also occur in blood.",
+      "These signals can also help B cells develop outside germinal centres. They do not determine a single fate.",
   },
   "C-210": {
     text: "Class switching pairs the same variable region with a different heavy-chain constant region. This changes the antibody’s effector properties while retaining its antigen-binding regions.",

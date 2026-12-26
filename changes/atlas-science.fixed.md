@@ -1,0 +1,1 @@
+Corrected which cell carries each receptor in T-cell diagrams, how particles and IgA cross the gut lining and where anatomy labels point. Updated explanations and sources for immune cell activation, circulation, antibody responses and complement.

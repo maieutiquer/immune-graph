@@ -4,6 +4,82 @@ import { mechanisms } from "@repo/knowledge-base/mechanisms";
 import { edges } from "@repo/knowledge-base/network";
 import { sites } from "@repo/knowledge-base/sites";
 
+test("the T-cell receptor faces MHC on the presenting or target cell", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [topic, mhc, tCellOnLeft] of [
+    ["priming", "II", false],
+    ["cdc2", "II", false],
+    ["cd8", "I", true],
+    ["cell-mediated", "I", true],
+  ] as const) {
+    await page.goto("/?view=mechanism&map=focus&topic=" + topic);
+    const actor = page.locator(`.mech [data-focus="${topic}"]`);
+    const anchors = actor.locator(`[data-mhc="${mhc}"]`);
+    await expect(anchors.locator("path")).toHaveCount(mhc === "I" ? 1 : 2);
+    const receptor = await actor.locator('[data-receptor="tcr"]').boundingBox();
+    const presenter = await anchors.boundingBox();
+    expect(
+      receptor!.x + receptor!.width / 2 < presenter!.x + presenter!.width / 2,
+      topic,
+    ).toBe(tCellOnLeft);
+  }
+});
+
+test("intestinal vesicles travel through a cell in opposite directions", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const topic of ["microfold", "malt", "pigr"]) {
+    await page.goto("/?view=mechanism&map=focus&topic=" + topic);
+    const actor = page.locator(`.mech [data-focus="${topic}"]`);
+    const vesicle = actor.locator(".mech-vesicle");
+    await expect(vesicle).toHaveCSS("animation-name", "mech-cross");
+    await expect(vesicle).toHaveCSS(
+      "animation-direction",
+      topic === "pigr" ? "reverse" : "normal",
+    );
+    const withinCell = await actor.evaluate((node) => {
+      const cell = node
+        .querySelector("[data-transport-cell]")!
+        .getBoundingClientRect();
+      const cargo = node
+        .querySelector(".mech-vesicle")!
+        .getBoundingClientRect();
+      return cargo.left > cell.left && cargo.right < cell.right;
+    });
+    expect(withinCell, topic).toBe(true);
+  }
+});
+
+test("the follicular dendritic cell marker lands on a branching support cell", async ({
+  page,
+}) => {
+  await page.goto("/?view=anatomy&topic=fdc&site=follicle");
+  const drawing = page.locator(".ir-sites");
+  const dot = await drawing
+    .locator('[data-inspect="fdc"] circle[r="6"]')
+    .boundingBox();
+  const centres = await drawing
+    .locator('[data-cell-shape="branch"]')
+    .evaluateAll((cells) =>
+      cells.map((cell) => {
+        const { x, y, width, height } = cell
+          .querySelector(".site-breathe circle")!
+          .getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      }),
+    );
+  expect(
+    centres.some(
+      ({ x, y }) =>
+        Math.hypot(x - dot!.x - dot!.width / 2, y - dot!.y - dot!.height / 2) <
+        1,
+    ),
+  ).toBe(true);
+});
+
 test("the full map and searchable directory lead to individual sources", async ({
   page,
 }) => {

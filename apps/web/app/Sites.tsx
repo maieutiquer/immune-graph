@@ -134,6 +134,7 @@ function Cell({
 }) {
   return (
     <g
+      data-cell-shape={shape}
       transform={`translate(${x} ${y}) scale(${r / 20})`}
       fill={colour}
       stroke={colour}
@@ -654,7 +655,7 @@ function Vessel({
             />
           ))}
           {repeat(4, (i) => (
-            <Antibody x={279 + i * 55} y={327} angle={180} />
+            <Antibody x={279 + i * 55} y={332} angle={180} />
           ))}
           {repeat(20, (i) => (
             <circle
@@ -704,7 +705,7 @@ function Lining({
           />
           <ellipse
             cx="16"
-            cy={height * 0.64}
+            cy={kind === "gut" && i === 9 ? 60 : height * 0.64}
             rx="9"
             ry="13"
             fill="#182249"
@@ -765,7 +766,7 @@ function Lining({
           />
           <circle cx="296" cy="225" r="6" fill="#fbe8c7" />
           <Cell x={514} y={354} colour={sky} r={27} />
-          <g transform="translate(527 248) scale(.71)">
+          <g transform="translate(527 235) scale(.56)">
             <Antibody x={0} y={-13} />
             <Antibody x={0} y={13} angle={180} />
           </g>
@@ -917,7 +918,7 @@ function Inflamed({ fill }: SceneProps) {
           fill={fill("berry")}
         />
       ))}
-      <Cell x={496} y={222} r={20} colour={sky} shape="lobed" />
+      <Cell x={484} y={222} r={20} colour={sky} shape="lobed" />
       <Cell x={504} y={324} r={23} colour={sky} shape="lobed" />
       <Cell x={327} y={353} r={39} colour={gold} shape="engulf" />
       <Cell x={369} y={351} r={14} colour={sky} shape="lobed" />
