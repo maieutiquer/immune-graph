@@ -201,7 +201,7 @@
   }
   .brand img,
   button .lucide,
-  .topics :is(.thumb, [data-artwork]),
+  .topics [data-artwork],
   .step-number,
   .ordinal,
   article a .lucide {
@@ -227,7 +227,7 @@
   button:enabled:active .lucide {
     scale: 0.85;
   }
-  .topics button:is(:hover, :focus-visible) :is(.thumb, [data-artwork]),
+  .topics button:is(:hover, :focus-visible) [data-artwork],
   .step-link:is(:hover, :focus-visible) .step-number,
   .study-grid button:is(:hover, :focus-visible) .ordinal,
   :is(.tools, nav, .zoom) button:enabled:is(:hover, :focus-visible) .lucide,
@@ -243,6 +243,32 @@
   }
   article a:is(:hover, :focus-visible) .lucide {
     transform: translate(2px, -2px);
+  }
+
+  .study-grid .kind-icon {
+    transition:
+      opacity 180ms,
+      transform 300ms var(--spring),
+      filter 220ms;
+  }
+  .study-grid button:is(:hover, :focus-visible) .kind-icon {
+    transform: rotate(9deg) scale(1.12);
+  }
+  .study-grid [aria-current] .kind-icon {
+    animation: spotlight 500ms var(--settle);
+  }
+  @keyframes spotlight {
+    0% {
+      scale: 0.8;
+      rotate: -18deg;
+    }
+    48% {
+      scale: 1.18;
+      rotate: 8deg;
+    }
+    78% {
+      rotate: -4deg;
+    }
   }
 
   @keyframes fade {

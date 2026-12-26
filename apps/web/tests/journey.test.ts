@@ -11,12 +11,12 @@ import {
   steps,
   type View,
 } from "../app/journey.ts";
-import { margins } from "../app/margins.ts";
+import { marginLines } from "../app/margins.ts";
 
-await test("the atlas only comments on topics in a study journey", () => {
+await test("every Atlas line belongs to a distinct study topic", () => {
   const topics = new Set(studies.flatMap((study) => study.topics));
-  for (const [id, line] of margins) {
-    assert.ok(topics.has(id), id);
+  for (const [id, line] of marginLines) {
+    assert.ok(topics.delete(id), "Duplicate or unknown study topic: " + id);
     assert.ok(line.trim(), id);
   }
 });

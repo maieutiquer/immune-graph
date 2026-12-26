@@ -1,0 +1,1 @@
+Spot cells, interactions and other topic types by their icons in journeys, search and the library. Atlas now has a line for every topic in the eight new journeys. Use the speech bubble to mute the commentary or your device’s reduced motion setting to keep the icons still.

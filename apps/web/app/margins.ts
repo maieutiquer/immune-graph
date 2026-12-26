@@ -1,6 +1,6 @@
 // On clinical routes, joke about the book or vocabulary. Keep commentary
 // out of disease descriptions, evidence, quizzes and reference detours.
-export const margins = new Map([
+export const marginLines: [string, string][] = [
   ["innate", "I was going to introduce the first responders. They’ve started."],
   [
     "adaptive",
@@ -144,4 +144,20 @@ export const margins = new Map([
   ["c3-convertase", "C3a and C3b cite creative differences."],
   ["factor-h", "Factors H and I. I waved back."],
   ["cd55", "Decay-accelerating factor is a worrying phrase for a paperback."],
-]);
+  ["cdc2", "CD4, meet cDC2. I’ve checked the seating plan twice."],
+  ["ilc2", "Five and thirteen. My lucky interleukins."],
+  [
+    "basophil-help",
+    "In this mouse story the team gets bigger by dividing. Maths is wild.",
+  ],
+  ["positive-selection", "The audition notes say ‘a little feeling, please’."],
+  ["thymic-medulla", "AIRE has scripts for parts we don’t usually play here."],
+  ["inkt", "The glycolipid brought sugar. Nobody brought biscuits."],
+  ["peyer-patch", "I heard ‘patch’ and turned up with a sewing kit."],
+  ["pigr", "Next stop, the lumen. Please keep hold of your antibodies."],
+  ["fdc", "Lovely window display. The B cells keep taking the stock."],
+  ["b-competition", "Everyone’s got a hand up. Some have a better grip."],
+  ["fc-receptor", "For once, reading from the other end makes perfect sense."],
+  ["adcc", "The NK cell also likes a good handle. Very different job."],
+  ["cd59", "The landlord was very clear about making holes."],
+];

@@ -1,6 +1,6 @@
 import type { Entry } from "@repo/knowledge-base";
-import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
-import { Check, ChevronRight, Copy, MapPin, Waypoints, X } from "lucide-react";
+import { Artwork, hasArtwork, KindIcon } from "@repo/visualisations/Artwork";
+import { Check, ChevronRight, Copy, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { requiredItem } from "./catalog";
@@ -82,9 +82,7 @@ export function Topics({
             {hasArtwork(id) ? (
               <Artwork name={id} size={42} />
             ) : (
-              <span className="thumb">
-                {id === "location" ? <MapPin /> : <Waypoints />}
-              </span>
+              <KindIcon kind={entry.kind} />
             )}
             <span>
               <b>{entry.title}</b>

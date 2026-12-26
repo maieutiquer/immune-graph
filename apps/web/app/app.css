@@ -589,7 +589,6 @@ h3 {
   font-size: 12.5px;
   margin-top: 1px;
 }
-.thumb,
 .step-number {
   width: 40px;
   height: 40px;
@@ -1322,7 +1321,7 @@ article p {
   margin-top: 8px;
 }
 
-@media (max-width: 440px) {
+@media (max-width: 500px) {
   .study-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
@@ -1330,5 +1329,39 @@ article p {
   .study-grid button {
     padding: 6px 10px;
     gap: 10px;
+  }
+}
+
+.study-grid .kind-icon {
+  margin-left: auto;
+  flex: none;
+  opacity: 0.78;
+}
+.study-grid button:is([aria-current], :hover, :focus-visible) .kind-icon {
+  opacity: 1;
+  filter: drop-shadow(0 0 7px #7ceae45e);
+}
+@media (min-width: 901px) and (max-width: 1150px) {
+  .study {
+    padding-inline: 24px;
+  }
+  .study-grid button {
+    padding: 12px 10px;
+    gap: 7px;
+  }
+  .ordinal {
+    height: 28px;
+    width: 28px;
+    font-size: 12px;
+  }
+  .study-grid .kind-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 900px) {
+  .study-grid .kind-icon {
+    width: 24px;
+    height: 24px;
   }
 }
