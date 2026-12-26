@@ -188,6 +188,13 @@ export async function action(
           ? await verifyEmail(request, password)
           : await auth.handler(request);
       if (response.status >= 500) return unavailable("auth");
+      // An exhausted code must look like an absent or invalid code.
+      // Keep origin failures and the shared guard's 429 separate.
+      if (
+        (verifying || path === "email-otp/reset-password") &&
+        response.status === 403
+      )
+        return reply(null, 400);
       if (!response.ok) return reply(null, response.status);
       if (path === "sign-in/social") {
         const result = new Response(response.body, response);
