@@ -12,6 +12,7 @@ plist="$HOME/Library/LaunchAgents/$label.plist"
 
 # Both jobs run the installed copy, independent of checkouts or branch changes.
 install_tools() {
+  bash scripts/check-install-source.sh </dev/null
   local img
   img=$(IR_POSTGRES_PASSWORD=unused docker compose config --images db)
   [[ "$img" =~ ^postgres:19-alpine@sha256:[a-f0-9]{64}$ ]] || exit 1
@@ -82,7 +83,7 @@ case "${2:-}" in
   enable)
     /bin/bash "$root/backup.sh" "$target" daily
     mkdir -p "$HOME/Library/LaunchAgents"
-    python3 - "$root" "$target" "$label" "$plist" <<'PY'
+    python3 -I - "$root" "$target" "$label" "$plist" <<'PY'
 from pathlib import Path
 import plistlib,sys
 root,target,label,plist=sys.argv[1:]

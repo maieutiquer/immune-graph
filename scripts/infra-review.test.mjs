@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -84,6 +85,24 @@ if [ "$2" = apply ]; then test -f "$4"; fi
 }
 
 const calls = () => readFileSync("calls", "utf8");
+
+await test("scheduled tools install only from a clean fetched main", (t) => {
+  const script = join(process.cwd(), "scripts/check-install-source.sh");
+  const base = fixture(t);
+  const check = () => spawnSync("bash", [script], { stdio: "ignore" }).status;
+  assert.notEqual(check(), 0);
+  git("update-ref", "refs/remotes/origin/main", base);
+  assert.notEqual(check(), 0);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.equal(check(), 0);
+  writeFileSync("untracked", "new");
+  assert.notEqual(check(), 0);
+  rmSync("untracked");
+  writeFileSync("scripts/porkbun-plan.sh", "changed");
+  assert.notEqual(check(), 0);
+  git("add", "scripts/porkbun-plan.sh");
+  assert.notEqual(check(), 0);
+});
 
 await test("detect deletions and locks, exclude test files and leave service to Deploy", async (t) => {
   const base = fixture(t);

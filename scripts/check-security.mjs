@@ -410,13 +410,15 @@ for (const target of ["staging", "production"]) {
         const receipt = join(dir, "icloud.verified");
         const age = Date.now() - file.mtimeMs;
         return (
-          ["backup.sh", "export.sh"].every((name) => {
-            const source = join("scripts/recovery", name);
-            return (
-              (name === "export.sh" && !existsSync(source)) ||
-              readFileSync(join(dir, "..", name)).equals(readFileSync(source))
-            );
-          }) &&
+          ["backup.sh", "export.sh"].every((name) =>
+            readFileSync(join(dir, "..", name)).equals(
+              readFileSync(join("scripts/recovery", name)),
+            ),
+          ) &&
+          readFileSync(join(dir, "..", "postgres.image"), "utf8").trim() ===
+            readFileSync("compose.yaml", "utf8").match(
+              /^ +image: (postgres:19-alpine@sha256:[a-f0-9]{64})$/m,
+            )?.[1] &&
           /last exit code = 0\b/.test(job) &&
           readFileSync(receipt, "utf8").trim() === latest &&
           statSync(receipt).mtimeMs >= file.mtimeMs &&
@@ -426,6 +428,42 @@ for (const target of ["staging", "production"]) {
         );
       },
     );
+}
+if (
+  mac &&
+  existsSync(
+    join(homedir(), "Library/LaunchAgents/org.immuneroutes.dependabot.plist"),
+  )
+) {
+  await check(
+    "Installed dependency reviewer is loaded and matches the checkout",
+    () => {
+      if (!process.getuid) throw new Error("Expected a macOS user ID");
+      const dir = join(
+        homedir(),
+        "Library/Application Support/Immune Routes/Dependabot",
+      );
+      const job = command("launchctl", [
+        "print",
+        "gui/" + process.getuid() + "/org.immuneroutes.dependabot",
+      ]);
+      return (
+        job.includes(join(dir, "dependabot.mjs")) &&
+        [
+          "dependabot",
+          "dependabot-policy",
+          "dependabot-review",
+          "github-policy",
+          "json",
+        ].every((name) => {
+          const file = name + ".mjs";
+          return readFileSync(join(dir, file)).equals(
+            readFileSync(join("scripts", file)),
+          );
+        })
+      );
+    },
+  );
 }
 if (!publicOnly)
   await check("Separate project, state bucket and deploy identities", () => {
