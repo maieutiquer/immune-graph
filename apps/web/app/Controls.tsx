@@ -27,6 +27,8 @@ export function SkipLink({
     <a
       className="fixed top-3 left-3 z-50 rounded-lg border bg-card px-4 py-3 font-semibold text-primary not-focus:sr-only"
       href={"#" + target}
+      // WebKit can skip ordinary links on Tab unless explicitly included.
+      tabIndex={0}
       onClick={(event) => {
         // Keep local navigation out of shared URLs and the Back stack.
         event.preventDefault();
