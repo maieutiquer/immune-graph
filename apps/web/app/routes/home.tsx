@@ -42,6 +42,7 @@ import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, SearchStatus, Share, SkipLink, Topics } from "../Controls";
 import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
+import { journeyPath, pageMeta } from "../discovery";
 import { allClaims } from "../evidence.server";
 import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
@@ -64,6 +65,24 @@ import { linkedQuiz, readQuizAnswer } from "../quiz.server";
 import { Example, Review, StudyList, StudyMap } from "../Studies";
 import { useUsage } from "../Usage";
 import type { Route } from "./+types/home";
+
+export function meta({ loaderData, location }: Route.MetaArgs) {
+  if (!loaderData) return [];
+  const id = new URLSearchParams(location.search).get("journey");
+  const study = loaderData.studies.find((item) => item.id === id);
+  return study
+    ? pageMeta(
+        journeyPath(study.id),
+        study.title + " · Immune Routes",
+        study.question +
+          " Explore the evidence and test your understanding with a quiz.",
+      )
+    : pageMeta(
+        "/",
+        "Immune Routes — Interactive immunology atlas",
+        "Explore innate and adaptive immunity, from barrier defences to immune memory and disease. Follow guided journeys, check your understanding and inspect the evidence.",
+      );
+}
 
 export function loader() {
   return {
@@ -1088,11 +1107,16 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             </>
           )}
           {panel === "journeys" && (
-            <StudyList
-              studies={routes}
-              current={study}
-              start={(route) => go(1, route ?? null)}
-            />
+            <>
+              <a className="text-primary underline" href="/guide">
+                Browse the study guide
+              </a>
+              <StudyList
+                studies={routes}
+                current={study}
+                start={(route) => go(1, route ?? null)}
+              />
+            </>
           )}
           {panel === "help" && (
             <>

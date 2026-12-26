@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
+import { pageMeta } from "../discovery";
 import { type RecordItem, search, searchable } from "../evidence-search";
 import { evidenceIndex } from "../evidence.server";
 import { PublicPage } from "../Notices";
@@ -20,7 +21,11 @@ import { SourceLink } from "../SourceLink";
 import type { Route } from "./+types/evidence";
 
 export function meta() {
-  return [{ title: "Scientific evidence index · Immune Routes" }];
+  return pageMeta(
+    "/evidence",
+    "Scientific evidence index · Immune Routes",
+    "Search the sources behind atlas topics and diagrams. Follow each claim to the supporting passage and see where it appears in the atlas.",
+  );
 }
 
 export function loader() {

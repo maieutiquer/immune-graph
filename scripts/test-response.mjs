@@ -57,6 +57,44 @@ export async function testResponses(origin, host, name, analytics) {
     assert.match(operator, /Private email address pending/);
     assert.doesNotMatch(operator, /mailto:/);
   }
+  const site = "https://www.immuneroutes.org";
+  const robots = await request("/robots.txt", 200);
+  assert.match(robots.headers.get("content-type") ?? "", /^text\/plain/);
+  assert.ok(
+    (await robots.text()).includes("Sitemap: " + site + "/sitemap.xml"),
+  );
+  const sitemap = await request("/sitemap.xml", 200);
+  assert.match(sitemap.headers.get("content-type") ?? "", /^application\/xml/);
+  const urls = Array.from(
+    (await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g),
+    (match) => match[1],
+  );
+  const guide = await (await request("/guide", 200)).text();
+  const journeys = Array.from(
+    guide.matchAll(/<a [^>]*href="(\/\?journey=[a-z0-9-]+)"/g),
+    (match) => site + match[1],
+  );
+  assert.ok(journeys.includes(site + "/?journey=complement"));
+  assert.deepEqual(urls, [
+    site + "/",
+    site + "/guide",
+    site + "/science",
+    site + "/evidence",
+    site + "/contact",
+    site + "/privacy",
+    site + "/terms",
+    ...journeys,
+  ]);
+  const shared = await (
+    await request("/?journey=complement&step=4&token=" + marker, 200)
+  ).text();
+  assert.ok(
+    shared.includes(
+      '<link rel="canonical" href="' + site + '/?journey=complement"',
+    ),
+  );
+  assert.ok(shared.includes("<title>Complement · Immune Routes</title>"));
+  assert.ok(!shared.split("</head>")[0]?.includes(marker));
 
   const policy = await request("/.well-known/security.txt", 200);
   assert.match(
@@ -87,6 +125,8 @@ export async function testResponses(origin, host, name, analytics) {
   );
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
+  assert.ok(html.includes('href="/guide"'));
+  assert.ok(html.includes('<link rel="canonical" href="' + site + '/"'));
   assert.doesNotMatch(html, /<style\b|\sstyle=/);
   const asset = /"(\/assets\/[\w.-]+\.js)"/.exec(html)?.[1];
   assert.ok(asset);
