@@ -1,0 +1,76 @@
+.wn {
+  font-family: var(--title);
+}
+.wn [role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+.wn-node[aria-current] .wn-halo {
+  filter: drop-shadow(0 0 14px currentColor);
+}
+.wn-node:is(:hover, :focus-visible) .wn-halo,
+.wn :is(.wn-link, .wn-pager):is(:hover, :focus-visible) rect {
+  fill: #233e51;
+  fill-opacity: 1;
+  stroke: white;
+  stroke-width: 3;
+  stroke-opacity: 1;
+}
+.wn-link:is(:hover, :focus-visible) path:not(:first-of-type) {
+  filter: drop-shadow(0 0 4px currentColor);
+}
+.wn-signal {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wn-stage {
+    animation: wn-stage-in 0.38s ease-out;
+  }
+  .wn-glyph {
+    transition: transform 0.26s var(--spring);
+  }
+  .wn-node:is(:hover, :focus-visible) .wn-glyph {
+    transform: scale(1.055);
+  }
+  .wn-node[aria-current] .wn-track {
+    animation: wn-orbit 4.5s cubic-bezier(0.16, 0.88, 0.22, 1);
+  }
+  .wn-node[aria-current] .wn-glyph {
+    animation: wn-beat 2.1s 2 ease-in-out;
+  }
+  .wn-link .wn-signal {
+    animation: wn-pulse 1.5s 3 linear;
+  }
+  .wn-link:hover .wn-signal {
+    animation: wn-pulse 0.95s 4 linear;
+  }
+}
+@keyframes wn-stage-in {
+  from {
+    opacity: 0.32;
+  }
+}
+@keyframes wn-orbit {
+  from {
+    transform: rotate(-120deg);
+  }
+}
+@keyframes wn-beat {
+  50% {
+    transform: scale(1.045);
+  }
+}
+@keyframes wn-pulse {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}

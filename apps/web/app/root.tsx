@@ -15,6 +15,10 @@ import "@fontsource-variable/manrope";
 
 import "./app.css";
 import "./motion.css";
+import "./web-network.css";
+import "./sites.css";
+import "./mechanisms.css";
+import "./explore.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (

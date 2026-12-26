@@ -1,5 +1,8 @@
 import { claims, entries, type Entry, studies } from "@repo/knowledge-base";
+import { mechanismClaims } from "@repo/knowledge-base/mechanisms";
 import { normalizeLabel } from "@repo/knowledge-base/model";
+import { networkClaims } from "@repo/knowledge-base/network";
+import { siteClaims } from "@repo/knowledge-base/sites";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,7 +11,6 @@ import {
   CircleHelp,
   Compass,
   CornerUpLeft,
-  ExternalLink,
   Info,
   Library,
   List,
@@ -32,11 +34,15 @@ import {
 import { useAccount } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { BookIcon } from "../AtlasBook";
+import { Directory } from "../AtlasMap";
 import { Canvas } from "../Canvas";
 import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
+import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
+import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
+import { layout } from "../graph-layout.server";
 import {
   answers,
   type AtlasState,
@@ -50,13 +56,14 @@ import {
 import { panelLines, searchAside } from "../margins";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
-import { Review, StudyList, StudyMap } from "../Studies";
+import { Example, Review, StudyList, StudyMap } from "../Studies";
 import type { Route } from "./+types/home";
 
 export function loader() {
   return {
     entries,
-    claims,
+    claims: { ...claims, ...networkClaims, ...siteClaims, ...mechanismClaims },
+    layout,
     studies: studies.map(({ quiz, ...study }) => ({
       ...study,
       quiz: { prompt: quiz.prompt, options: quiz.options },
@@ -261,7 +268,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const [filter, setFilter] = useState("");
   const [scriptIndex, setScriptIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const canvasExpanded = expanded && !overview;
+  const [highlight, hover] = useState("");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const canvasExpanded = expanded;
   const body = useRef<HTMLDivElement>(null);
   const show = (next: Panel) => {
     setFilter("");
@@ -269,6 +278,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   };
   const change = (next: Partial<AtlasState>, replace = false) => {
     show(null);
+    setSheet(null);
+    hover("");
     const target = linkState({ ...state, evidence: false, ...next });
     if (target.toString() !== params.toString())
       setParams(target, {
@@ -276,7 +287,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         replace,
         state: { openedEvidence: next.evidence },
       });
-    if (!next.evidence && !state.evidence && (next.step || next.view))
+    if (
+      !next.evidence &&
+      !state.evidence &&
+      (next.step || next.view || next.topic)
+    )
       window.scrollTo(0, 0);
   };
   const {
@@ -295,7 +310,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     studies: routes,
     resume: (saved) => {
       setExpanded(false);
-      change({ ...saved, journey: saved.journey });
+      change({
+        ...saved,
+        journey: saved.journey,
+        site: saved.site,
+        map: saved.map,
+      });
     },
   });
   const commentary = voice?.enabled ?? false;
@@ -305,13 +325,65 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       journey: route?.id,
       step: n,
       scene: defaultScene(n),
-      view: route ? "network" : journeyStep(n).view,
+      view: route
+        ? route === study && !topic
+          ? view
+          : "network"
+        : journeyStep(n).view,
+      map: undefined,
+      site: undefined,
       topic: "",
     });
   };
-  const inspect = (id: string) => {
+  const focus = topic || studyTopic;
+  // A quiz keeps its journey context without selecting its correct answer.
+  const sceneTopic = focus || study?.topics[0] || "";
+  const visual = visualFor(state, sceneTopic);
+  const all = visual.kind === "all";
+  const openMap = () => {
     setExpanded(false);
-    change({ topic: id });
+    change({ view: "network", map: "all", site: undefined, topic: "" });
+  };
+  const inspect = (id: string, fromCanvas = false) => {
+    setExpanded(false);
+    const keepSite =
+      fromCanvas && visual.kind === "site" && visual.place.topics.includes(id);
+    const follow =
+      all ||
+      state.map === "focus" ||
+      visual.kind === "network" ||
+      visual.kind === "site" ||
+      visual.kind === "mechanism";
+    change({
+      topic: id,
+      site: keepSite ? visual.place.id : undefined,
+      map: isLinked(id) && follow ? "focus" : undefined,
+    });
+  };
+  const selectTopic = (id: string) => {
+    setExpanded(false);
+    // Library routes use a centred neighbourhood for older topics too.
+    change({
+      topic: id,
+      site: undefined,
+      map: isLinked(id) ? "focus" : undefined,
+    });
+  };
+  const choose = (mode: "anatomy" | "mechanism", id: string, site?: string) => {
+    setExpanded(false);
+    change({
+      view: mode,
+      topic: id === focus ? topic : id,
+      map: isLinked(id) ? "focus" : undefined,
+      site,
+    });
+  };
+  const mapProps = {
+    catalog,
+    highlight,
+    hover,
+    inspect: (id: string) => inspect(id, true),
+    showEdge: (index: number) => setSheet(index),
   };
   const selected = catalog[topic];
   const anatomy = ["location", "priming"].includes(topic);
@@ -320,10 +392,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     : ["processing", "peptide", "mhc"].includes(topic)
       ? 3
       : 4;
-  const sceneVisible = anatomy
-    ? view === "anatomy"
-    : view === "mechanism" && state.scene === targetScene;
-  const focus = topic || studyTopic;
+  const sceneVisible =
+    state.map !== "focus" &&
+    (anatomy
+      ? view === "anatomy"
+      : view === "mechanism" && state.scene === targetScene);
   const detail = focus ? requiredItem(catalog, focus) : undefined;
   const ids = focus
     ? relatedTopics(focus, overview?.topics ?? requiredItem(related, focus))
@@ -382,7 +455,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   }, [step, topic, view, study]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (state.evidence || panel) return;
+      if (state.evidence || panel || sheet !== null) return;
       if (e.key === "Escape") setExpanded(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -391,7 +464,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [state.evidence, panel]);
+  }, [state.evidence, panel, sheet]);
   const viewEvidence = (
     <button className="evidence" onClick={() => change({ evidence: true })}>
       <BookOpen />
@@ -401,19 +474,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   );
   const menu = (
     <>
-      <button
-        className={study ? "" : "active"}
-        onClick={() => {
-          setExpanded(false);
-          if (study) go(1, null);
-          else change({ view: "network", topic: "" });
-        }}
-      >
+      <button className={!study || all ? "active" : ""} onClick={openMap}>
         <Compass />
         Explore
       </button>
       <button
-        className={study ? "active" : ""}
+        className={study && !all ? "active" : ""}
         onClick={() => show("journeys")}
       >
         <RouteIcon />
@@ -472,30 +538,42 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
       <main className={canvasExpanded ? "expanded" : ""}>
-        {overview ? (
-          <StudyMap
-            study={overview}
-            catalog={catalog}
-            active={focus}
-            inspecting={!!topic}
-            browse={() => show("journeys")}
-            select={(id) => {
-              const index = overview.topics.indexOf(id);
-              if (study === overview) go(index + 1);
-              else inspect(id);
-            }}
-          />
-        ) : (
-          <Canvas
-            quiz={last}
-            state={state}
-            change={change}
-            mascot={commentary}
-            expanded={expanded}
-            toggle={() => setExpanded(!expanded)}
-          />
+        <Canvas
+          {...mapProps}
+          quiz={last && !topic}
+          visual={visual}
+          layout={loaderData.layout}
+          focus={sceneTopic}
+          mascot={commentary}
+          state={state}
+          expanded={expanded}
+          toggle={() => setExpanded(!expanded)}
+          sources={() => setSheet("sources")}
+          browse={() =>
+            view === "network" ? (all ? go(step) : openMap()) : setSheet(view)
+          }
+          switchView={(mode) => {
+            if (all && mode !== "network") setSheet(mode);
+            else change({ view: mode });
+          }}
+        >
+          {overview && !all && !expanded && (
+            <StudyMap
+              study={overview}
+              catalog={catalog}
+              active={focus}
+              browse={() => show("journeys")}
+              select={(id) => {
+                if (study === overview) go(overview.topics.indexOf(id) + 1);
+                else inspect(id);
+              }}
+            />
+          )}
+        </Canvas>
+        {all && !canvasExpanded && (
+          <Directory {...mapProps} resume={() => go(step)} />
         )}
-        {!canvasExpanded && (
+        {!all && !canvasExpanded && (
           <aside aria-label="Guided journey">
             <div className="journey-head">
               <div className="between">
@@ -595,6 +673,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                             : requiredItem(catalog, current!.concepts[0])
                                 .description)}
                   </p>
+                  {overview && focus && (
+                    <div className="study">
+                      <Example id={focus} catalog={catalog} inspecting={!!topic} />
+                    </div>
+                  )}
                   {selected && overview && overview !== study && (
                     <button
                       className="subaction"
@@ -611,8 +694,17 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                       onClick={() =>
                         change(
                           anatomy
-                            ? { view: "anatomy" }
-                            : { view: "mechanism", scene: targetScene },
+                            ? {
+                                view: "anatomy",
+                                map: undefined,
+                                site: undefined,
+                              }
+                            : {
+                                view: "mechanism",
+                                scene: targetScene,
+                                map: undefined,
+                                site: undefined,
+                              },
                         )
                       }
                     >
@@ -674,6 +766,20 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           </aside>
         )}
       </main>
+      {sheet !== null && !state.evidence && (
+        <DiagramDialog
+          sheet={sheet}
+          mascot={commentary}
+          close={() => setSheet(null)}
+          visual={visual}
+          catalog={catalog}
+          refs={refs}
+          evidence={evidence}
+          inspect={mapProps.inspect}
+          focus={sceneTopic}
+          pick={choose}
+        />
+      )}
       {state.evidence && (
         <Dialog
           title="Evidence"
@@ -684,21 +790,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               : change({ evidence: false }, true)
           }
         >
-          <p>Source passages checked. Independent scientific review pending.</p>
-          {refs.map((id) => {
-            const c = requiredItem(evidence, id);
-            return (
-              <article key={id}>
-                <div className="eyebrow">{id}</div>
-                <strong>{c.text}</strong>
-                <a href={c.url} target="_blank" rel="noreferrer">
-                  {c.source} <ExternalLink />
-                </a>
-                <small>{c.locator}</small>
-                <p>{c.limit}</p>
-              </article>
-            );
-          })}
+          <Sources ids={refs} evidence={evidence} />
         </Dialog>
       )}
       {panel && panel !== "account" && (
@@ -753,7 +845,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 onChange={(e) => setFilter(e.target.value)}
               />
               {matching.length ? (
-                <Topics ids={matching} catalog={catalog} select={inspect} />
+                <Topics ids={matching} catalog={catalog} select={selectTopic} />
               ) : (
                 <p>No results. Try “B cell” or “MHC”.</p>
               )}
@@ -800,15 +892,17 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 order. Independent scientific review is pending.
               </p>
               <p>
-                Select any cell, label or connection for details. Use View
-                evidence for sources. The library lists every concept in text.
-                Use Tab and Enter to explore with a keyboard.
+                Choose Explore for the whole network. Select a cell or a topic
+                to zoom into its neighbourhood. Switch views to see an example
+                location or mechanism. The menu beside the views lets you browse
+                other scenes.
               </p>
               <p>
-                In Linked recognition, network arrows describe relationships.
-                They don’t show movement, timing or physical distances. Colours
-                and receptor counts are illustrative. Anatomy shows the meeting
-                place and Mechanism shows molecular contacts.
+                Lines on the map link related topics. Select a labelled
+                connection in the close-up to read the evidence. Positions in
+                Network have no anatomical meaning. Colours, sizes, timing and
+                counts are illustrative. Use Tab and Enter for controls or
+                browse the directory by keyboard.
               </p>
               <p>
                 The loops show one example at a time. Playback speed sets the

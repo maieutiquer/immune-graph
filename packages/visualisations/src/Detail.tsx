@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId } from "react";
+import { createContext, type KeyboardEvent, useContext, useId } from "react";
 
 import { Artwork } from "./Artwork.js";
 import { amber, aqua, lilac } from "./artwork/Molecules.js";
@@ -6,8 +6,11 @@ import { amber, aqua, lilac } from "./artwork/Molecules.js";
 type DetailProps = {
   view: "anatomy" | "mechanism";
   step: number;
+  focus: string;
   inspect: (id: string) => void;
 };
+
+const Selection = createContext("");
 
 const white = "#eef4ff";
 const outline =
@@ -168,8 +171,15 @@ function Label({
   line?: string;
   inspect: DetailProps["inspect"];
 }) {
+  const focus = useContext(Selection);
+  const selected = focus === id && (id !== "location" || text === "T–B border");
   return (
-    <g className="ir-callout" data-cue={phase} {...control(id, text, inspect)}>
+    <g
+      className="ir-callout" data-cue={phase}
+      data-focus={selected ? id : undefined}
+      aria-current={selected || undefined}
+      {...control(id, text, inspect)}
+    >
       {line && (
         <path
           d={line}
@@ -206,6 +216,7 @@ function Label({
 }
 
 function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
+  const focus = useContext(Selection);
   return (
     <>
       <g aria-hidden="true">
@@ -298,7 +309,13 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           ["tcell", "Helper T cell", 396, 214],
         ] as const
       ).map(([id, label, x, y]) => (
-        <g key={id} className="ir-cell" {...control(id, label, inspect)}>
+        <g
+          key={id}
+          className="ir-cell"
+          data-focus={id === focus ? id : undefined}
+          aria-current={id === focus || undefined}
+          {...control(id, label, inspect)}
+        >
           <title>{label}</title>
           <Artwork name={id} size={44} x={x} y={y} />
           <circle cx={x + 22} cy={y + 22} r="22" fill="transparent" />
@@ -636,7 +653,7 @@ function Processing({ inspect }: Pick<DetailProps, "inspect">) {
   );
 }
 
-export default function Detail({ view, step, inspect }: DetailProps) {
+export default function Detail({ view, step, inspect, focus }: DetailProps) {
   const id = useId();
   const [Scene, title, description] =
     view === "anatomy"
@@ -676,7 +693,9 @@ export default function Detail({ view, step, inspect }: DetailProps) {
         {description} Schematic, not to scale. Select a label to inspect it.
       </desc>
       <Definitions />
-      <Scene inspect={inspect} />
+      <Selection.Provider value={focus}>
+        <Scene inspect={inspect} />
+      </Selection.Provider>
     </svg>
   );
 }

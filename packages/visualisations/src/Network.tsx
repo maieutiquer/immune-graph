@@ -33,6 +33,7 @@ export default function Network({ inspect, topic }: Props) {
       tabIndex: 0,
       className: "target",
       "data-concept": id,
+      "data-focus": topic === id ? id : undefined,
       "aria-current": topic === id ? ("true" as const) : undefined,
       onClick: () => inspect(id),
       onKeyDown: (event: KeyboardEvent) => {

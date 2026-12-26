@@ -1,0 +1,779 @@
+import type { Entry } from "@repo/knowledge-base";
+import { edges } from "@repo/knowledge-base/network";
+import { Artwork, hasArtwork } from "@repo/visualisations/Artwork";
+import { type KeyboardEvent, useId, useState } from "react";
+
+import { requiredItem } from "./catalog";
+
+type Palette = readonly [string, string, string];
+const lagoon = ["#65f7de", "#179b9d", "#083c60"] as const;
+const violet = ["#d9b2ff", "#945ad8", "#382268"] as const;
+const iris = ["#9dcfff", "#4b96e3", "#253665"] as const;
+const honey = ["#ffe5a0", "#e79641", "#733446"] as const;
+const rose = ["#ffb4bc", "#df677d", "#632557"] as const;
+const green = ["#c5f8a5", "#5bc5a0", "#105263"] as const;
+
+// Stylised visual keys. Colours and counts of decorative particles are not
+// quantitative, and similar lymphocytes are distinguished by colour and name.
+function palette(id: string, kind: string): Palette {
+  if (
+    [
+      "bcell",
+      "plasma",
+      "memory-b",
+      "bcr",
+      "mhc",
+      "mhc-i",
+      "microfold",
+    ].includes(id)
+  )
+    return lagoon;
+  if (
+    [
+      "basophil",
+      "mast-cell",
+      "eosinophil",
+      "macrophage",
+      "adcc",
+      "ige",
+      "cd8",
+    ].includes(id)
+  )
+    return rose;
+  if (
+    [
+      "dendritic",
+      "cdc1",
+      "cdc2",
+      "pdc",
+      "fdc",
+      "langerhans",
+      "mait",
+      "treg",
+      "th17",
+    ].includes(id)
+  )
+    return green;
+  if (
+    ["neutrophil", "monocyte", "ilc1", "th1", "inkt", "memory-t"].includes(id)
+  )
+    return iris;
+  if (["nk", "ilc2", "th2", "gamma-delta"].includes(id)) return honey;
+  if (kind === "Cell" || kind === "Receptor") return violet;
+  if (kind === "Molecule" || kind === "Complex" || kind === "Structure")
+    return honey;
+  if (kind === "Organ" || kind === "Location" || kind === "Tissue") return iris;
+  return lagoon;
+}
+
+const dendrites =
+  "M-21-26 Q-18-22-17-31 L-15-47 -11-36 Q-8-28-3-31 L9-46 6-32 Q4-20 17-28 L32-38 25-24 Q18-13 31-16 L45-18 35-10 Q20 0 34 3 L49 9 30 12 Q22 14 29 24 L38 35 23 30 Q12 23 10 34 L5 49 -1 36 Q-6 22-13 34 L-23 42 -20 29 Q-16 20-30 22 L-46 26 -33 15 Q-23 8-35 5 L-49-2 -34-5 Q-21-8-30-17 L-42-27 -30-22Z";
+const amoeba =
+  "M-39-11 C-49-26-26-20-25-31 S-11-46 0-40 C13-34 25-44 29-34 Q31-24 38-25 C52-26 41-13 33-10 A9 9 0 0 0 36 6 C58 14 39 22 34 24 C24 29 28 44 14 41 S-5 50-16 42 Q-18 35-30 32 C-48 30-35 17-42 12 Q-55 0-39-11Z";
+const bean = "M-22-3C-18-25 16-27 21-10C28 11 8 0 3 10S9 27-9 24Q-27 19-22-3Z";
+const gland =
+  "M-31-11 C-29-31-9-28 1-36 Q17-46 33-26 T37 14 Q32 27 16 31 C1 37-3 29-12 37 Q-30 44-33 24 C-49 14-43 0-31-11Z";
+const lobes: Record<string, string> = {
+  neutrophil:
+    "M-19 8 Q-32-3-22-12 Q-15-19-9-10 L-3-13 Q-7-28 6-25 Q21-22 12-10 L16-4 Q31-7 26 9 Q22 23 11 16 Q4 11 12-1 L8-7 Q4-6-2-9 L-7-5 Q0 5-10 9Z",
+  eosinophil:
+    "M-19 12 Q-30 5-22-9 Q-13-24-3-13 Q2-7-2 0 L3 1 Q8-12 19-7 Q32 1 21 15 Q12 28 4 16 L2 5 -4 5Q-10 18-19 12Z",
+  macrophage: bean,
+  monocyte: bean,
+  basophil: bean,
+};
+const branched = new Set(["cdc1", "cdc2", "dendritic", "fdc", "langerhans"]);
+const granular = new Set([
+  "mast-cell",
+  "nk",
+  "basophil",
+  "eosinophil",
+  "neutrophil",
+  "cd8",
+]);
+const particles = Array.from({ length: 44 }, (_, i) => {
+  const angle = i * 2.39996;
+  const r = Math.sqrt(i + 1) * 5.35;
+  return {
+    x: Math.round(Math.cos(angle) * r),
+    y: Math.round(Math.sin(angle) * r),
+    size: 1.6 + (i % 4) * 0.52,
+  };
+});
+function Cell({
+  id,
+  seed,
+  body,
+  nucleus,
+}: {
+  id: string;
+  seed: number;
+  body: string;
+  nucleus: string;
+}) {
+  const branches = branched.has(id);
+  const grain = granular.has(id);
+  const plasma = id === "plasma";
+  const halo = branches ? 0.63 : 1;
+  const round =
+    id === "macrophage"
+      ? amoeba
+      : branches
+        ? dendrites
+        : id === "microfold"
+          ? gland
+          : null;
+  return (
+    <>
+      {round ? (
+        <path
+          d={round}
+          fill={body}
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <>
+          <circle r="42" fill={body} stroke="currentColor" strokeWidth="2" />
+          <circle
+            r="39"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="1.3"
+            strokeOpacity=".36"
+          />
+          <circle
+            r="44"
+            strokeDasharray={seed % 2 === 0 ? "2 5" : "1 4"}
+            stroke="currentColor"
+            fill="none"
+            opacity=".8"
+            strokeWidth="2.5"
+          />
+        </>
+      )}
+      <g transform={`rotate(${seed % 360}) scale(${halo})`}>
+        {particles.map(({ x, y, size }, i) => (
+          <circle
+            key={i}
+            cx={x}
+            cy={y}
+            r={grain ? size * 1.3 : size * 0.74}
+            fill={
+              i % 3 === 0 ? "#362250" : i % 3 === 1 ? "#ffffff" : "currentColor"
+            }
+            opacity={grain ? ".7" : ".43"}
+          />
+        ))}
+        <g
+          fill={nucleus}
+          stroke="#efe2ff"
+          strokeOpacity=".67"
+          strokeWidth="1.25"
+        >
+          {lobes[id] ? (
+            <path d={lobes[id]} />
+          ) : (
+            <circle
+              cx={plasma ? -16 : -6}
+              cy="3"
+              r={plasma ? 17 : grain ? 18 : 24 + (seed % 5)}
+            />
+          )}
+        </g>
+        {!lobes[id] && (
+          <g opacity=".45" fill="#c6a9ff">
+            <circle r="5" cx="-13" cy="-4" />
+            <circle r="2" cx="-18" cy="5" />
+            <circle r="3" cx="-6" cy="9" />
+          </g>
+        )}
+        {plasma &&
+          [6, 11, 16, 21].map((x) => (
+            <path
+              key={x}
+              d={`M${x}-22q17 19 0 44`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              opacity=".77"
+            />
+          ))}
+        {grain &&
+          particles
+            .slice(5, 25)
+            .map(({ x, y }, i) => (
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                fill={id === "eosinophil" ? "#ffc4ac" : "currentColor"}
+                opacity=".7"
+                r={id === "neutrophil" ? 1.5 : 2.6}
+              />
+            ))}
+      </g>
+      <path
+        d="M-24-20Q-11-34 7-30"
+        fill="none"
+        stroke="#fff"
+        opacity=".4"
+        strokeLinecap="round"
+        strokeWidth="3.5"
+      />
+    </>
+  );
+}
+
+function Protein({ id, body }: { id: string; body: string }) {
+  const count = id === "igm" ? 5 : id === "dimeric-iga" ? 2 : 1;
+  return (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {Array.from({ length: count }, (_, i) => (
+        <g
+          key={i}
+          transform={`rotate(${(i * 360) / count}) scale(${count === 5 ? 0.47 : count === 2 ? 0.62 : 1}) translate(0 ${count > 1 ? -42 : 0})`}
+        >
+          <path
+            d="M-31-31L-8-5Q-4 0-4 6V35M31-31 8-5Q4 0 4 6V35"
+            stroke={body}
+            strokeWidth="9"
+          />
+          <path
+            d="M-33-19L-17-2M33-19 17-2"
+            stroke="currentColor"
+            strokeWidth="6"
+          />
+          <path d="M-32-32l6 7m58-7-6 7" stroke="#fef0bf" strokeWidth="8" />
+          <path d="M-8 9H8" stroke="#fff" strokeWidth="2" opacity=".7" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function Tissue({
+  id,
+  body,
+  nucleus,
+}: {
+  id: string;
+  body: string;
+  nucleus: string;
+}) {
+  if (id === "marrow")
+    return (
+      <g transform="rotate(32)">
+        <path
+          d="M-31-22C-47-35-23-54-12-38L12-38C23-54 47-35 31-22Q21 0 31 22C47 35 23 54 12 38L-12 38C-23 54-47 35-31 22Q-21 0-31-22Z"
+          fill="#f2d6ad"
+          stroke="#fff1d2"
+          strokeWidth="2"
+        />
+        <rect x="-15" y="-33" width="30" height="66" rx="14" fill={nucleus} />
+        {particles
+          .filter((p) => Math.abs(p.x) < 12 && Math.abs(p.y) < 28)
+          .map(({ x, y }, i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r="4"
+              fill={i % 2 ? "#f8888c" : "#ffd094"}
+            />
+          ))}
+      </g>
+    );
+  if (id === "thymus")
+    return (
+      <g fill={body} stroke="currentColor" strokeWidth="1.4">
+        {[1, -1].map((side) => (
+          <g key={side} transform={`scale(${side} 1)`}>
+            <path d="M3-18Q3-53 20-39C32-27 25-19 36-8 S49 14 41 23C36 41 12 48 6 29Q0 17 3-18Z" />
+            <path
+              d="M17-25Q9-6 30 17T11 24"
+              fill="none"
+              stroke="#e0b0fc"
+              strokeWidth="7"
+              opacity=".75"
+            />
+          </g>
+        ))}
+      </g>
+    );
+  if (["epithelium", "malt", "peyer-patch"].includes(id))
+    return (
+      <g transform="rotate(-12)">
+        {[-2, -1, 0, 1, 2].map((n) => (
+          <g key={n} transform={`translate(${n * 17},${n * n * 2})`}>
+            <rect
+              x="-8"
+              y="-28"
+              width="16"
+              height="46"
+              rx="7"
+              fill={body}
+              stroke="currentColor"
+            />
+            <ellipse rx="5" ry="9" fill={nucleus} />
+          </g>
+        ))}
+        <path
+          d="M-42 32Q0 17 42 32"
+          stroke="#faac99"
+          strokeWidth="5"
+          fill="none"
+        />
+      </g>
+    );
+  return (
+    <>
+      <path
+        d={gland}
+        fill={id === "spleen" ? "#b84569" : body}
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      {particles.slice(2, 20).map(({ x, y, size }, i) => (
+        <circle
+          key={i}
+          cx={x * 1.2}
+          cy={y * 1.3}
+          r={size * 1.85}
+          fill={id === "spleen" ? "#fee0be" : nucleus}
+          opacity=".82"
+          stroke="currentColor"
+        />
+      ))}
+    </>
+  );
+}
+
+const immunoglobulins = new Set([
+  "igm",
+  "igd",
+  "igg",
+  "iga",
+  "ige",
+  "dimeric-iga",
+  "antibody",
+  "fab-fc",
+]);
+export function NetworkGlyph({ id, kind }: { id: string; kind: string }) {
+  const uid = useId();
+  const [rim, mid, shadow] = palette(id, kind);
+  const seed = Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0);
+  const body = `url(#${uid}body)`;
+  const nucleus = `url(#${uid}core)`;
+  if (hasArtwork(id)) return <Artwork name={id} x={-49} y={-49} size={98} />;
+  const tissue = ["Location", "Tissue", "Organ"].includes(kind);
+  const molecule = ["Receptor", "Molecule", "Complex", "Community"].includes(
+    kind,
+  );
+  return (
+    <g color={rim} aria-hidden="true">
+      <defs>
+        <radialGradient id={uid + "body"} cx=".35" cy=".29" r=".74">
+          <stop stopColor={rim} />
+          <stop offset=".6" stopColor={mid} />
+          <stop offset="1" stopColor={shadow} />
+        </radialGradient>
+        <radialGradient id={uid + "core"} cx=".39" cy=".29" r=".75">
+          <stop stopColor="#ac79ce" />
+          <stop offset=".6" stopColor="#61418c" />
+          <stop offset="1" stopColor="#261e52" />
+        </radialGradient>
+      </defs>
+      {kind === "Cell" ? (
+        <Cell id={id} seed={seed} body={body} nucleus={nucleus} />
+      ) : tissue ? (
+        <Tissue id={id} body={body} nucleus={nucleus} />
+      ) : immunoglobulins.has(id) ? (
+        <Protein id={id} body={body} />
+      ) : molecule ? (
+        <g transform={`rotate(${seed % 360})`}>
+          {particles
+            .slice(id === "mac" ? 6 : 0, 17)
+            .map(({ x, y, size }, i) => (
+              <circle
+                key={i}
+                cx={x * 1.7}
+                cy={y * 1.7}
+                r={size * 4.4}
+                fill={body}
+                stroke="currentColor"
+                strokeOpacity=".7"
+              />
+            ))}
+        </g>
+      ) : (
+        <g className="wn-constellation">
+          {[0, 120, 240].map((angle) => (
+            <g key={angle} transform={`rotate(${angle})`}>
+              <path
+                d="M-29-27A40 40 0 0 1 36-17"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="3"
+                opacity=".75"
+              />
+              <circle
+                cy="-33"
+                r="13"
+                fill={body}
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+            </g>
+          ))}
+          <circle r="17" fill={nucleus} stroke="#c5afff" strokeWidth="2" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+type NetworkProps = {
+  focus: string;
+  catalog: Record<string, Entry>;
+  inspect: (id: string) => void;
+  showEdge: (index: number) => void;
+};
+
+function control(label: string, action: () => void) {
+  return {
+    role: "button",
+    "aria-label": label,
+    tabIndex: 0,
+    onClick: action,
+    onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        action();
+      }
+    },
+  };
+}
+
+// Compact forms keep the label on the same side of the connection as the
+// artwork. The full title is available to screen readers and on selection.
+const shortTitles: Record<string, string> = {
+  scid: "SCID",
+  cdc1: "cDC1",
+  cdc2: "cDC2",
+  pdc: "Plasmacytoid DC",
+  ilc1: "Group 1 ILC",
+  ilc2: "Group 2 ILC",
+  ilc3: "Group 3 ILC",
+  "double-positive": "CD4+ CD8+ thymocyte",
+  tfh: "Follicular helper T cell",
+  fdc: "Follicular DC",
+  "secondary-deficiency": "Acquired immune deficiency",
+};
+function wrap(text: string, limit: number) {
+  const result: string[] = [];
+  for (const word of text.split(" ")) {
+    const line = result.at(-1);
+    if (line && line.length + word.length + 1 <= limit)
+      result[result.length - 1] = line + " " + word;
+    else result.push(word);
+  }
+  return result;
+}
+
+const centre = { x: 420, y: 226 };
+// Leave room in the central lane for labels, and keep page controls out of
+// the spokes. Rebalance the final page instead of leaving empty quadrants.
+function slot(i: number, count: number) {
+  const middle = count < 3 || (count === 3 && i === 1);
+  return { x: i % 2 === 0 ? 124 : 716, y: middle ? 218 : i < 2 ? 100 : 339 };
+}
+
+function Link({
+  i,
+  count,
+  index,
+  focus,
+  catalog,
+  showEdge,
+}: Pick<NetworkProps, "focus" | "catalog" | "showEdge"> & {
+  i: number;
+  count: number;
+  index: number;
+}) {
+  const edge = edges[index]!;
+  const neighbour = slot(i, count);
+  const outgoing = focus === edge.from;
+  const dx = neighbour.x - centre.x,
+    dy = neighbour.y - centre.y;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  const unitX = dx / length,
+    unitY = dy / length;
+  const near = [centre.x + unitX * 89, centre.y + unitY * 89];
+  const far = [neighbour.x - unitX * 59, neighbour.y - unitY * 59];
+  const [start, end] = outgoing ? [near, far] : [far, near];
+  const line = "M" + start.join(" ") + "L" + end.join(" ");
+  // Centre the phrase in the visible stroke, leaving room at either end
+  // for the arrowhead even on horizontal links.
+  const position = (length + 89 - 59) / (length * 2);
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI + (outgoing ? 0 : 180);
+  const color = outgoing ? "#79efda" : "#c7afff";
+  const lines = wrap(edge.label, 12);
+  const half = lines.length === 1 ? 20 : lines.length === 2 ? 27 : 37;
+  const name =
+    requiredItem(catalog, edge.from).title +
+    " " +
+    edge.label +
+    " " +
+    requiredItem(catalog, edge.to).title;
+  return (
+    <g
+      {...control(name + ", view evidence", () => showEdge(index))}
+      className="wn-link"
+      color={color}
+      data-edge={index}
+    >
+      <title>{name}</title>
+      <path d={line} stroke="transparent" strokeWidth="38" fill="none" />
+      <path
+        d={line}
+        stroke="currentColor"
+        strokeWidth="2"
+        fill="none"
+        strokeOpacity=".72"
+      />
+      <path
+        d={line}
+        className="wn-signal"
+        stroke="currentColor"
+        strokeWidth="5"
+        strokeLinecap="round"
+        fill="none"
+        pathLength="100"
+        strokeDasharray="1 100"
+      />
+      <path
+        d="M0 0L-14-6L-11 0L-14 6Z"
+        fill="currentColor"
+        transform={`translate(${end.join(" ")}) rotate(${angle.toFixed(3)})`}
+      />
+      <g
+        transform={`translate(${centre.x + dx * position} ${centre.y + dy * position})`}
+      >
+        <rect
+          x="-56"
+          y={-half}
+          width="112"
+          height={half * 2}
+          rx="15"
+          fill="#122338"
+          stroke="currentColor"
+          strokeOpacity=".55"
+        />
+        <text fill="currentColor" fontWeight="600" fontSize="16">
+          {lines.map((l, n) => (
+            <tspan
+              key={n}
+              x="0"
+              y={5 + (n - (lines.length - 1) / 2) * 18}
+              textLength={l.length >= 12 ? 99 : undefined}
+              lengthAdjust="spacingAndGlyphs"
+            >
+              {l}
+            </tspan>
+          ))}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+function Vertex({
+  id,
+  entry,
+  x,
+  y,
+  selected,
+  inspect,
+}: {
+  id: string;
+  entry: Entry;
+  x: number;
+  y: number;
+  selected: boolean;
+  inspect: (id: string) => void;
+}) {
+  const r = selected ? 77 : 49;
+  const color = palette(id, entry.kind)[0];
+  const lines = wrap(shortTitles[id] ?? entry.title, 16);
+  return (
+    <g
+      transform={`translate(${x} ${y})`}
+      color={color}
+      className="wn-node"
+      {...control(entry.title, () => inspect(id))}
+      aria-current={selected ? "true" : undefined}
+      data-focus={selected ? id : undefined}
+    >
+      <title>{entry.title}</title>
+      <circle
+        r={r + 6}
+        fill="currentColor"
+        fillOpacity=".08"
+        stroke="currentColor"
+        strokeOpacity={selected ? 1 : 0.5}
+        className="wn-halo"
+      />
+      <circle
+        r={r + 10}
+        fill="none"
+        stroke="currentColor"
+        pathLength="100"
+        opacity={selected ? 1 : 0.5}
+        strokeDasharray={selected ? "6 19" : "0.4 2.1"}
+        strokeWidth={selected ? 3 : 2}
+        strokeLinecap="round"
+        className="wn-track"
+      />
+      <g transform={`scale(${r / 50})`}>
+        <g className="wn-glyph">
+          <NetworkGlyph id={id} kind={entry.kind} />
+        </g>
+      </g>
+      <text
+        fontSize={selected ? 24 : 20}
+        fontWeight="700"
+        fill={selected ? "currentColor" : "#f2f7ff"}
+      >
+        {lines.map((l, n) => (
+          <tspan
+            key={n}
+            x="0"
+            y={r + 44 + n * (selected ? 26 : 23)}
+            textLength={l.length > 14 ? (selected ? 200 : 156) : undefined}
+            lengthAdjust="spacingAndGlyphs"
+          >
+            {l}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
+export function WebNetwork(props: NetworkProps) {
+  return <Neighbourhood key={props.focus} {...props} />;
+}
+
+function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
+  const [page, setPage] = useState(0);
+  const indices = edges.flatMap(({ from, to }, i) =>
+    from === focus || to === focus ? [i] : [],
+  );
+  const total = Math.ceil(indices.length / 4);
+  const start = Math.floor((page * indices.length) / total);
+  const visible = indices.slice(
+    start,
+    Math.floor(((page + 1) * indices.length) / total),
+  );
+  const entry = requiredItem(catalog, focus);
+  return (
+    <svg
+      className="wn"
+      width="100%"
+      height="100%"
+      viewBox="0 0 840 560"
+      // SVG needs an explicit group role to expose its interactive children.
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+      role="group"
+      textAnchor="middle"
+      aria-label={entry.title + " network"}
+    >
+      <desc>
+        Arrows read from the starting topic through the linking phrase to the
+        arrowhead. Select a link for its evidence. Colours and symbols are
+        illustrative.
+      </desc>
+      <g key={page} className="wn-stage">
+        <Vertex
+          id={focus}
+          entry={entry}
+          {...centre}
+          selected
+          inspect={inspect}
+        />
+        {visible.map((index, i) => {
+          const edge = edges[index]!;
+          const id = focus === edge.from ? edge.to : edge.from;
+          return (
+            <g key={index}>
+              <Link
+                focus={focus}
+                catalog={catalog}
+                i={i}
+                index={index}
+                count={visible.length}
+                showEdge={showEdge}
+              />
+              <Vertex
+                id={id}
+                entry={requiredItem(catalog, id)}
+                {...slot(i, visible.length)}
+                selected={false}
+                inspect={inspect}
+              />
+            </g>
+          );
+        })}
+      </g>
+      <g transform="translate(420 465)">
+        <text
+          y="6"
+          fill="#d0dfed"
+          fontSize="18"
+          fontWeight="600"
+          aria-live="polite"
+        >
+          {total > 1
+            ? `${start + 1}–${start + visible.length} of ${indices.length}`
+            : `${indices.length} ${indices.length === 1 ? "connection" : "connections"}`}
+        </text>
+        {total > 1 &&
+          [-1, 1].map((offset) => (
+            <g
+              key={offset}
+              className="wn-pager"
+              transform={`translate(${offset * 103} 0)`}
+              {...control(
+                offset === 1 ? "Next connections" : "Previous connections",
+                () => setPage((p) => (p + offset + total) % total),
+              )}
+            >
+              <rect
+                x="-32"
+                y="-28"
+                width="64"
+                height="56"
+                rx="22"
+                fill="#15283a"
+                stroke="#7186a4"
+              />
+              <path
+                d="M-11 0H11 M2-9L11 0L2 9"
+                stroke="#cdf7fa"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                transform={`scale(${offset} 1)`}
+              />
+            </g>
+          ))}
+        <text fill="#a8bdce" fontSize="15.5" y="52">
+          Select a link for evidence
+        </text>
+      </g>
+    </svg>
+  );
+}

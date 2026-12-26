@@ -1,4 +1,5 @@
 import type { StudyRoute } from "@repo/knowledge-base";
+import { sites } from "@repo/knowledge-base/sites";
 
 export type Study = Omit<StudyRoute, "quiz"> & {
   section: string;
@@ -8,6 +9,8 @@ export type Study = Omit<StudyRoute, "quiz"> & {
 export type View = "network" | "anatomy" | "mechanism";
 export type AtlasState = {
   journey?: string | undefined;
+  map?: "all" | "focus" | undefined;
+  site?: string | undefined;
   view: View;
   step: number;
   topic: string;
@@ -80,13 +83,26 @@ export function readState(
         ? "network"
         : journeyStep(step).view;
   const scene = Number(params.get("scene"));
-  const topic = params.get("topic") || "";
+  const input = params.get("topic") || "";
+  const topic = Object.hasOwn(catalog, input) ? input : "";
+  const focus = topic || study?.topics[step - 1];
+  const map = params.get("map");
+  const site = params.get("site");
   return {
     ...(study && { journey: study.id }),
     step,
     scene: [2, 3, 4].includes(scene) ? scene : defaultScene(step),
     view,
-    topic: Object.hasOwn(catalog, topic) ? topic : "",
+    topic,
+    ...(map === "all" && view === "network"
+      ? { map }
+      : map === "focus" && focus
+        ? { map }
+        : {}),
+    ...(site &&
+      focus &&
+      sites.some((s) => s.id === site && s.topics.includes(focus)) &&
+      map !== "all" && { site }),
     evidence: params.get("evidence") === "1",
   };
 }
@@ -104,6 +120,8 @@ export function linkState(state: AtlasState) {
   if (state.scene !== defaultScene(state.step))
     params.set("scene", String(state.scene));
   if (state.topic) params.set("topic", state.topic);
+  if (state.map) params.set("map", state.map);
+  if (state.site) params.set("site", state.site);
   if (state.evidence) params.set("evidence", "1");
   return params;
 }

@@ -9,7 +9,10 @@
   "type": "module",
   "exports": {
     ".": "./src/content.ts",
-    "./model": "./src/model.ts"
+    "./model": "./src/model.ts",
+    "./network": "./src/network.ts",
+    "./sites": "./src/sites.ts",
+    "./mechanisms": "./src/mechanisms.ts"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

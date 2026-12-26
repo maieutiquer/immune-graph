@@ -1,21 +1,43 @@
+import type { Entry } from "@repo/knowledge-base";
+import { edges } from "@repo/knowledge-base/network";
 import Detail from "@repo/visualisations/Detail";
 import Network from "@repo/visualisations/Network";
 import {
+  BookOpen,
+  ChevronDown,
   Dna,
   MapPin,
   Maximize,
   Minimize,
   Minus,
-  MousePointer2,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Scan,
   Waypoints,
 } from "lucide-react";
-import { type PointerEvent, useRef, useState } from "react";
+import {
+  lazy,
+  type PointerEvent,
+  type ReactNode,
+  Suspense,
+  useRef,
+  useState,
+} from "react";
 
 import { BookIcon } from "./AtlasBook";
+import { AtlasMap } from "./AtlasMap";
+import type { Visual } from "./explore";
+import type { Layout } from "./graph-layout.server";
 import type { AtlasState, View } from "./journey";
-import { diagramFrames, inspectedFrame, Playback } from "./Playback";
+import { diagramFrames, inspectedFrame, Playback, usePlaybackSettings } from "./Playback";
+import { NetworkGlyph, WebNetwork } from "./WebNetwork";
+
+const Sites = lazy(async () => ({ default: (await import("./Sites")).Sites }));
+const Mechanisms = lazy(async () => ({
+  default: (await import("./Mechanisms")).Mechanisms,
+}));
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -23,65 +45,149 @@ const modes = [
   ["mechanism", "Mechanism", Dna],
 ] as const;
 
-export function Canvas({
-  mascot,
-  quiz,
-  state,
-  change,
-  expanded,
-  toggle,
-}: {
+type CanvasProps = {
   mascot: boolean;
   quiz: boolean;
   state: AtlasState;
-  change: (next: Partial<AtlasState>) => void;
+  visual: Visual;
+  catalog: Record<string, Entry>;
+  layout: Layout;
+  focus: string;
+  highlight: string;
+  hover: (id: string) => void;
+  inspect: (id: string) => void;
+  showEdge: (index: number) => void;
+  switchView: (view: View) => void;
+  browse: () => void;
+  sources: () => void;
   expanded: boolean;
   toggle: () => void;
-}) {
-  const { scene, view, topic } = state;
+  children?: ReactNode;
+};
+
+export function Canvas(props: CanvasProps) {
+  const {
+    visual,
+    focus,
+    state,
+    expanded,
+    toggle,
+    mascot,
+    browse,
+    children,
+    catalog,
+  } = props;
+  const {paused,setPaused} = usePlaybackSettings();
+  const [play, setPlay] = useState(0);
+  const { scene, view } = state;
+  const site = visual.kind === "site" ? visual.place : undefined;
+  const mechanism = visual.kind === "mechanism" ? visual.mechanism : undefined;
+  const title =
+    view === "network"
+      ? visual.kind === "all"
+        ? "Back to journey"
+        : "Full network"
+      : view === "anatomy"
+        ? (site?.title ?? "Lymph node")
+        : (mechanism?.title ??
+          (scene === 2
+            ? "Antigen capture"
+            : scene === 3
+              ? "Peptide display"
+              : "Recognition"));
+  const lesson = visual.kind === "linked" || visual.kind === "detail";
+  const key = lesson ? view + scene : visual.kind + focus + site?.id;
+  const preview = !children && !expanded && visual.kind === "linked" && !focus;
   return (
-    <section className="canvas" aria-label="Interactive atlas">
+    <section
+      className="canvas"
+      aria-label="Interactive atlas"
+      data-paused={!lesson && paused}
+      data-rail={!!children}
+    >
       <div className="top-controls">
         <div className="switch box">
           {modes.map(([id, label, Icon]) => (
             <button
               key={id}
               aria-pressed={view === id}
-              onClick={() => change({ view: id })}
+              onClick={() => props.switchView(id)}
             >
               <Icon />
               {label}
             </button>
           ))}
         </div>
+      {preview ? (
+        <button className="atlas-preview" onClick={browse}>
+          <span className="specimens">
+            {["macrophage", "neutrophil", "nk", "dendritic"].map((id) => (
+              <svg
+                key={id}
+                aria-hidden="true"
+                width="38"
+                height="38"
+                viewBox="-58 -58 116 116"
+              >
+                <NetworkGlyph id={id} kind="Cell" />
+              </svg>
+            ))}
+          </span>
+          <span>
+            Explore{" "}
+            {Object.values(catalog).filter((e) => e.kind === "Cell").length}{" "}
+            cells · {edges.length} connections
+          </span>{" "}
+          <ChevronDown />
+        </button>
+      ) : (
+        <button className="place" title={title} onClick={browse}>
+          {view === "anatomy" ? (
+            <MapPin />
+          ) : view === "network" ? (
+            <Waypoints />
+          ) : (
+            <Dna />
+          )}
+          <span>{title}</span> <ChevronDown />
+        </button>
+        )}
+      </div>
+      {lesson ? (
+        <Playback key={key} frames={diagramFrames(view, scene)} inspecting={focus} selection={inspectedFrame(view, scene, focus)} quiz={props.quiz}>
+          <Stage {...props} play={play}/>
+        </Playback>
+      ) : (      <Stage key={key} {...props} play={play} />
+      )}
+      {!lesson && !props.quiz && <div className="playback box">
         <button
-          className="place"
+          onClick={() => setPaused(!paused)}
+          aria-label={paused ? "Play animation" : "Pause animation"}
+          title={paused ? "Play animation" : "Pause animation"}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
+        <button
+          title="Replay animation"
+          aria-label="Replay animation"
           onClick={() => {
-            if (expanded) toggle();
-            change({ topic: "location", view: "anatomy" });
+            setPaused(false);
+            setPlay((n) => n + 1);
           }}
         >
-          <MapPin />
-          Lymph node
+          <RotateCcw />
         </button>
-      </div>
-      <Playback
-        key={view + scene}
-        frames={diagramFrames(view, scene)}
-        inspecting={topic}
-        selection={inspectedFrame(view, scene, topic)}
-        quiz={quiz && !topic}
-      >
-        <Stage
-          step={scene}
-          view={view}
-          topic={topic}
-          inspect={(id) => {
-            if (expanded) toggle();
-            change({ topic: id });
-          }}
-        />
-      </Playback>
+      </div>}
+      {visual.kind !== "all" && (
+        <button
+          className="diagram-sources"
+          aria-label="Diagram sources"
+          onClick={props.sources}
+        >
+          <BookOpen />
+          <span>Diagram sources</span>
+        </button>
+      )}
       <button
         className="square box expand"
         title={expanded ? "Show journey" : "Expand canvas"}
@@ -91,22 +197,75 @@ export function Canvas({
         {expanded && mascot && <BookIcon size={28} />}
         {expanded ? <Minimize /> : <Maximize />}
       </button>
+      {children}
     </section>
   );
 }
 
-function Stage({
-  step,
-  view,
-  topic,
+function Illustration({
+  visual,
+  state,
+  catalog,
+  focus,
+  layout,
+  highlight,
+  hover,
   inspect,
-}: {
-  step: number;
-  view: View;
-  topic: string;
-  inspect: (id: string) => void;
-}) {
-  const [zoom, setZoom] = useState(100);
+  showEdge,
+}: CanvasProps) {
+  switch (visual.kind) {
+    case "all":
+      return <AtlasMap {...{ catalog, layout, highlight, hover, inspect }} />;
+    case "network":
+      return <WebNetwork {...{ catalog, focus, inspect, showEdge }} />;
+    case "site":
+      return <Sites {...{ catalog, focus, inspect }} site={visual.place} />;
+    case "mechanism":
+      return <Mechanisms {...{ catalog, focus, inspect }} />;
+    case "linked":
+      return <Network topic={focus} inspect={inspect} />;
+    case "detail": {
+      const anatomy = state.view === "anatomy";
+      const part =
+        state.scene === 2 ? "bcr" : state.scene === 3 ? "peptide" : "tcr";
+      const target = anatomy
+        ? focus === "priming"
+          ? "priming"
+          : focus === "tcell" || focus === "tcr"
+            ? "tcell"
+            : focus === "bcell" || focus === "bcr"
+              ? "bcell"
+              : "location"
+        : [
+              "capture",
+              "recognition",
+              "comparison",
+              "location",
+              "priming",
+            ].includes(focus)
+          ? part
+          : focus || part;
+      return (
+        <Detail
+          view={anatomy ? "anatomy" : "mechanism"}
+          step={state.scene}
+          inspect={inspect}
+          focus={target}
+        />
+      );
+    }
+  }
+}
+
+function Stage(props: CanvasProps & { play: number }) {
+  const { visual, focus, play } = props;
+  const overview = visual.kind === "all";
+  const automatic = !overview && (visual.kind !== "linked" || !!focus);
+  const [manualZoom, setZoom] = useState<number>();
+  const zoom =
+    manualZoom ?? (automatic ? (visual.kind === "detail" ? 103 : 110) : 100);
+  const max = overview ? 500 : 300;
+
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [ping, setPing] = useState<{
     x: number;
@@ -137,7 +296,8 @@ function Stage({
   return (
     <>
       <div
-        className={zoom > 100 ? "viewport zoomed" : "viewport"}
+        data-view={visual.kind}
+        className={(manualZoom ?? 100) > 100 ? "viewport zoomed" : "viewport"}
         onClickCapture={(e) => {
           if (
             !e.detail ||
@@ -157,7 +317,7 @@ function Stage({
           // Capturing a pointer also redirects its click. Only pan from the
           // background, leaving both controls and their artwork interactive.
           if (
-            zoom <= 100 ||
+            (manualZoom ?? 100) <= 100 ||
             !e.isPrimary ||
             e.button !== 0 ||
             (e.target as Element).closest("[role=button], [data-inspect]")
@@ -181,8 +341,10 @@ function Stage({
       >
         <div
           className="diagram"
+          data-topic={focus || undefined}
+          data-closeup={automatic && manualZoom === undefined}
           style={
-            zoom === 100
+            zoom === 100 || manualZoom === undefined
               ? undefined
               : {
                   translate: `${pan.x}px ${pan.y}px`,
@@ -190,11 +352,16 @@ function Stage({
                 }
           }
         >
-          {view === "network" ? (
-            <Network inspect={inspect} topic={topic} />
-          ) : (
-            <Detail view={view} step={step} inspect={inspect} />
-          )}
+          <Suspense
+            key={play}
+            fallback={
+              <span className="drawing-loading" aria-live="polite">
+                Loading illustration…
+              </span>
+            }
+          >
+            <Illustration {...props} />
+          </Suspense>
         </div>
         {ping && (
           <span
@@ -211,7 +378,7 @@ function Stage({
           title="Zoom out"
           aria-label="Zoom out"
           disabled={zoom <= 75}
-          onClick={() => scale(zoom - 25)}
+          onClick={() => scale(Math.ceil(zoom / 25) * 25 - 25)}
         >
           <Minus />
         </button>
@@ -221,8 +388,8 @@ function Stage({
         <button
           aria-label="Zoom in"
           title="Zoom in"
-          disabled={zoom >= 225}
-          onClick={() => scale(zoom + 25)}
+          disabled={zoom >= max}
+          onClick={() => scale(Math.min(max, Math.floor(zoom / 25) * 25 + 25))}
         >
           <Plus />
         </button>
@@ -234,12 +401,6 @@ function Stage({
           <Scan />
         </button>
       </div>
-      <span className="hint">
-        <MousePointer2 />
-        {zoom > 100
-          ? "Drag the background to pan"
-          : "Select an element to explore"}
-      </span>
     </>
   );
 }

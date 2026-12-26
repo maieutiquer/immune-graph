@@ -124,3 +124,30 @@ await test("suggested reading links across journeys only reference known topics"
     }
   }
 });
+
+await test("the network index and a selected site survive sharing without unrelated data", () => {
+  const canonical = (q: string) =>
+    linkState(readState(new URLSearchParams(q), entries, studies)).toString();
+  for (const q of [
+    "map=all",
+    "step=3&view=network&map=all",
+    "journey=organs&step=2&view=anatomy&site=node",
+    "view=anatomy&topic=bcell&map=focus&site=spleen&evidence=1",
+    "topic=tcell&map=focus",
+    "journey=organs&topic=macrophage&site=tissue",
+  ])
+    assert.equal(canonical(q + "&answer=2"), q);
+  for (const q of [
+    "site=skin",
+    "map=focus",
+    "map=__proto__",
+    "site=constructor",
+  ])
+    assert.equal(canonical(q), "");
+  assert.equal(canonical("view=mechanism&map=all"), "view=mechanism");
+  assert.equal(canonical("topic=bcell&site=airway"), "topic=bcell");
+  assert.equal(
+    canonical("topic=bcell&site=node&map=all"),
+    "topic=bcell&map=all",
+  );
+});

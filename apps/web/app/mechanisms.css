@@ -1,0 +1,213 @@
+.mech-target {
+  outline: none;
+  cursor: pointer;
+}
+.mech-beacon {
+  opacity: 0.19;
+}
+.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-beacon {
+  opacity: 1;
+}
+.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-label {
+  stroke-opacity: 1;
+  stroke-width: 2.5;
+  fill: #1b3148;
+}
+.mech-target:focus-visible .mech-label {
+  stroke: white;
+  stroke-width: 4;
+}
+.mech-target:is(:hover, :focus-visible, [aria-current]) .mech-dial {
+  filter: drop-shadow(0 0 4px currentColor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mech-target[aria-current] .mech-dial {
+    animation: mech-orbit 24s linear infinite;
+  }
+  .mech-target[aria-current] .mech-actor {
+    animation: mech-enlarge 0.5s ease-out;
+  }
+  .mech-flow {
+    animation: mech-track 1s linear infinite;
+  }
+  .mech-pulse {
+    animation: mech-brighten 2.8s ease-in-out infinite;
+  }
+  .mech-drift {
+    animation: mech-wander 5s ease-in-out infinite alternate;
+  }
+  .mech-signal {
+    animation: mech-emit 2.5s ease-in-out infinite;
+  }
+  .mech-signal:nth-child(2n) {
+    animation-delay: -1s;
+  }
+  .mech-signal:nth-child(3n) {
+    animation-delay: -1.7s;
+  }
+  .mech-break {
+    animation: mech-divide 4s ease-in-out infinite;
+  }
+  .mech-slide {
+    animation: mech-slide 3.2s ease-in-out infinite;
+  }
+  .mech-ingest {
+    animation: mech-ingest 4s ease-in-out infinite;
+  }
+  .mech-sweep {
+    animation: mech-sweep 4s ease-in-out infinite;
+  }
+  .mech-transit {
+    animation: mech-transit 4s ease-in-out infinite;
+  }
+  .mech-bind {
+    animation: mech-bind 3.6s ease-in-out infinite;
+  }
+  .mech-cilia {
+    animation: mech-cilia 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes mech-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mech-track {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+@keyframes mech-enlarge {
+  from {
+    transform: scale(0.74);
+  }
+}
+@keyframes mech-brighten {
+  50% {
+    opacity: 0.63;
+  }
+}
+@keyframes mech-wander {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes mech-emit {
+  0% {
+    transform: translateX(-22px);
+    opacity: 0.3;
+  }
+  25%,
+  67% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(18px);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-divide {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.3;
+  }
+  33%,
+  78% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-ingest {
+  0% {
+    transform: translateX(55px);
+    opacity: 0.3;
+  }
+  20% {
+    transform: translateX(45px);
+    opacity: 1;
+  }
+  55%,
+  80% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.85);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-slide {
+  0% {
+    transform: translateY(-45px);
+    opacity: 0.3;
+  }
+  30%,
+  55% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: translateY(45px);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-sweep {
+  0% {
+    transform: translateX(-49px);
+    opacity: 0.3;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(49px);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-transit {
+  0% {
+    transform: translateY(55px);
+    opacity: 0.3;
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-58px);
+    opacity: 0.3;
+  }
+}
+@keyframes mech-bind {
+  0% {
+    transform: translateY(-22px);
+    opacity: 0.3;
+  }
+  12% {
+    opacity: 1;
+  }
+  40%,
+  80% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.3;
+  }
+}
+@keyframes mech-cilia {
+  from {
+    transform: skewX(15deg);
+  }
+  to {
+    transform: skewX(-20deg);
+  }
+}

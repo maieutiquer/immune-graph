@@ -152,6 +152,8 @@ export function PlaybackSettings({ children }: { children: ReactNode }) {
   );
 }
 
+export function usePlaybackSettings() { return useContext(Settings)!; }
+
 export function Playback({
   frames = network,
   children,
@@ -171,7 +173,7 @@ export function Playback({
   quiz?: boolean;
   initial?: number;
 }) {
-  const settings = useContext(Settings)!;
+  const settings = usePlaybackSettings();
   const container = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(initial);
   const [cycle, setCycle] = useState(0);

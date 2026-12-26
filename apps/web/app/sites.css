@@ -1,0 +1,53 @@
+.site-key {
+  cursor: pointer;
+  outline: none;
+}
+.site-key:is(:hover, :focus-visible) rect {
+  fill: #28415c;
+  stroke: #f7fbff;
+  stroke-width: 3;
+  stroke-opacity: 1;
+}
+.site-key:is(:hover, :focus-visible) circle {
+  stroke: white;
+  stroke-width: 2;
+}
+.site-halo {
+  filter: drop-shadow(0 0 4px #46f2ce);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-stream {
+    animation: site-flow 3.2s linear infinite;
+  }
+  .site-halo {
+    animation: site-beacon 12s linear infinite;
+  }
+  .site-breathe {
+    animation: site-pulse 4s ease-in-out infinite;
+  }
+  .site-cilium {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: site-sweep 1.65s ease-in-out infinite;
+  }
+}
+@keyframes site-flow {
+  to {
+    stroke-dashoffset: -66;
+  }
+}
+@keyframes site-beacon {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes site-pulse {
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes site-sweep {
+  50% {
+    transform: rotate(-24deg);
+  }
+}
