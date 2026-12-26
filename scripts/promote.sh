@@ -221,7 +221,8 @@ if [[ "$actions" == update ]]; then
   echo "Switching traffic to $candidate. If verification fails, inspect live traffic and follow the release recovery guide." >> "$GITHUB_STEP_SUMMARY"
   apply_plan
   trap 'rm -rf "$TF_DATA_DIR"' EXIT
-  [[ "$(revision)" == "$candidate" ]] || exit 1
+  serving_revision=$(revision)
+  [[ "$serving_revision" == "$candidate" ]] || exit 1
 else
   candidate=$(revision)
 fi
