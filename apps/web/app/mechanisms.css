@@ -181,16 +181,16 @@
 /* The vesicle carries cargo inside the epithelium. It never leaves intact. */
 @keyframes mech-cross {
   0% {
-    transform: translateY(-17px);
-    opacity: 0;
+    transform: translateY(-13px);
+    opacity: 0.5;
   }
   20%,
   80% {
     opacity: 1;
   }
   100% {
-    transform: translateY(17px);
-    opacity: 0;
+    transform: translateY(13px);
+    opacity: 0.5;
   }
 }
 @keyframes mech-transit {

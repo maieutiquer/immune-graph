@@ -36,20 +36,34 @@ test("intestinal vesicles travel through a cell in opposite directions", async (
     const actor = page.locator(`.mech [data-focus="${topic}"]`);
     const vesicle = actor.locator(".mech-vesicle");
     await expect(vesicle).toHaveCSS("animation-name", "mech-cross");
-    await expect(vesicle).toHaveCSS(
-      "animation-direction",
-      topic === "pigr" ? "reverse" : "normal",
-    );
-    const withinCell = await actor.evaluate((node) => {
+    const frames = await actor.evaluate((node) => {
       const cell = node
         .querySelector("[data-transport-cell]")!
         .getBoundingClientRect();
-      const cargo = node
-        .querySelector(".mech-vesicle")!
-        .getBoundingClientRect();
-      return cargo.left > cell.left && cargo.right < cell.right;
+      const cargo = node.querySelector(".mech-vesicle")!;
+      const animation = cargo.getAnimations()[0]!;
+      animation.pause();
+      const duration = Number(animation.effect!.getComputedTiming().duration);
+      return [0, 0.25, 0.5, 0.75, 0.99].map((fraction) => {
+        animation.currentTime = fraction * duration;
+        const box = cargo.getBoundingClientRect();
+        return {
+          inside: box.left > cell.left && box.right < cell.right,
+          opacity: Number(getComputedStyle(cargo).opacity),
+          y: (box.y + box.height / 2 - cell.y) / cell.height,
+        };
+      });
     });
-    expect(withinCell, topic).toBe(true);
+    // Measure the rendered movement. The lumen is above the epithelium.
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.inside, topic).toBe(true);
+      expect(frame.opacity, topic).toBeGreaterThan(0);
+      const previous = frames[i - 1];
+      if (previous) {
+        if (topic === "pigr") expect(frame.y).toBeLessThan(previous.y);
+        else expect(frame.y).toBeGreaterThan(previous.y);
+      }
+    }
   }
 });
 
