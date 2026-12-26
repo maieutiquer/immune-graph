@@ -12,7 +12,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     "local",
     "Use the isolated Compose database",
   );
-  const email = `atlas-${randomUUID()}@example.org`;
+  let email = `atlas-${randomUUID()}@example.org`;
   const password = randomUUID();
   const newPassword = randomUUID();
 
@@ -138,6 +138,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     { otp: first, password: randomUUID() },
     400,
   );
+  await post("email-otp/verify-email", { otp: first, password }, 400);
   await post("sign-in/email", { password }, 403);
   await post("email-otp/send-verification-otp", { type: "sign-in" }, 400);
   assert.equal(code, undefined);
@@ -195,6 +196,46 @@ await test("verification and recovery codes are single use, and resetting revoke
     "SELECT 1 FROM session WHERE COALESCE(\"ipAddress\", '') <> ''",
   );
   assert.equal(tracked.rowCount, 0);
+
+  await t.test(
+    "mailbox recovery replaces an unverified signup credential",
+    async (t) => {
+      email = randomUUID() + "@example.org";
+      // Use independent quota buckets for this second browser scenario.
+      t.mock.method(
+        services,
+        "guard",
+        createAuthGuard(services.db, randomUUID(), "staging", true).guard,
+      );
+      await post("sign-up/email", { name: "Sam", password }, 200);
+      takeCode();
+      await post(
+        "sign-up/email",
+        { name: "Alex", password: newPassword },
+        200,
+        recoveryIP,
+      );
+      assert.equal(code, undefined);
+      await post("email-otp/request-password-reset", {}, 200, recoveryIP);
+      await post(
+        "email-otp/reset-password",
+        { otp: takeCode(), password: newPassword },
+        200,
+        recoveryIP,
+      );
+      await post("sign-in/email", { password }, 401);
+      assert.ok(
+        await signedIn(
+          await post(
+            "sign-in/email",
+            { password: newPassword },
+            200,
+            recoveryIP,
+          ),
+        ),
+      );
+    },
+  );
 
   await t.test(
     "a failed signup email and a duplicate signup look the same",
