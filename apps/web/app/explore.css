@@ -234,8 +234,7 @@ body:has(dialog[open]) .canvas .diagram *,
   }
   @keyframes approach {
     from {
-      opacity: 0.3;
-      scale: 0.77;
+      scale: 0.97;
     }
   }
   @keyframes locate {

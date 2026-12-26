@@ -172,7 +172,7 @@ function Label({
   inspect: DetailProps["inspect"];
 }) {
   const focus = useContext(Selection);
-  const selected = focus === id && (id !== "location" || text === "T–B border");
+  const selected = focus === id;
   return (
     <g
       className="ir-callout"
@@ -248,7 +248,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
           className="ir-zone"
           fill="url(#ir-t-halo)"
         />
-        <g {...artworkTarget("location", inspect)}>
+        <g {...artworkTarget("bcell", inspect)}>
           {(
             [
               [309, 182, 55, 43, -35],
@@ -324,7 +324,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
       ))}
       <Label
         inspect={inspect}
-        id="location"
+        id="bcell"
         phase={0}
         text="B-cell follicle"
         x={116}
@@ -357,7 +357,7 @@ function Anatomy({ inspect }: Pick<DetailProps, "inspect">) {
       />
       <Label
         inspect={inspect}
-        id="location"
+        id="node"
         text="Lymph node"
         x={420}
         y={522}

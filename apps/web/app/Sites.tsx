@@ -1061,6 +1061,7 @@ type Props = {
   site: (typeof sites)[number];
   catalog: Record<string, Entry>;
   inspect: (id: string) => void;
+  showRegion: (label: string, ids: string[]) => void;
 };
 
 function wrapLabel(label: string) {
@@ -1070,7 +1071,7 @@ function wrapLabel(label: string) {
     : [label];
 }
 
-export function Sites({ focus, site, catalog, inspect }: Props) {
+export function Sites({ focus, site, catalog, inspect, showRegion }: Props) {
   const prefix = useId();
   const fill = (id: string) => "url(#" + prefix + id + ")";
   const index = site.points.findIndex(([, , , ids]) => ids.includes(focus));
@@ -1109,6 +1110,8 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
       </g>
       {site.points.map(([label, x, y, ids], i) => {
         const id = ids[0]!;
+        const group = ids.length > 1;
+        const open = () => (group ? showRegion(label, ids) : inspect(id));
         const lines = wrapLabel(label);
         // Keep leader lines in vertical order on each side of the cutaway.
         const left = x < 420;
@@ -1126,14 +1129,21 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
             role="button"
             className="site-key"
             aria-current={selected || undefined}
-            aria-label={label === title ? title : label + " · Explore " + title}
+            aria-label={
+              group
+                ? label + " · " + ids.length + " topics"
+                : label === title
+                  ? title
+                  : label + " · Explore " + title
+            }
+            aria-haspopup={group ? "dialog" : undefined}
             tabIndex={0}
-            data-inspect={id}
-            onClick={() => inspect(id)}
+            data-inspect={group ? undefined : id}
+            onClick={open}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                inspect(id);
+                open();
               }
             }}
           >
@@ -1173,6 +1183,26 @@ export function Sites({ focus, site, catalog, inspect }: Props) {
               strokeWidth={selected ? 2 : 1.5}
               strokeOpacity={selected ? 0.9 : 0.5}
             />
+            {group && (
+              <g aria-hidden="true" fill={colour}>
+                <circle
+                  cx={bx + 60}
+                  cy={by - 31}
+                  r="13"
+                  fill="#152938"
+                  stroke={colour}
+                />
+                <text
+                  x={bx + 60}
+                  y={by - 26}
+                  fontSize="14"
+                  fontWeight="650"
+                  textAnchor="middle"
+                >
+                  {ids.length}
+                </text>
+              </g>
+            )}
             {lines.map((line, j) => (
               <text
                 key={line}

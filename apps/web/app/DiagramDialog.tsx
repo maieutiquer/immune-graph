@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { requiredItem } from "./catalog";
-import { Dialog } from "./Controls";
+import { Dialog, Topics } from "./Controls";
 import { diagramClaims, type Visual } from "./explore";
 
 type Catalog = Record<string, Entry>;
@@ -60,7 +60,12 @@ export function Sources({
   );
 }
 
-export type Sheet = "anatomy" | "mechanism" | "sources" | number;
+export type Sheet =
+  | "anatomy"
+  | "mechanism"
+  | "sources"
+  | number
+  | { label: string; ids: string[] };
 
 export function DiagramDialog({
   sheet,
@@ -86,6 +91,14 @@ export function DiagramDialog({
   mascot: boolean;
 }) {
   const [filter, setFilter] = useState("");
+  if (typeof sheet === "object") {
+    return (
+      <Dialog title={sheet.label} mascot={mascot} close={close}>
+        <p>Choose a topic shown in this region.</p>
+        <Topics catalog={catalog} ids={sheet.ids} select={inspect} />
+      </Dialog>
+    );
+  }
   if (typeof sheet === "number") {
     const edge = edges[sheet]!;
     return (
