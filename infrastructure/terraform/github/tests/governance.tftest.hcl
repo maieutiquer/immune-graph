@@ -80,6 +80,8 @@ run "preserve_release_controls" {
       github_repository.app.security_and_analysis[0].secret_scanning[0].status == "enabled" &&
       github_repository.app.security_and_analysis[0].secret_scanning_push_protection[0].status == "enabled" &&
       github_repository_ruleset.main.enforcement == "active" &&
+      length(github_repository_ruleset.main.bypass_actors) == 0 &&
+      github_repository_ruleset.main.rules[0].pull_request[0].required_review_thread_resolution &&
       github_repository_ruleset.main.rules[0].deletion &&
       github_repository_ruleset.main.rules[0].non_fast_forward &&
       github_repository_ruleset.main.rules[0].pull_request[0].required_approving_review_count == 0 &&
@@ -93,6 +95,8 @@ run "preserve_release_controls" {
     condition = (
       github_actions_repository_permissions.app.sha_pinning_required &&
       github_actions_repository_permissions.app.allowed_actions == "selected" &&
+      github_actions_repository_permissions.app.allowed_actions_config[0].github_owned_allowed &&
+      toset(github_actions_repository_permissions.app.allowed_actions_config[0].patterns_allowed) == toset(["pnpm/setup@*", "google-github-actions/auth@*"]) &&
       !github_actions_repository_permissions.app.allowed_actions_config[0].verified_allowed &&
       github_workflow_repository_permissions.app.default_workflow_permissions == "read" &&
       !github_workflow_repository_permissions.app.can_approve_pull_request_reviews &&

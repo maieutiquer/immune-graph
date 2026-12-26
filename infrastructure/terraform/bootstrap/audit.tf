@@ -26,12 +26,31 @@ locals {
   # method suffix so API version changes cannot hide them.
   identity_method = "(?i)(SetIamPolicy|storage[.]setIamPermissions|CreateServiceAccountKey|UploadServiceAccountKey|(Create|Update|Patch|Delete|Undelete)(Role|WorkloadIdentityPool(Provider)?))$"
   secret_method   = "[.]SecretManagerService[.]AccessSecretVersion$"
+  config_method   = "[.]((Add|Enable|Disable|Destroy|Undelete)SecretVersion|(Create|Update|Delete)(Sink|Exclusion))$"
+  service_method  = "[.](Create|Replace|Update|Delete)Service$"
+  # In manual deployments every service change should be reviewed.
+  deploy_exception = var.github_enabled ? "NOT protoPayload.authenticationInfo.principalEmail = \"${google_service_account.deploy[0].email}\"" : ""
   incident_filters = {
-    identity = <<-FILTER
+    configuration = <<-FILTER
+      log_id("cloudaudit.googleapis.com/activity")
+      ((protoPayload.serviceName = ("secretmanager.googleapis.com" OR "logging.googleapis.com")
+        AND protoPayload.methodName =~ "${local.config_method}")
+       OR (protoPayload.serviceName = "run.googleapis.com"
+        AND protoPayload.methodName =~ "${local.service_method}"
+        ${local.deploy_exception}))
+    FILTER
+    impersonation = <<-FILTER
+      log_id("cloudaudit.googleapis.com/data_access")
+      protoPayload.serviceName = "iamcredentials.googleapis.com"
+      protoPayload.methodName =~ "[.]Generate(Access|Id)Token$"
+      protoPayload.authenticationInfo.principalEmail =~ "@"
+      NOT protoPayload.authenticationInfo.principalEmail =~ "[.]gserviceaccount[.]com$"
+    FILTER
+    identity      = <<-FILTER
       log_id("cloudaudit.googleapis.com/activity")
       protoPayload.methodName =~ "${local.identity_method}"
     FILTER
-    secrets  = <<-FILTER
+    secrets       = <<-FILTER
       log_id("cloudaudit.googleapis.com/data_access")
       protoPayload.serviceName = "secretmanager.googleapis.com"
       protoPayload.methodName =~ "${local.secret_method}"
@@ -39,7 +58,7 @@ locals {
       NOT (protoPayload.authenticationInfo.principalEmail = "immune-routes-recovery@${var.project_id}.iam.gserviceaccount.com"
         AND protoPayload.resourceName =~ "/secrets/immune-routes-recovery-reader/versions/[^/]+$")
     FILTER
-    accounts = <<-FILTER
+    accounts      = <<-FILTER
       ${local.revision_filter}
       jsonPayload.event = ("auth_service_error" OR "email_delivery_error" OR "readiness_error" OR "auth_budget_exhausted" OR "auth_mail_exhausted" OR "auth_mail_reserve")
     FILTER

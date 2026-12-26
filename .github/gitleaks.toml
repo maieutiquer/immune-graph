@@ -27,3 +27,18 @@ regex = '''(?i)\bBETTER_AUTH_SECRET["']?\s*[:=]\s*["']?[0-9a-f]{64}\b'''
 id = "ir-hosted-auth"
 description = "Hosted session signing bundle"
 regex = '''"secret"\s*:\s*"[^"\r\n]{32,}"'''
+
+[[rules]]
+id = "ir-resend"
+description = "Resend mail API key"
+regex = '''\bre_[a-zA-Z0-9_-]{20,}'''
+
+[[rules]]
+id = "ir-neon"
+description = "Neon API key"
+regex = '''(?i)\b(?:neon_api_key["']?\s*[:=]\s*["']?|napi_)[a-z0-9_-]{20,}'''
+
+[[rules]]
+id = "ir-oauth"
+description = "Google OAuth client secret"
+regex = '''\bGOCSPX-[a-zA-Z0-9_-]{20,}'''

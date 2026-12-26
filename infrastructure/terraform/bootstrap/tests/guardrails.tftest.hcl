@@ -91,6 +91,7 @@ run "restricted_deployment" {
   }
   assert {
     condition = (
+      length(coalesce(google_iam_workload_identity_pool_provider.github[0].oidc[0].allowed_audiences, [])) == 0 &&
       google_iam_workload_identity_pool_provider.github[0].oidc[0].issuer_uri == "https://token.actions.githubusercontent.com" &&
       google_iam_workload_identity_pool_provider.github[0].attribute_mapping["attribute.repository_id"] == "assertion.repository_id" &&
       google_service_account_iam_member.github[0].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/immune-routes-github/attribute.repository_id/2002" &&
@@ -373,6 +374,11 @@ run "account_and_access_events" {
     override_during = plan
     values          = { name = "projects/atlas-example/serviceAccounts/runtime@example.org", email = "runtime@example.org" }
   }
+  override_resource {
+    target          = google_service_account.deploy[0]
+    override_during = plan
+    values          = { name = "projects/atlas-example/serviceAccounts/deploy@example.org", email = "deploy@example.org" }
+  }
   assert {
     condition = (
       toset(keys(google_project_iam_audit_config.access)) == toset(["secretmanager.googleapis.com", "sts.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com"]) &&
@@ -396,7 +402,16 @@ run "account_and_access_events" {
   }
   assert {
     condition = (
-      length(google_monitoring_alert_policy.incident) == 3 &&
+      alltrue([for method in ["AddSecretVersion", "DestroySecretVersion", "EnableSecretVersion", "UpdateSink", "DeleteExclusion"] :
+        can(regex(local.config_method, "service.${method}"))
+      ]) &&
+      !can(regex(local.config_method, "service.GetSecretVersion")) &&
+      can(regex(local.service_method, "google.cloud.run.v1.Services.ReplaceService")) &&
+      can(regex(local.service_method, "google.cloud.run.v2.Services.UpdateService")) &&
+      !can(regex(local.service_method, "google.cloud.run.v2.Services.GetService")) &&
+      length(google_monitoring_alert_policy.incident) == 5 &&
+      strcontains(google_monitoring_alert_policy.incident["configuration"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail = \"deploy@example.org\"") &&
+      strcontains(google_monitoring_alert_policy.incident["impersonation"].conditions[0].condition_matched_log[0].filter, "Generate(Access|Id)Token") &&
       strcontains(google_monitoring_alert_policy.incident["accounts"].conditions[0].condition_matched_log[0].filter, "auth_mail_reserve") &&
       strcontains(google_monitoring_alert_policy.incident["identity"].conditions[0].condition_matched_log[0].filter, "CreateServiceAccountKey") &&
       strcontains(google_monitoring_alert_policy.incident["secrets"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail = \"runtime@example.org\"")

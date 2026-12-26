@@ -8,4 +8,4 @@ This project maintains the current deployment and main branch. The maintainer ve
 
 ## Checking for exposed credentials
 
-Run `bash scripts/check-secrets.sh` after staging changes. CI runs the same pinned offline Gitleaks scan of the Git index. It checks default patterns plus recovery identities, hosted database URLs, registrar keys and session secrets. An untracked file or a credential removed before the final snapshot is outside this check. Keep push protection enabled. Revoke a leaked credential immediately, even after removing the file.
+Run `bash scripts/check-secrets.sh` after staging changes. CI runs the same pinned offline Gitleaks scan of the Git index. It checks default patterns plus recovery identities, hosted database URLs, registrar keys, session secrets, Resend and Neon keys, and Google OAuth client secrets. An untracked file or a credential removed before the final snapshot is outside this check. Keep push protection enabled. Revoke a leaked credential immediately, even after removing the file.
