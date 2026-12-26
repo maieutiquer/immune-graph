@@ -6,6 +6,10 @@
 4. **Roll out in order.** Use the direct owner connection only for the reviewed operator migration. Verify the running app before switching traffic. Update the [recovery tools](../../../scripts/recovery/README.md) and verify both backups. Roll back application traffic only to a compatible version. Rolling back traffic leaves the upgraded database in place.
 5. **Contract separately.** First deploy code that no longer uses the old shape. Remove columns or grants in a subsequent release only after every supported rollback target has stopped depending on them. When extending the synthetic fixture, add new seed rows first. Require those rows in verification only once every supported base fixture seeds them.
 
+## New runtime grants
+
+Readiness and migration checks reject runtime privileges on public tables and views outside the table policy, including column grants and access through PUBLIC. Renaming a table keeps its grants. Explicitly review and revoke obsolete access in the migration. For a new relation, first ship recognition of the planned grant to every supported rollback version before granting access. Run the upgrade and rollback rehearsal against the actual rollback target.
+
 ## Runtime timeouts
 
 **Migrate before deploying the image.** A merge to main starts staging deployment automatically. Record the prior role defaults, verify a fresh backup and run the reviewed owner migration from the candidate commit before merging. Start with staging. Use the same reviewed migration in production before its deployment, even when the schema is unchanged.
