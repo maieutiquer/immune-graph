@@ -10,6 +10,7 @@ function bound(n: number, max: number) {
 // Work in CSS pixels relative to the centre of the viewport. Keep the point
 // beneath the fingers fixed when the distance between them changes.
 export function useDiagramZoom(initial: number, max: number) {
+  const diagram = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState<Camera>();
   const zoom = camera?.zoom ?? initial;
@@ -19,9 +20,22 @@ export function useDiagramZoom(initial: number, max: number) {
   }
   useEffect(() => {
     const box = viewport.current!;
+    const art = diagram.current!;
+    const observer = new ResizeObserver(() => {
+      const { offsetWidth, offsetHeight } = art;
+      setCamera((prev) => {
+        if (!prev) return prev;
+        const excess = Math.max(0, prev.zoom - 100) / 200;
+        const x = bound(prev.x, offsetWidth * excess);
+        const y = bound(prev.y, offsetHeight * excess);
+        return x === prev.x && y === prev.y ? prev : { ...prev, x, y };
+      });
+    });
+    observer.observe(art);
     const origin = { x: 0, y: 0, zoom: initial, gesture: false };
     function transform(from: Point, to: Point, factor: number) {
       const { width, height, left, top } = box.getBoundingClientRect();
+      const { offsetWidth, offsetHeight } = art;
       const cx = left + width / 2,
         cy = top + height / 2;
       setCamera((prev) => {
@@ -32,8 +46,14 @@ export function useDiagramZoom(initial: number, max: number) {
         return {
           zoom,
           gesture: true,
-          x: bound(to.x - cx - (from.x - cx - old.x) * ratio, width * excess),
-          y: bound(to.y - cy - (from.y - cy - old.y) * ratio, height * excess),
+          x: bound(
+            to.x - cx - (from.x - cx - old.x) * ratio,
+            offsetWidth * excess,
+          ),
+          y: bound(
+            to.y - cy - (from.y - cy - old.y) * ratio,
+            offsetHeight * excess,
+          ),
         };
       });
     }
@@ -83,6 +103,7 @@ export function useDiagramZoom(initial: number, max: number) {
     box.addEventListener("touchend", reset);
     box.addEventListener("touchcancel", reset);
     return () => {
+      observer.disconnect();
       box.removeEventListener("wheel", wheel);
       box.removeEventListener("touchstart", reset);
       box.removeEventListener("touchmove", move);
@@ -91,14 +112,14 @@ export function useDiagramZoom(initial: number, max: number) {
     };
   }, [initial, max]);
   function pan(x: number, y: number) {
-    const box = viewport.current!;
+    const art = diagram.current!;
     const excess = Math.max(0, zoom - 100) / 200;
     setCamera({
       zoom,
       gesture: true,
-      x: bound(x, box.clientWidth * excess),
-      y: bound(y, box.clientHeight * excess),
+      x: bound(x, art.offsetWidth * excess),
+      y: bound(y, art.offsetHeight * excess),
     });
   }
-  return { viewport, camera, zoom: Math.round(zoom), scale, pan };
+  return { viewport, diagram, camera, zoom: Math.round(zoom), scale, pan };
 }
