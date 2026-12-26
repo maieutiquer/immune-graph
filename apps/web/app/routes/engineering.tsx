@@ -50,6 +50,20 @@ export default function Engineering() {
         reuses the loaded catalog during navigation. This costs more on first
         load but keeps switching topics independent of another catalog request.
       </p>
+      <h2>Keep a connection visible when the reader moves</h2>
+      <p>
+        The original map showed up to four connections at once. Selecting
+        Phagocytosis from <a href="/?journey=complement&step=4">C3b</a> opened
+        the first group of connections and hid C3b in the second. The browser
+        could go back, but the drawing had lost the link the reader was
+        studying.
+      </p>
+      <p>
+        The map now keeps the previous topic in view. Follow a link in either
+        direction and the arrow still reads the way the evidence supports. The
+        path stays in this tab. The shared URL carries the lesson return point
+        so a classmate can explore a different path.
+      </p>
       <h2>Trace a drawing back to a source</h2>
       <p>
         A change to a label can change a scientific claim. The{" "}

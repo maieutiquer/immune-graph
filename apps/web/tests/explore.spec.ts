@@ -359,3 +359,31 @@ test("playback follows the selected speed across Explore diagrams", async ({
   await canvas.getByRole("button", { name: "Pause diagram" }).click();
   await expect(dial).toHaveCSS("animation-play-state", "paused");
 });
+
+test("the complete neighbourhood is searchable on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?topic=bcell&map=focus");
+  const direct = edges.filter(
+    (edge) => edge.from === "bcell" || edge.to === "bcell",
+  );
+  await expect(page.locator(".wn-link")).toHaveCount(6);
+  const list = page.getByRole("button", {
+    name: "6 of " + direct.length + " · See all connections",
+  });
+  await expect(list).toBeInViewport({ ratio: 1 });
+  await list.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "B cell connections" });
+  const rows = dialog.locator(".index-items button");
+  await expect(rows).toHaveCount(direct.length);
+  const input = dialog.getByRole("searchbox");
+  await input.fill("not-a-topic");
+  await expect(dialog.getByText("No matching connections.")).toBeVisible();
+  await input.fill("SCID");
+  await expect(rows).toHaveCount(1);
+  await rows.first().press("Enter");
+  await expect(page.locator('.wn [data-focus="scid"]')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});

@@ -21,6 +21,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "receptor-editing",
+      hints: [
+        "A regulatory T cell can restrain a response. What would change the target that the B-cell receptor binds?",
+        "Deletion removes a developing T cell. Which mechanism leaves the B cell with a different specificity?",
+        null,
+      ],
+      summary:
+        "Self-reactive cells can be removed or restrained. In a mouse model, some immature B cells changed specificity by rearranging receptor genes again.",
+      feedbackClaims: ["C-300", "C-303"],
+      next: "transplantation",
     },
   },
   {
@@ -42,6 +51,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "efferocytosis",
+      hints: [
+        null,
+        "Entry brings a neutrophil to the site. What happens to a dying neutrophil as inflammation subsides?",
+        "A macrophage can release signals after clearance. Which choice describes the act of clearing a dying cell?",
+      ],
+      summary:
+        "Apoptosis helps macrophages recognise neutrophils for clearance. After engulfing them, macrophages can increase the signals that dampen inflammation.",
+      feedbackClaims: ["C-306", "C-308"],
+      next: "development",
     },
   },
   {
@@ -66,6 +84,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "type-iii",
+      hints: [
+        "IgE triggering mast cells is a type I mechanism. What can accumulate in tissue in a type III reaction?",
+        null,
+        "Direct injury by T cells fits type IV. What can trigger type III inflammation after settling in tissue?",
+      ],
+      summary:
+        "Compare the triggers. Type I involves IgE, cytotoxic type II involves antibodies on cells, type III involves deposited complexes and type IV involves T cells.",
+      feedbackClaims: ["C-309", "C-312", "C-314"],
+      next: "innate-signals",
     },
   },
   {
@@ -90,6 +117,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "scid",
+      hints: [
+        "Think about the missing cell population in severe combined immunodeficiency. Which cells normally help B cells respond?",
+        "Defects in B cells can reduce antibody production. What support might those cells lack in severe combined immunodeficiency?",
+        null,
+      ],
+      summary:
+        "Counting B cells tells only part of the story. Their function can suffer when severe T-cell defects disrupt cooperation.",
+      feedbackClaims: ["C-316"],
+      next: "helpers",
     },
   },
   {
@@ -112,6 +148,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "indirect-recognition",
+      hints: [
+        null,
+        "Seeing donor MHC on a donor cell is direct recognition. Whose cell displays the peptide in the indirect pathway?",
+        "An antibody binding a graft vessel can trigger hyperacute rejection. Which choice describes presentation to a T cell?",
+      ],
+      summary:
+        "Recipient T cells can recognise donor MHC on a donor cell or a donor-derived peptide displayed on the recipient’s own MHC.",
+      feedbackClaims: ["C-320", "C-322"],
+      next: "unconventional",
     },
   },
   {
@@ -134,6 +179,15 @@ export const regulationRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "pd-l1",
+      hints: [
+        "Follow the signal to the cell bearing PD-1. What effect might it have on that cell’s ability to attack?",
+        null,
+        "The interaction changes how the T cell responds to a target. Which choice describes a change in killing activity?",
+      ],
+      summary:
+        "Tumours can evade detection or hinder an immune response. Engaging PD-1 can inhibit a T cell even when the target is present.",
+      feedbackClaims: ["C-325"],
+      next: "antibody-partners",
     },
   },
 ];

@@ -47,6 +47,23 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         answer history. Shared links can reveal what you are studying. Only
         share views you are comfortable disclosing.
       </p>
+      <h2>Optional learning progress</h2>
+      <p>
+        Saving progress is off by default and separate from usage sharing. When
+        enabled, we remember the topics and revisions you read, your latest
+        journey, your position in each journey and which journeys you finish.
+        Quiz choices are never included. Progress can reveal what you study.
+      </p>
+      <p>
+        Guest progress stays in this browser’s local storage and is visible to
+        other guests using it. Signing in does not import it. Signed-in readers
+        can separately request account sync in Neon across devices. In{" "}
+        <a href="/guide">Study guide</a>, choose Stop and clear progress to
+        erase the current guest or account history. Clear site data to remove
+        guest progress if you cannot use the setting. Account progress remains
+        until you clear it or delete the account, subject to the backup periods
+        below.
+      </p>
       <h2>Optional accounts</h2>
       <p>
         To provide the account you request, we store your name, email, sign-in
@@ -66,7 +83,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         record in Neon includes the atlas view to return to, even if you have
         not bookmarked it.
       </p>
-      <h2 id="storage">Cookies and browser storage</h2>
+      <h2>Cookies and browser storage</h2>
       <p>
         Immune Routes uses the following storage for features you request.
         Clearing site data can sign you out and reset preferences.
@@ -91,7 +108,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           withdraws it.
         </dd>
       </dl>
-      <Card className="my-6 p-5">
+      <Card id="storage" className="my-6 p-5">
         <strong className="mb-2 text-primary">Optional analytics</strong>
         {setting ?? (
           <p>

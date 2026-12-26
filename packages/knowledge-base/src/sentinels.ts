@@ -12,6 +12,15 @@ export const sentinelRoutes: StudyRoute[] = [
       options: ["A peptide on MHC II", "A peptide on MHC I", "A free peptide"],
       answer: 1,
       topic: "cdc1",
+      hints: [
+        "MHC II can display peptides to conventional CD4 T cells. Which T-cell type is in this example?",
+        null,
+        "The peptide needs a display molecule on the dendritic cell. Which one goes with CD8?",
+      ],
+      summary:
+        "Plasmacytoid dendritic cells can signal through interferons. Other dendritic cells can show peptides to T cells, as cDC1s do with external material in mice.",
+      feedbackClaims: ["C-400"],
+      next: "presentation",
     },
   },
   {
@@ -25,6 +34,15 @@ export const sentinelRoutes: StudyRoute[] = [
       options: ["IL-4", "Interferon gamma", "IL-33"],
       answer: 0,
       topic: "basophil-help",
+      hints: [
+        null,
+        "Some ILC1s can release interferon gamma. In the skin study, which signal came from basophils?",
+        "Epithelial IL-33 can activate ILC2s in the airways. Think about the cells supplying the signal in the mouse skin study.",
+      ],
+      summary:
+        "An ILC2 can respond to different neighbours. Compare the epithelial signal in the airways with basophil help in the mouse skin model.",
+      feedbackClaims: ["C-404", "C-405"],
+      next: "inflammation",
     },
   },
 ];

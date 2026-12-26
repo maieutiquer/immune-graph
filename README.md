@@ -22,6 +22,16 @@ Try the [engineering case study](https://www.immuneroutes.org/engineering) or br
 
 [JSON-LD](./apps/web/app/discovery.ts) describes the website, lessons, study guide and visible evidence sources using the same catalog as the atlas. Journey IDs determine the canonical URL. Search terms, account state and personal profiles stay out of structured data. Project links use [fixed server-side destinations](./apps/web/app/routes/repository.ts) to keep account handles out of page markup. The external repository and its history remain public.
 
+### Following a connection
+
+The original four-link pages could hide the topic a reader just left. On the focused network the previous topic and its connecting phrase now stay visible. The drawing shows up to six neighbours. Open the count for the complete list. **Lesson links** emphasises nearby topics from the active journey. The [selection rule](./apps/web/app/neighbourhood.ts) uses only existing edges, in their published direction. [Graph tests](./apps/web/tests/neighbourhood.test.ts) exercise both directions of every link. A [browser test](./apps/web/tests/learning.spec.ts) retraces two hops and then resumes the original step.
+
+### Returning to a lesson
+
+In **Journeys** or the study guide, guests can opt into device storage. Signed-in learners can opt into account sync. Each store has its own reset and neither imports the other. Opening a shared link can mark a topic visited. Advancing a lesson updates its checkpoint separately from the manual bookmark. A learner can mark a journey finished after a correct response. Completion records no answer or score. The current attempt stays in memory during a topic detour.
+
+**Library** filters unvisited topics and new or updated material. To publish a learning change, increment [catalogVersion](./apps/web/app/progress.ts) once for the release and record the affected topic IDs in [revisions](./apps/web/app/learning.ts). Set `introduced` and `revised` to that version for new topics. For revisions keep the original introduction version (1 for the initial catalog), advance `revised` and add a short note explaining the change. Formatting and software-only releases leave these versions alone. A first visit establishes the baseline without marking the entire catalog new.
+
 ## Engineering highlights
 
 | Design decision | What you can verify |

@@ -230,3 +230,22 @@ test("keyboard links from a topic bring the requested diagram into view", async 
     await expect(page.locator(".diagram")).toBeInViewport();
   }
 });
+
+test("the complete guiding question precedes the phone diagram", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () =>
+    page.goto("/?journey=complement&step=4"),
+  );
+  const intro = page.locator(".mobile-intro");
+  await expect(intro).toContainText(
+    "tag bacteria, call for help and damage membranes?",
+  );
+  await expect(intro).toBeInViewport({ ratio: 1 });
+  expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.locator('.wn-stage [data-inspect="phagocytosis"]').press("Enter");
+  await expect(intro).toContainText("Exploring from Complement");
+  await expect(intro).toContainText("Phagocytosis");
+});

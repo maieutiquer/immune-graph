@@ -7,10 +7,10 @@ import {
   useId,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 
 import { requiredItem } from "./catalog";
+import { maxNeighbours, type Neighbours } from "./neighbourhood";
 
 type Palette = readonly [string, string, string];
 const lagoon = ["#65f7de", "#179b9d", "#083c60"] as const;
@@ -442,6 +442,8 @@ export function NetworkGlyph({ id, kind }: { id: string; kind: string }) {
 }
 
 type NetworkProps = {
+  links: Neighbours;
+  highlightLesson: boolean;
   focus: string;
   catalog: Record<string, Entry>;
   inspect: (id: string) => void;
@@ -489,15 +491,24 @@ function wrap(text: string, limit: number) {
   return result;
 }
 
-const centre = { x: 420, y: 226 };
-// Leave room in the central lane for labels, and keep page controls out of
-// the spokes. Rebalance the final page instead of leaving empty quadrants.
+const centre = { x: 420, y: 244 };
+// Keep the incoming relationship in the same slot for dense topics.
+// Leave room for two lines of topic text below each neighbouring glyph.
 function slot(i: number, count: number) {
-  const middle = count < 3 || (count === 3 && i === 1);
-  return { x: i % 2 === 0 ? 124 : 716, y: middle ? 218 : i < 2 ? 100 : 339 };
+  const x = i % 2 === 0 ? 124 : 716;
+  if (count < 3) return { x, y: 244 };
+  if (count === 3 && i === 1) return { x, y: 244 };
+  if (count < 5 || (count === 5 && i % 2)) return { x, y: i < 2 ? 124 : 363 };
+  return { x, y: i < 2 ? 260 : i < 4 ? 93 : 428 };
+}
+
+type Emphasis = "Previous" | "Lesson" | undefined;
+function accent(emphasis: Emphasis) {
+  return emphasis === "Previous" ? "#ffce87" : "#62efe2";
 }
 
 function Link({
+  emphasis,
   i,
   count,
   index,
@@ -505,6 +516,7 @@ function Link({
   catalog,
   showEdge,
 }: Pick<NetworkProps, "focus" | "catalog" | "showEdge"> & {
+  emphasis: Emphasis;
   i: number;
   count: number;
   index: number;
@@ -525,7 +537,7 @@ function Link({
   // for the arrowhead even on horizontal links.
   const position = (length + 89 - 59) / (length * 2);
   const angle = (Math.atan2(dy, dx) * 180) / Math.PI + (outgoing ? 0 : 180);
-  const color = outgoing ? "#79efda" : "#c7afff";
+  const color = emphasis ? accent(emphasis) : outgoing ? "#79efda" : "#c7afff";
   const lines = wrap(edge.label, 12);
   const half = lines.length === 1 ? 20 : lines.length === 2 ? 27 : 37;
   const name =
@@ -548,9 +560,9 @@ function Link({
       <path
         d={line}
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth={emphasis ? 4 : 2}
         fill="none"
-        strokeOpacity=".72"
+        strokeOpacity={emphasis ? 1 : 0.72}
       />
       <path
         d={line}
@@ -578,7 +590,8 @@ function Link({
           rx="15"
           fill="#122338"
           stroke="currentColor"
-          strokeOpacity=".55"
+          strokeWidth={emphasis ? 2 : 1}
+          strokeOpacity={emphasis ? 1 : 0.55}
         />
         <text fill="currentColor" fontWeight="600" fontSize="16">
           {lines.map((l, n) => (
@@ -600,6 +613,7 @@ function Link({
 }
 
 function Vertex({
+  emphasis,
   id,
   entry,
   x,
@@ -607,6 +621,7 @@ function Vertex({
   selected,
   inspect,
 }: {
+  emphasis?: Emphasis;
   id: string;
   entry: Entry;
   x: number;
@@ -614,12 +629,13 @@ function Vertex({
   selected: boolean;
   inspect: (id: string) => void;
 }) {
-  const r = selected ? 77 : 49;
+  const r = selected ? 77 : 42;
   const color = palette(id, entry.kind)[0];
   const label = shortTitles[id] ?? entry.title;
   const lines = wrap(label, 16);
   const accessible =
-    label === entry.title ? label : label + " · " + entry.title;
+    (emphasis ? emphasis + " " : "") +
+    (label === entry.title ? label : label + " · " + entry.title);
   return (
     <g
       transform={`translate(${x} ${y})`}
@@ -627,6 +643,7 @@ function Vertex({
       className="wn-node"
       data-inspect={id}
       aria-description={entry.kind}
+      data-emphasis={emphasis}
       {...control(accessible, () => inspect(id))}
       aria-current={selected ? "true" : undefined}
       data-focus={selected ? id : undefined}
@@ -656,6 +673,22 @@ function Vertex({
           <NetworkGlyph id={id} kind={entry.kind} />
         </g>
       </g>
+      {emphasis && (
+        <g transform="translate(0 -45)">
+          <rect
+            x="-47"
+            y="-13"
+            width="94"
+            height="26"
+            rx="13"
+            fill="#102037"
+            stroke={accent(emphasis)}
+          />
+          <text y="5" fill={accent(emphasis)} fontSize="16" fontWeight="700">
+            {emphasis}
+          </text>
+        </g>
+      )}
       <text
         fontSize={selected ? 24 : 20}
         fontWeight="700"
@@ -665,7 +698,7 @@ function Vertex({
           <tspan
             key={n}
             x="0"
-            y={r + 44 + n * (selected ? 26 : 23)}
+            y={selected ? 121 + n * 26 : 73 + n * 22}
             textLength={l.length > 14 ? (selected ? 200 : 156) : undefined}
             lengthAdjust="spacingAndGlyphs"
           >
@@ -777,21 +810,15 @@ export function useNetworkTransition(
   };
 }
 
-export function WebNetwork(props: NetworkProps) {
-  return <Neighbourhood key={props.focus} {...props} />;
-}
-
-function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
-  const [page, setPage] = useState(0);
-  const indices = edges.flatMap(({ from, to }, i) =>
-    from === focus || to === focus ? [i] : [],
-  );
-  const total = Math.ceil(indices.length / 4);
-  const start = Math.floor((page * indices.length) / total);
-  const visible = indices.slice(
-    start,
-    Math.floor(((page + 1) * indices.length) / total),
-  );
+export function WebNetwork({
+  focus,
+  catalog,
+  inspect,
+  showEdge,
+  links,
+  highlightLesson,
+}: NetworkProps) {
+  const visible = links.slice(0, maxNeighbours);
   const entry = requiredItem(catalog, focus);
   return (
     <svg
@@ -810,7 +837,7 @@ function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
         arrowhead. Select a link for its evidence. Colours and symbols are
         illustrative.
       </desc>
-      <g key={page} className="wn-stage">
+      <g className="wn-stage">
         <Vertex
           id={focus}
           entry={entry}
@@ -819,12 +846,16 @@ function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
           inspect={inspect}
         />
         <g className="wn-connections">
-          {visible.map((index, i) => {
-            const edge = edges[index]!;
-            const id = focus === edge.from ? edge.to : edge.from;
+          {visible.map(({ index, id, previous, lesson }, i) => {
+            const emphasis = previous
+              ? "Previous"
+              : highlightLesson && lesson && i < (visible[0]?.previous ? 3 : 2)
+                ? "Lesson"
+                : undefined;
             return (
               <g key={index}>
                 <Link
+                  emphasis={emphasis}
                   focus={focus}
                   catalog={catalog}
                   i={i}
@@ -833,6 +864,7 @@ function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
                   showEdge={showEdge}
                 />
                 <Vertex
+                  emphasis={emphasis}
                   id={id}
                   entry={requiredItem(catalog, id)}
                   {...slot(i, visible.length)}
@@ -843,53 +875,6 @@ function Neighbourhood({ focus, catalog, inspect, showEdge }: NetworkProps) {
             );
           })}
         </g>
-      </g>
-      <g transform="translate(420 465)">
-        <text
-          y="6"
-          fill="#d0dfed"
-          fontSize="18"
-          fontWeight="600"
-          aria-live="polite"
-        >
-          {total > 1
-            ? `${start + 1}–${start + visible.length} of ${indices.length}`
-            : `${indices.length} ${indices.length === 1 ? "connection" : "connections"}`}
-        </text>
-        {total > 1 &&
-          [-1, 1].map((offset) => (
-            <g
-              key={offset}
-              className="wn-pager"
-              transform={`translate(${offset * 103} 0)`}
-              {...control(
-                offset === 1 ? "Next connections" : "Previous connections",
-                () => setPage((p) => (p + offset + total) % total),
-              )}
-            >
-              <rect
-                x="-32"
-                y="-28"
-                width="64"
-                height="56"
-                rx="22"
-                fill="#15283a"
-                stroke="#7186a4"
-              />
-              <path
-                d="M-11 0H11 M2-9L11 0L2 9"
-                stroke="#cdf7fa"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-                transform={`scale(${offset} 1)`}
-              />
-            </g>
-          ))}
-        <text fill="#a8bdce" fontSize="15.5" y="52">
-          Select a link for evidence
-        </text>
       </g>
     </svg>
   );

@@ -16,7 +16,13 @@ function words(item: RecordItem) {
     case "Topics":
       return [item.description, item.kind, ...item.aliases];
     case "Quizzes":
-      return [item.prompt, ...item.options, item.explanation];
+      return [
+        item.prompt,
+        ...item.options,
+        item.explanation,
+        ...item.hints,
+        item.summary,
+      ];
     case "Connections":
       return [item.from, item.to];
     case "Illustrations":

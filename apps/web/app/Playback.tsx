@@ -290,7 +290,7 @@ export function Playback({
             <div className="cue">
               {frame.title}
               <span>
-                {phase + 1} / {frames.length}
+                Frame {phase + 1} / {frames.length}
               </span>
             </div>
             <div aria-live={playing ? "off" : "polite"}>{frame.caption}</div>

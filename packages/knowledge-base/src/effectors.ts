@@ -16,6 +16,15 @@ export const effectorRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "adcc",
+      hints: [
+        "The Fab tips bind antigen on the target. Which region of IgG remains available to the NK cell?",
+        null,
+        "CD16 engages the antibody coating the target. Which part of that antibody faces the NK cell?",
+      ],
+      summary:
+        "IgG can engage receptors on different cells. A phagocyte can take up a coated bacterium, while an NK cell can kill a coated target cell.",
+      feedbackClaims: ["C-540", "C-542"],
+      next: "complement",
     },
   },
   {
@@ -29,6 +38,15 @@ export const effectorRoutes: StudyRoute[] = [
       options: ["CD55", "C9", "CD59"],
       answer: 0,
       topic: "cd55",
+      hints: [
+        null,
+        "C9 participates in the membrane pore. Which protein separates the components of a C3 convertase?",
+        "CD59 can block pore formation. Look for a regulator that acts earlier, on the enzyme that splits C3.",
+      ],
+      summary:
+        "Host cells can limit complement at several points, from reducing C3 convertase activity to blocking a membrane pore.",
+      feedbackClaims: ["C-121"],
+      next: "immunodeficiency",
     },
   },
 ];

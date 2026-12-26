@@ -26,9 +26,14 @@ export const user = pgTable(
     createdAt: created(),
     updatedAt: created(),
     savedPlace: text(),
+    studyProgress: text(),
     commentary: boolean().default(true).notNull(),
   },
   (t) => [
+    check(
+      "user_progress_length",
+      sql`octet_length(${t.studyProgress}) <= 32768`,
+    ),
     check("user_saved_place_length", sql`char_length(${t.savedPlace}) <= 512`),
   ],
 );

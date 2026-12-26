@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { BookIcon } from "./AtlasBook";
 import { requiredItem } from "./catalog";
 import { type AtlasState, linkState } from "./journey";
+import { discovery, revisions } from "./learning";
+import type { Progress } from "./progress";
 
 const captions: Record<string, string> = {
   bcell: "Captures the protein",
@@ -147,16 +149,19 @@ export function Dialog({
 export function Topics({
   catalog,
   ids,
+  progress = null,
   select,
 }: {
   catalog: Record<string, Entry>;
   ids: readonly string[];
+  progress?: Progress | null;
   select: (id: string) => void;
 }) {
   return (
     <div className="topics grid gap-2">
       {ids.map((id) => {
         const entry = requiredItem(catalog, id);
+        const status = discovery(id, progress);
         return (
           <Button variant="row" key={id} onClick={() => select(id)}>
             {hasArtwork(id) ? (
@@ -170,6 +175,12 @@ export function Topics({
               </b>
               <small className="block text-caption text-muted-foreground">
                 {captions[id] || entry.kind}
+                {status === "Visited" && " · Visited"}
+                {(status === "New" || status === "Updated") && (
+                  <span className="block text-primary">
+                    {status} · {revisions[id]?.note}
+                  </span>
+                )}
               </small>
             </span>
             <ChevronRight data-icon="inline-end" />
@@ -213,7 +224,7 @@ export function Share({ state }: { state: AtlasState }) {
     <>
       <p id="share-intro">
         Anyone with this link can open the same view and journey step. The link
-        excludes quiz answers.
+        excludes quiz answers, progress, zoom and the path you took.
       </p>
       <Input
         ref={ref}

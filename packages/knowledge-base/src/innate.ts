@@ -16,6 +16,15 @@ export const innateRoutes: StudyRoute[] = [
       ],
       answer: 1,
       topic: "mucus",
+      hints: [
+        "Tight junctions seal gaps between cells. What moves the trapped material along the airway?",
+        null,
+        "Defensins can damage bacteria in the gut. Look for a way to move particles out of the airways.",
+      ],
+      summary:
+        "Closely joined cells form a barrier. Airway clearance and antimicrobial peptides in the gut help protect different surfaces.",
+      feedbackClaims: ["C-100", "C-102"],
+      next: "gut-traffic",
     },
   },
   {
@@ -39,6 +48,15 @@ export const innateRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "acute-phase",
+      hints: [
+        null,
+        "Sweeping would move material along a surface. What could the liver release into the circulation?",
+        "Rolling describes movement along a vessel. How can the liver change the mixture of proteins in blood?",
+      ],
+      summary:
+        "A tissue macrophage can release signals after detecting bacteria. Cytokines such as IL-6 can change the proteins the liver makes.",
+      feedbackClaims: ["C-105", "C-106", "C-107"],
+      next: "recruitment",
     },
   },
   {
@@ -62,6 +80,15 @@ export const innateRoutes: StudyRoute[] = [
       ],
       answer: 2,
       topic: "chemokines",
+      hints: [
+        "A hole in the bacterium would damage the target. What could guide a neutrophil before it reaches that target?",
+        "Those enzymes act after uptake. What can the neutrophil sense while the bacterium is still some distance away?",
+        null,
+      ],
+      summary:
+        "A neutrophil rolls, adheres and crosses the vessel lining. In tissue it can follow a chemical gradient towards the infection.",
+      feedbackClaims: ["C-114"],
+      next: "resolution",
     },
   },
   {
@@ -76,6 +103,15 @@ export const innateRoutes: StudyRoute[] = [
       options: ["C5a", "C3b", "C5b"],
       answer: 1,
       topic: "c3b",
+      hints: [
+        "C5a helps recruit phagocytes. Which fragment sticks to the bacterial surface so the cells can recognise it?",
+        null,
+        "C5b starts assembly of a membrane pore. Which fragment tags the bacterium for uptake?",
+      ],
+      summary:
+        "Three pathways converge on C3 cleavage. The response can tag a bacterium, recruit cells and form membrane pores. A tag alone does not guarantee uptake.",
+      feedbackClaims: ["C-120", "C-121"],
+      next: "complement-control",
     },
   },
   {
@@ -94,6 +130,15 @@ export const innateRoutes: StudyRoute[] = [
       ],
       answer: 0,
       topic: "missing-self",
+      hints: [
+        null,
+        "Killing depends on the balance of signals reaching the NK cell. Which specific interaction has disappeared?",
+        "The receptor in the question is inhibitory. Which signal depended on the missing form of MHC I?",
+      ],
+      summary:
+        "Interferons can put neighbouring cells into an antiviral state. An NK cell weighs multiple signals before it attacks a target.",
+      feedbackClaims: ["C-123", "C-124"],
+      next: "tumour-immunity",
     },
   },
 ];

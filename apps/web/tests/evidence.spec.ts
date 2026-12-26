@@ -94,6 +94,10 @@ test("narrow screens can browse mechanisms and reveal quiz explanations", async 
   await expect(first.getByText(/^Correct ·/)).toBeHidden();
   await first.locator("summary").press("Enter");
   await expect(first.getByText(/^Correct ·/)).toBeVisible();
+  await expect(first.getByText(/^Hint ·/)).toHaveCount(2);
+  await expect(first).toContainText(
+    "The protein links the two cells’ responses",
+  );
   await first.getByRole("link", { name: "Take quiz" }).click();
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(page.getByRole("radio")).toHaveCount(3);

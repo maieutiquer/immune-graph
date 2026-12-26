@@ -1,3 +1,6 @@
+import { entries, studies } from "@repo/knowledge-base";
+
+import { requiredItem } from "./catalog.ts";
 import { answers, linkedPrompt } from "./journey.ts";
 
 export const linkedQuiz = {
@@ -5,7 +8,42 @@ export const linkedQuiz = {
   options: answers,
   answer: 1,
   topic: "comparison",
+  hints: [
+    "Compare the folded protein with the fragment shown on MHC II. Do both receptors bind the intact protein?",
+    null,
+    "Look at the B-cell surface again. What holds the peptide in place for the helper T cell?",
+  ],
+  summary:
+    "The protein links the two cells’ responses. They can recognise different parts of it and still cooperate.",
+  feedbackClaims: ["C-004"],
+  next: "follicle-selection",
 } as const;
+
+export function gradeQuiz(answer: string | null) {
+  const study = studies.find((item) => answer?.startsWith(item.id + "/"));
+  const quiz = study?.quiz ?? linkedQuiz;
+  const index = quiz.options.findIndex(
+    (_, i) => answer === (study ? study.id + "/" + i : String(i)),
+  );
+  if (index < 0)
+    return {
+      correct: false,
+      text: "Choose an answer before checking.",
+    } as const;
+  if (index !== quiz.answer)
+    return { correct: false, text: quiz.hints[index]! } as const;
+
+  const { id, title, question } = studies.find(
+    (item) => item.id === quiz.next,
+  )!;
+  return {
+    correct: true,
+    text: requiredItem(entries, quiz.topic).description,
+    review: study?.quiz.topic,
+    summary: quiz.summary,
+    next: { id, title, question },
+  } as const;
+}
 
 const limit = 1024;
 

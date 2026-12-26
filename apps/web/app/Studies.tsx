@@ -15,7 +15,9 @@ import { requiredItem } from "./catalog";
 import { Dialog } from "./Controls";
 import { examples } from "./Examples";
 import type { Study } from "./journey";
+import { ReadingStatus } from "./LearningStatus";
 import { Playback } from "./Playback";
+import type { Progress } from "./progress";
 
 export function Example({
   id,
@@ -132,7 +134,8 @@ export function StudyMap({
           title={study.question}
           onClick={browse}
         >
-          <RouteIcon /> <span>{study.question}</span>
+          <RouteIcon /> <span className="mobile:hidden">{study.question}</span>
+          <span className="hidden mobile:block">Steps</span>
           <ChevronRight />
         </Button>
         {active && <Review key={study.id} study={study} catalog={catalog} />}
@@ -160,10 +163,12 @@ export function StudyMap({
 export function StudyList({
   studies,
   current,
+  data,
   start,
 }: {
   studies: Study[];
   current: Study | undefined;
+  data: Progress | null;
   start: (study?: Study) => void;
 }) {
   return (
@@ -176,7 +181,10 @@ export function StudyList({
         aria-current={!current ? "true" : undefined}
         onClick={() => start()}
       >
-        Linked recognition{" "}
+        <span>
+          Linked recognition
+          <ReadingStatus data={data} />
+        </span>
         {!current ? (
           <CircleCheck data-icon="inline-end" />
         ) : (
@@ -201,6 +209,7 @@ export function StudyList({
                   <small className="mt-1 block text-caption text-muted-foreground">
                     {study.question}
                   </small>
+                  <ReadingStatus data={data} study={study} />
                 </span>
                 {study.id === current?.id ? (
                   <CircleCheck data-icon="inline-end" />

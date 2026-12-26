@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3a22aab2-602e-45aa-b1fc-3235e9202c07",
+  "prevIds": ["22ed0bb9-0c73-4fa0-bdd1-0ce646e41acb"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user", "studyProgress"],
+      "writes": [
+        "s|col|public.user.studyProgress",
+        "n|col|public.user.studyProgress",
+        "e|col|public.user.studyProgress"
+      ],
+      "reads": ["n|tbl|public.user", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "user"],
+      "writes": [
+        "s|ck|public.user.user_progress_length",
+        "n|ck|public.user.user_progress_length",
+        "e|ck|public.user.user_progress_length",
+        "n|con|public.user.user_progress_length"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.studyProgress"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "studyProgress",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "user_progress_length",
+        "value": "octet_length(\"studyProgress\") <= 32768",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -74,7 +74,9 @@ export function evidenceIndex() {
       options: quiz.options,
       correct: quiz.options[quiz.answer]!,
       explanation: topic(quiz.topic).description,
-      claims: topic(quiz.topic).claims,
+      hints: quiz.hints,
+      summary: quiz.summary,
+      claims: [...topic(quiz.topic).claims, ...quiz.feedbackClaims],
     })),
     ...edges.map(({ from, label, to, claims: refs }) => ({
       category: "Connections" as const,
