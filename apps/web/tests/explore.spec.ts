@@ -172,14 +172,15 @@ test("both network topics move from their zoomed positions without fading", asyn
     .getByRole("button", { name: "Acute-phase response", exact: true })
     .locator(".wn-halo");
   await source.hover();
-  // Measure the circle without the extra stroke painted on hover.
-  const before = await source.evaluate((halo) => {
-    const { x, y, width, height } = halo.getBoundingClientRect();
-    return { x: x + width / 2, y: y + height / 2, width };
-  });
-  const oldCentre = (await network
-    .locator("[aria-current] .wn-halo")
-    .boundingBox())!;
+  // Compare SVG geometry throughout. Browser automation bounding boxes
+  // include the stroke, whose width also changes when the node shrinks.
+  const circle = (locator: Locator) =>
+    locator.evaluate((halo) => {
+      const { x, y, width, height } = halo.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2, width };
+    });
+  const before = await circle(source);
+  const oldCentre = await circle(network.locator("[aria-current] .wn-halo"));
   await freezePair(page, "acute-phase");
   await source.click();
   const focus = network.locator('[data-focus="acute-phase"]');
@@ -207,7 +208,7 @@ test("both network topics move from their zoomed positions without fading", asyn
   await expect(previous).toHaveAttribute("data-inspect", "inflammation");
   await expect(previous).toHaveCSS("opacity", "1");
   await expect(exit.locator(".wn-node[aria-current]")).toHaveCount(0);
-  const oldStart = (await previous.locator(".wn-halo").boundingBox())!;
+  const oldStart = await circle(previous.locator(".wn-halo"));
   expect(oldStart.x).toBeCloseTo(oldCentre.x, 0);
   expect(oldStart.y).toBeCloseTo(oldCentre.y, 0);
   expect(oldStart.width).toBeCloseTo(oldCentre.width, 0);
