@@ -190,7 +190,7 @@ test("saved views are private and survive signing out and back in", async ({
   expect((await readAccount(page)).sessionTag).not.toBe(sessionTag);
 });
 
-test("signing out clears an open profile, passkeys and bookmark in another tab", async ({
+test("signing out clears both tabs even if the account service fails", async ({
   page,
   context,
 }) => {
@@ -198,7 +198,7 @@ test("signing out clears an open profile, passkeys and bookmark in another tab",
   const { email } = await createAccount(page, "Cameron");
   await savePlace(page);
   const other = await context.newPage();
-  await other.route("/api/auth/passkey/list-user-passkeys", (route) =>
+  await context.route("/api/auth/passkey/list-user-passkeys", (route) =>
     route.fulfill({
       json: [
         { id: "1", label: "Test device", createdAt: new Date().toISOString() },
@@ -207,21 +207,24 @@ test("signing out clears an open profile, passkeys and bookmark in another tab",
   );
   await other.goto("/");
   await other.getByRole("button", { name: "Account", exact: true }).click();
-  const dialog = other.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Manage passkeys" }).click();
-  await expect(dialog.getByText("Test device")).toBeVisible();
-  await expect(dialog.getByText(email)).toBeVisible();
-  await expect(dialog.getByText("Resume saved view")).toBeVisible();
-
-  await other.route(endpoint, (route) =>
+  const dialogs = [page.getByRole("dialog"), other.getByRole("dialog")];
+  for (const dialog of dialogs) {
+    await dialog.getByRole("button", { name: "Manage passkeys" }).click();
+    await expect(dialog.getByText("Test device")).toBeVisible();
+    await expect(dialog.getByText(email)).toBeVisible();
+    await expect(dialog.getByText("Resume saved view")).toBeVisible();
+  }
+  await context.route(endpoint, (route) =>
     route.fulfill({ status: 503, json: null }),
   );
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(dialog.getByText(/Accounts are unavailable/)).toBeVisible();
-  await expect(dialog.getByText("Cameron")).toHaveCount(0);
-  await expect(dialog.getByText(email)).toHaveCount(0);
-  await expect(dialog.getByText("Test device")).toHaveCount(0);
-  await expect(dialog.getByText("Resume saved view")).toHaveCount(0);
+  for (const dialog of dialogs) {
+    await expect(dialog.getByText(/Accounts are unavailable/)).toBeVisible();
+    await expect(dialog.getByText("Cameron")).toHaveCount(0);
+    await expect(dialog.getByText(email)).toHaveCount(0);
+    await expect(dialog.getByText("Test device")).toHaveCount(0);
+    await expect(dialog.getByText("Resume saved view")).toHaveCount(0);
+  }
 });
 
 test("open dialogs cannot save after sign-out or an account switch", async ({
@@ -435,4 +438,49 @@ test("Google cancellation restores the atlas view without contacting Google", as
   await page.reload();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(view);
+});
+
+test("returning from Google refreshes other tabs once", async ({
+  page,
+  context,
+}) => {
+  let signedIn = false;
+  await context.route(endpoint, (route) =>
+    route.fulfill({
+      json: {
+        google: true,
+        passwordLogin: false,
+        emailService: false,
+        user: signedIn ? { name: "Sam", email: "sam@example.org" } : null,
+        sessionTag: signedIn ? "new" : undefined,
+        place: null,
+      },
+    }),
+  );
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(other.getByText("Continue with Google")).toBeVisible();
+  const provider = "https://accounts.google.com/mock";
+  await page.route("/api/auth/sign-in/social", (route) =>
+    route.fulfill({ json: { url: provider } }),
+  );
+  await page.route(provider, (route) =>
+    route.fulfill({ contentType: "text/plain", body: "Mock provider" }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByText("Continue with Google").click();
+  await expect(page).toHaveURL(provider);
+  signedIn = true;
+  await page.goto("/");
+  await expect(other.getByText("sam@example.org")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Account", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      sessionStorage.getItem("immune-routes:google-pending"),
+    ),
+  ).toBeNull();
 });

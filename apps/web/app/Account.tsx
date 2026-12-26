@@ -41,6 +41,8 @@ type Props = {
   callbackError: boolean;
 };
 
+const googlePending = "immune-routes:google-pending";
+
 const messages = {
   load: "Accounts are unavailable. You can still explore the atlas.",
   "sign-in/email":
@@ -508,6 +510,16 @@ export function Account({
     const updates = new BroadcastChannel("immune-routes:account");
     channel.current = updates;
     updates.onmessage = invalidate;
+    // A redirect replaces the document. Consume a tab-local flag once on
+    // return, even if the landing page cannot load its own account.
+    try {
+      if (sessionStorage.getItem(googlePending)) {
+        sessionStorage.removeItem(googlePending);
+        updates.postMessage(null);
+      }
+    } catch {
+      // Storage may be disabled. Other tabs still recheck on return.
+    }
     return () => {
       channel.current = null;
       updates.close();
@@ -674,16 +686,26 @@ export function Account({
             url.password
           )
             throw new Error("Unexpected sign-in destination");
-          if (!signal.aborted) window.location.assign(url.href);
+          if (signal.aborted) return;
+          try {
+            sessionStorage.setItem(googlePending, "1");
+          } catch {
+            // Do not require web storage for Google sign-in.
+          }
+          window.location.assign(url.href);
           return;
         }
       }
-      if (task === "resume") {
-        // A missed notification must not let a later visitor follow a
-        // cached bookmark, even if the account service is unavailable.
+      if (task === "resume" || task === "sign-out") {
+        // Never keep a private view while confirming a bookmark or after
+        // sign-out, even if the following account read stalls or fails.
         setAccount(null);
         setKeys(null);
-      } else if (task !== "save") channel.current?.postMessage(null);
+        setEmail("");
+        setMode("sign-in/email");
+      }
+      if (task !== "save" && task !== "resume")
+        channel.current?.postMessage(null);
       const data = await getAccount(
         signal,
         task === "save" ? payload : undefined,
