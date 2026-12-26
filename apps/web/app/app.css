@@ -603,7 +603,7 @@ h3 {
   margin-top: 1px;
 }
 .thumb,
-.step-link span {
+.step-number {
   width: 40px;
   height: 40px;
   flex-shrink: 0;
@@ -768,7 +768,7 @@ article p {
 .step-link {
   margin-top: 8px;
 }
-.step-link span {
+.step-number {
   width: 30px;
   height: 30px;
 }
@@ -1338,4 +1338,15 @@ article p {
 .browse-all {
   display: flex;
   margin-top: 8px;
+}
+
+@media (max-width: 440px) {
+  .study-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .study-grid button {
+    padding: 6px 10px;
+    gap: 10px;
+  }
 }

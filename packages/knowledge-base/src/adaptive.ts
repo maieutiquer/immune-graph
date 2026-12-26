@@ -476,7 +476,8 @@ export const adaptiveClaims: Record<string, Claim> = {
   "C-218": {
     text: "IgG is a major antibody class in blood and tissue fluid. Coating a microbe with IgG can promote its uptake by phagocytes.",
     source: janeway,
-    locator: "§9-12, comparison of IgG and IgA in blood and secretions",
+    locator:
+      "§9-12, paragraph comparing IgG and IgA distribution and opsonisation",
     url: antibodies,
     limit:
       "Opsonisation is one possible effect of IgG binding. IgG can also neutralise targets.",
