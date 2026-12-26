@@ -59,9 +59,9 @@ export default function Engineering() {
         <a href={repo + "/blob/main/apps/web/tests/evidence.test.ts"}>
           Coverage tests
         </a>{" "}
-        check that readers can reach the cited material and return to the
-        correct view. Whether a source supports the drawing remains a question
-        for <a href="/science">scientific review</a>.
+        check that the index includes each claim and its source and links back
+        to the correct atlas view. Whether a source supports the drawing remains
+        a question for <a href="/science">scientific review</a>.
       </p>
       <h2>Test the experience that ships</h2>
       <p>
