@@ -27,9 +27,20 @@ globalThis.fetch = async (url) => {
 await assert.rejects(import("./scripts/smoke.mjs"), /Unexpected Cloud Run revision/);
 JS
 done
+IMAGE_SOURCE=reviewed ROLLBACK=false node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+process.argv = ["node", "scripts/smoke.mjs", "https://staging.immuneroutes.org", "", "immune-routes-new"];
+globalThis.fetch = async (url) => {
+  assert.equal(url.pathname, "/health");
+  Date.now = () => Number.MAX_SAFE_INTEGER;
+  return Response.json({status:"ok", revision:"immune-routes-new", source:"other"}, {headers: {"Cache-Control":"no-store"}});
+};
+await assert.rejects(import("./scripts/smoke.mjs"), {actual:"other", expected:"reviewed"});
+JS
 cd "$work"
 cat > gh <<'GH'
 #!/usr/bin/env bash
+[[ "$*" == "api repos/example/app/git/ref/heads/main --jq .object.sha" ]] || exit 1
 if [[ "$CASE" == stale || "$CASE" == moved && "$(cat current)" == preview ]]; then echo superseded; else echo reviewed; fi
 GH
 export ACTIONS_ID_TOKEN_REQUEST_TOKEN=mock ACTIONS_ID_TOKEN_REQUEST_URL='https://issuer.invalid/?job=release'
@@ -37,6 +48,7 @@ cat > curl <<'CURL'
 #!/usr/bin/env bash
 set -eu
 [[ "$*" == *"https://issuer.invalid/?job=release&audience=https://staging.immuneroutes.org/readyz"* ]]
+[[ "$*" == *"-fsS --header @- --max-time 10 --proto =https "* ]]
 grep -q 'Authorization: bearer mock'
 echo '{"value":"synthetic.probe.token"}'
 CURL
@@ -67,14 +79,18 @@ case "$1" in
 esac
 [[ "$CASE" != "error-$1" ]] || exit 1
 case "$1" in
-  init) exit 0 ;;
+  init)
+    [[ "$*" == "init -input=false -lockfile=readonly -backend-config=bucket=example -backend-config=prefix=staging" ]] ;;
   plan)
+    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]]
     case "$*" in
       *-var=preview=*tag=*) echo preview ;;
       *-var=preview=*) echo cleanup ;;
       *) [[ "$CASE" != broken-plan || "$(cat current)" != preview ]] || exit 1; echo final ;;
     esac > mode ;;
-  apply) echo "apply-$(cat mode)" >> "$LOG"; cp mode current ;;
+  apply)
+    [[ "$2" == -input=false && "$3" == -lock-timeout=3m ]]
+    echo "apply-$(cat mode)" >> "$LOG"; cp mode current ;;
   output) if [[ "$3" == service_url ]]; then echo "https://$PUBLIC_HOST"; else echo "$TF_VAR_image"; fi ;;
   show)
     jq -n --arg mode "$(cat mode)" --arg current "$(cat current)" --argjson state "$([[ $# == 2 ]] && echo true || echo false)" '
@@ -175,6 +191,10 @@ check() {
   case "$CASE" in
     malformed) grep -Fq "Serving revision changed since rehearsal" diagnostics ;;
     failed-final-read) grep -Fq "Terraform show failed" diagnostics ;;
+    error-output)
+      grep -Fq "Terraform output failed" diagnostics
+      grep -Fq "Preview cleanup unconfirmed" diagnostics
+      [[ "$(cat current)" == preview ]] ;;
     error-*) grep -Fq "Terraform ${CASE#error-} failed" diagnostics ;;
     fail-preview|broken-plan)
       grep -q "Retired verify-123-1. Traffic remains on immune-routes-old" "$GITHUB_STEP_SUMMARY"

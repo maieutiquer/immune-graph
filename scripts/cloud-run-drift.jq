@@ -1,7 +1,11 @@
 # Compare configuration only. The Google provider models env as a set
 # and build_info as read-only metadata attached to the container image.
 def config:
-  {ingress, invoker_iam_disabled, scaling, template, traffic}
+  {ingress, invoker_iam_disabled, scaling, template, traffic,
+   labels, annotations, custom_audiences}
+  | (.labels, .annotations) //= {}
+  | .custom_audiences //= []
+  | .custom_audiences |= sort
   # After creation, refresh can return empty collections for unset fields.
   # Preserve command and argument order and every nonempty map entry.
   | .template[]? |= (
