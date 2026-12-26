@@ -9,6 +9,7 @@ export default [
   route("terms", "routes/terms.tsx"),
   route("contact", "routes/contact.tsx"),
   route("science", "routes/science.tsx"),
+  route("evidence", "routes/evidence.tsx"),
   index("routes/home.tsx"),
   route("health", "routes/health.ts"),
   route("*", "routes/missing.tsx"),

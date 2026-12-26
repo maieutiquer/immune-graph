@@ -12,12 +12,15 @@ Start with [two arms of immunity](https://www.immuneroutes.org/?journey=defences
 
 Open the [full network](https://www.immuneroutes.org/?map=all) to search cells, topics or connections. Select a topic in the library or a journey, then switch between **Network**, **Anatomy** and **Mechanism**. The menu beside the view buttons lists the available locations or scenes. A highlighted region shows one example setting. Click a labelled arrow for evidence about that connection or open **Diagram sources** for the whole drawing.
 
-The [reading guide](./packages/knowledge-base/README.md) lists the subjects and selected sources. **View evidence** gives the claim, source passage and limits for the current topic. Numbers on the overview show reading order. Quiz submissions use the journey ID and choice number, and the server returns feedback without saving answers. Links and private bookmarks keep the journey, step, topic and illustrated view separate.
+The public [scientific evidence index](https://www.immuneroutes.org/evidence) connects claims to topics, quizzes, labelled connections, anatomical settings and mechanisms. A link such as [C-001](https://www.immuneroutes.org/evidence?claim=C-001) opens the source, locator, limits and uses of that claim. The [reading guide](./packages/knowledge-base/README.md) explains the review process.
+
+**View evidence** gives the claim, source passage and limits for the current topic. Numbers on the overview show reading order. Quiz submissions use the journey ID and choice number, and the server returns feedback without saving answers. Links and private bookmarks keep the journey, step, topic and illustrated view separate.
 
 ## Engineering highlights
 
 | Design decision | What you can verify |
 | --- | --- |
+| Keep evidence in sync with lessons | The [index](./apps/web/app/evidence.server.ts) reads the same content as the atlas on each release. Searches run locally, keeping typed terms out of request URLs. The index includes public quiz keys behind a disclosure. [Coverage tests](./apps/web/tests/evidence.test.ts) compare the index with the catalog and check diagram destinations. |
 | Keep the atlas independent of UI defaults | [Local shadcn controls](./apps/web/app/components/ui) share a [Tailwind theme](./apps/web/app/theme.css). Omitting Preflight protects the custom SVGs. [Browser checks](./apps/web/tests/design-system.spec.ts) cover responsive controls and dialog styles. |
 | Keep keyboard navigation usable through a lesson | [Browser tests](./apps/web/tests/navigation.spec.ts) follow a step, a search detour and the return to the lesson. [Accessibility checks](./apps/web/tests/accessibility.spec.ts) pair axe with focus, search feedback and forced-colors tests. |
 | Share a view without sharing an account | [URL state](./apps/web/app/journey.ts) preserves the scene, selection and return step. [Chrome tests](./apps/web/tests/atlas.spec.ts) exercise deep links, keyboard controls, zoom and recovery after a failed quiz request. |
@@ -99,7 +102,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/evidence`](./apps/web/app/routes/evidence.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
 - [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
 - [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 143 topic claims
 - [Explore](./apps/web/app/explore.ts) · 33 cells, 280 connections, 17 locations, 59 mechanism scenes, 34 additional claims

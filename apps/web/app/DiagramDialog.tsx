@@ -53,6 +53,12 @@ export function Sources({
             </a>
             <small className="block text-caption">{c.locator}</small>
             <p className="text-caption">{c.limit}</p>
+            <a
+              className="inline-block py-1 text-primary hover:underline"
+              href={"/evidence?claim=" + id}
+            >
+              Where {id} is used
+            </a>
           </article>
         );
       })}

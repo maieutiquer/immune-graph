@@ -1,3 +1,12 @@
+import { answers, linkedPrompt } from "./journey.ts";
+
+export const linkedQuiz = {
+  prompt: linkedPrompt,
+  options: answers,
+  answer: 1,
+  topic: "comparison",
+} as const;
+
 const limit = 1024;
 
 // Bound the actual form bytes before parsing, including chunked requests.

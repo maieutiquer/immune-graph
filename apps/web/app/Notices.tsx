@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 const pages = [
+  ["/evidence", "Evidence index"],
   ["/science", "Scientific standards"],
   ["/privacy", "Privacy"],
   ["/privacy#storage", "Cookie settings"],
@@ -25,13 +26,7 @@ export function NoticeLinks() {
   );
 }
 
-export function Notice({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+export function PublicPage({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="border-b bg-header">
@@ -51,16 +46,28 @@ export function Notice({
           </a>
         </div>
       </header>
-      <main className="notice">
-        <article className="relative mx-auto max-w-[48rem] px-5 py-10 wrap-anywhere mobile:py-6 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-8 [&_p]:text-base [&_p]:leading-7">
-          <div className="eyebrow">Updated 26 December 2026</div>
-          <h1 className="text-4xl mobile:text-3xl">{title}</h1>
-          {children}
-        </article>
-      </main>
+      <main className="notice">{children}</main>
       <footer>
         <NoticeLinks />
       </footer>
     </>
+  );
+}
+
+export function Notice({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <PublicPage>
+      <article className="relative mx-auto max-w-[48rem] px-5 py-10 wrap-anywhere mobile:py-6 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-8 [&_p]:text-base [&_p]:leading-7">
+        <div className="eyebrow">Updated 26 December 2026</div>
+        <h1 className="text-4xl mobile:text-3xl">{title}</h1>
+        {children}
+      </article>
+    </PublicPage>
   );
 }

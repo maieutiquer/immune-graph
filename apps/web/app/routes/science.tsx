@@ -25,6 +25,11 @@ export default function Science() {
       </Card>
       <h2>Check a claim</h2>
       <p>
+        Search the <a href="/evidence">scientific evidence index</a> by topic,
+        source or claim ID. Each claim links to its source and lists the
+        lessons, connections and diagrams that cite it.
+      </p>
+      <p>
         Open <a href="/?journey=complement">the complement journey</a>, select a
         topic and choose <strong>View evidence</strong>. Compare the claim with
         the cited section or figure and read the limits. For a drawing, use{" "}
