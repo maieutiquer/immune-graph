@@ -305,7 +305,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     last &&
       !topic &&
       !all &&
-      !sheet &&
+      sheet === null &&
       !canvasExpanded &&
       !panel &&
       !state.evidence,
