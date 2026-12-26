@@ -726,11 +726,16 @@ function moveVertex(
   to: DOMPoint,
   scale: number,
   bend: number,
+  zoom: number,
 ) {
   const frames = Array.from({ length: 9 }, (_, index) => {
     const t = index / 8;
     const x = from.x + (to.x - from.x) * t;
-    const y = from.y + (to.y - from.y) * t + bend * 4 * t * (1 - t);
+    // A zoomed starting layout crosses later in the move. Weight the
+    // curvature by the remaining camera scale to keep clearance at crossing.
+    const cameraScale = zoom * (1 - t) + t;
+    const offset = (bend * 4 * t * (1 - t) * zoom) / cameraScale;
+    const y = from.y + (to.y - from.y) * t + offset;
     const size = scale + (1 - scale) * t;
     return { transform: `translate(${x}px, ${y}px) scale(${size})` };
   });
@@ -791,20 +796,30 @@ export function useNetworkTransition(
     // When the two topics trade sides, bow their paths apart. Otherwise
     // both can travel directly to their destinations without crossing.
     const swap = (from.x - old.x) * (to.x - slot.x) < 0;
-    const separation = (from.y - old.y + to.y - slot.y) / 2;
-    const clearance = 210 * Math.sqrt(centreBox.width / target.width);
+    const zoom = centreBox.width / target.width;
+    // Compare the two layouts in unzoomed diagram units.
+    const separation = ((from.y - old.y) / zoom + to.y - slot.y) / 2;
+    const clearance = 210;
     const arc = swap
       ? ((separation < 0 ? -1 : 1) *
           Math.max(0, clearance - Math.abs(separation))) /
         2
       : 0;
-    const move = moveVertex(node, from, to, box.width / target.width, arc);
+    const move = moveVertex(
+      node,
+      from,
+      to,
+      box.width / target.width,
+      arc,
+      zoom,
+    );
     const retreat = moveVertex(
       previous,
       old,
       slot,
       centreBox.width / previousTarget.width,
       -arc,
+      zoom,
     );
     const badge = previous
       .querySelector(".wn-badge")
