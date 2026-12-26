@@ -14,6 +14,11 @@ export function loader() {
   );
 }
 
+// Unmatched submissions are missing URLs too, not application errors.
+export function action() {
+  throw new Response(null, { status: 404 });
+}
+
 export default function Missing({ loaderData }: Route.ComponentProps) {
   const [commentary, setCommentary] = useState(false);
   useEffect(() => {

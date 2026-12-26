@@ -273,6 +273,10 @@ test("the account switch and lesson bubble share one private preference across s
     page.getByRole("button", { name: "Account", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("figure")).toContainText("Peptide");
+  // The account has commentary on while this browser's guest setting is off.
+  await page.goto("/missing");
+  await expect(page.getByText("Ask Atlas what happened")).toBeVisible();
+  await page.goto("/?step=3");
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(guest).toHaveAttribute("aria-pressed", "false");
