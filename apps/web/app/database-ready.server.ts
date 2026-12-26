@@ -46,6 +46,21 @@ export async function databaseReady(client: Client | Pool, role?: string) {
         WHERE a.attname IS NULL OR c.relkind <> 'r'
           OR format_type(a.atttypid, a.atttypmod) <> required.typ
       )
+      -- Include grants inherited from PUBLIC and column-only grants even
+      -- when the relation has never appeared in the application schema.
+      AND NOT EXISTS (
+        SELECT FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace
+          AND c.relkind IN ('r','p','v','m','f')
+          AND NOT EXISTS (
+            SELECT FROM jsonb_to_recordset($3::jsonb) AS p("table" name)
+            WHERE p."table" = c.relname
+          )
+          AND (
+            has_table_privilege(r.oid, c.oid, 'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+            OR has_any_column_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+          )
+      )
       AND NOT EXISTS (
         SELECT 1
         FROM jsonb_to_recordset($3::jsonb) AS p("table" name, grants text[], "updateColumns" name[])

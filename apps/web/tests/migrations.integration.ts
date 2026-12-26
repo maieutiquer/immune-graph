@@ -239,6 +239,35 @@ await test("fresh Drizzle migrations repeat safely and reject altered history or
     }
   });
 
+  await t.test(
+    "only declared public relations may grant runtime access",
+    async () => {
+      await operator.query(
+        "CREATE TABLE extra (id text); CREATE VIEW extra_view AS SELECT id FROM extra",
+      );
+      try {
+        assert.equal(await databaseReady(app), true);
+        for (const [permission, recipient] of [
+          ["SELECT (id) ON extra", "immune_routes_app"],
+          ["INSERT (id) ON extra", "PUBLIC"],
+          ["DELETE ON extra", "immune_routes_app"],
+          ["SELECT ON extra_view", "PUBLIC"],
+        ]) {
+          await operator.query(`GRANT ${permission} TO ${recipient}`);
+          try {
+            assert.equal(await databaseReady(app), false, permission);
+            migrate(/runtime permissions or schema/);
+          } finally {
+            await operator.query(`REVOKE ${permission} FROM ${recipient}`);
+          }
+          assert.equal(await databaseReady(app), true);
+        }
+      } finally {
+        await operator.query("DROP VIEW extra_view; DROP TABLE extra");
+      }
+    },
+  );
+
   for (const [change, restore] of [
     [
       'GRANT TRUNCATE ON "user" TO immune_routes_app',
@@ -312,6 +341,12 @@ CREATE TABLE private_data (id text PRIMARY KEY);`,
       migrate(/runtime permissions or schema/, script);
       assert.deepEqual(await history(), before);
       await operator.query("GRANT DELETE ON account TO immune_routes_app");
+      // A rename retains the original table's grants. Review and remove
+      // them explicitly before granting access to the replacement.
+      migrate(/runtime permissions or schema/, script);
+      await operator.query(
+        "REVOKE ALL ON previous_limits FROM immune_routes_app",
+      );
       migrate(undefined, script);
       assert.equal((await history()).length, before.length + 1);
       now += 2000;
