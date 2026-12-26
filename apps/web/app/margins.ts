@@ -1,4 +1,5 @@
-// On clinical routes, joke about the book or vocabulary. Leave quizzes and reference detours alone.
+// On clinical routes, joke about the book or vocabulary. Keep commentary
+// out of disease descriptions, evidence, quizzes and reference detours.
 export const margins = new Map([
   ["innate", "I was going to introduce the first responders. They’ve started."],
   [
@@ -103,7 +104,7 @@ export const margins = new Map([
   ],
   ["cdc1", "Presenting someone else’s work? I hope that slide has a citation."],
   ["langerhans", "Local courier collects parcel, gives lecture on contents."],
-  ["ilc1", "IL-12 and IL-18 walk into a bar. Please don’t add them together."],
+  ["ilc1", "IL-12 and IL-18 walk into a bar. They’re on the same tab."],
   ["il-33", "Imagine a smoke alarm with a group chat."],
   ["basophil", "A rare guest with a suspicious amount of hand luggage."],
   ["double-positive", "CD4 or CD8? This thymocyte ticked both boxes."],
@@ -128,7 +129,7 @@ export const margins = new Map([
   ],
   [
     "light-zone",
-    "Previously on Linked recognition… remember the protein’s agent?",
+    "The protein’s agent promised a big part. Cue the tiny peptide.",
   ],
   ["cd40", "CD40 meets CD40 ligand. A rare win for the naming committee."],
   [
