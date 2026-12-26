@@ -10,6 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { scripts, type Speaker } from "./cast-scripts";
 import { Dialog } from "./Controls";
+import { margins } from "./margins";
 
 import "./cast.css";
 
@@ -139,7 +140,32 @@ function HelperTCell() {
   );
 }
 
+function AtlasBook() {
+  return (
+    <>
+      <path
+        fill="#27849d"
+        stroke="#77dfed"
+        d="M4 13Q18 7 32 16Q46 7 60 13V54Q46 50 32 58Q18 50 4 54Z"
+      />
+      <path
+        fill="#fff1d2"
+        stroke="#fdd897"
+        d="M8 9Q22 6 32 14Q42 6 56 9V48Q44 45 32 53Q20 45 8 48Z"
+      />
+      <path stroke="#e1ae76" strokeWidth="2" d="M32 15V49" />
+      <path fill="#ff6374" d="M42 10V25L46 21L50 24V9Z" />
+      <g stroke="#17263a">
+        <circle cx="21" cy="30" r="7" />
+        <circle cx="43" cy="30" r="7" />
+        <path d="M28 29H36M22 30v1M44 30v1M28 39Q32 44 36 39" />
+      </g>
+    </>
+  );
+}
+
 const cast = {
+  atlas: { name: "Atlas", Portrait: AtlasBook },
   antigen: { name: "Protein", Portrait: Protein },
   bcell: { name: "B cell", Portrait: BCell },
   peptide: { name: "Peptide", Portrait: Peptide },
@@ -310,16 +336,44 @@ function Conversation({ scene, prop }: { scene: Scene; prop: Prop }) {
   );
 }
 
+type Commentary = { enabled: boolean; toggle: () => void };
+
+function CommentaryToggle({ enabled, toggle }: Commentary) {
+  return (
+    <button
+      className="cast-toggle"
+      aria-label="Cast commentary"
+      aria-pressed={enabled}
+      title={enabled ? "Hide cast commentary" : "Show cast commentary"}
+      onClick={toggle}
+    >
+      {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
+    </button>
+  );
+}
+
+export function StudyAside({
+  topic,
+  ...commentary
+}: Commentary & { topic: string }) {
+  const line = margins.get(topic);
+  if (!line) return null;
+  return (
+    <>
+      <CommentaryToggle {...commentary} />
+      {commentary.enabled && <Message from="atlas" prop="none" line={line} />}
+    </>
+  );
+}
+
 export function Cast({
   speaker,
   enabled,
   toggle,
   scriptIndex,
   setScriptIndex,
-}: {
+}: Commentary & {
   speaker: Speaker;
-  enabled: boolean;
-  toggle: () => void;
   scriptIndex: number;
   setScriptIndex: (index: number) => void;
 }) {
@@ -344,15 +398,7 @@ export function Cast({
             <Clapperboard />
           </button>
         )}
-        <button
-          className="cast-toggle"
-          aria-label="Cast commentary"
-          aria-pressed={enabled}
-          title={enabled ? "Hide cast commentary" : "Show cast commentary"}
-          onClick={toggle}
-        >
-          {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
-        </button>
+        <CommentaryToggle enabled={enabled} toggle={toggle} />
       </div>
       {enabled && (
         <div
