@@ -436,6 +436,7 @@ await test("email signup rejects unreviewed fields and invalid names before data
     { image: "profile" },
     { emailVerified: true },
     { savedPlace: "step=3" },
+    { commentary: false },
     { callbackURL: "/" },
   ]) {
     const request = new Request(staging + "/api/auth/" + path, {

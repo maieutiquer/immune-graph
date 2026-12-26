@@ -11,7 +11,7 @@ await test("reject malformed account data and missing tab identity", () => {
     place: null,
     user: null,
   };
-  const user = { name: "Test", email: "test@example.org" };
+  const user = { name: "Test", email: "test@example.org", commentary: false };
   assert.ok(isAccount(guest));
   assert.ok(isAccount({ ...guest, user, sessionTag: "tag" }));
   for (const bad of [
@@ -19,6 +19,7 @@ await test("reject malformed account data and missing tab identity", () => {
     [],
     { ...guest, user },
     { ...guest, user, sessionTag: "" },
+    { ...guest, user: { ...user, commentary: "false" }, sessionTag: "tag" },
     { ...guest, sessionTag: "tag" },
     { ...guest, place: "private" },
     { ...guest, passkeys: "false" },

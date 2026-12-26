@@ -324,13 +324,14 @@ function Conversation({ scene, prop }: { scene: Scene; prop: Prop }) {
   );
 }
 
-type Commentary = { enabled: boolean; toggle: () => void };
+type Commentary = { enabled: boolean; toggle: () => void; disabled: boolean };
 
-function CommentaryToggle({ enabled, toggle }: Commentary) {
+function CommentaryToggle({ enabled, toggle, disabled }: Commentary) {
   return (
     <button
       className="cast-toggle"
       aria-label="Cast commentary"
+      disabled={disabled}
       aria-pressed={enabled}
       title={enabled ? "Hide cast commentary" : "Show cast commentary"}
       onClick={toggle}
@@ -369,6 +370,7 @@ export function Cast({
   speaker,
   enabled,
   toggle,
+  disabled,
   scriptIndex,
   setScriptIndex,
 }: Commentary & {
@@ -397,7 +399,11 @@ export function Cast({
             <Clapperboard />
           </button>
         )}
-        <CommentaryToggle enabled={enabled} toggle={toggle} />
+        <CommentaryToggle
+          enabled={enabled}
+          toggle={toggle}
+          disabled={disabled}
+        />
       </div>
       {enabled && (
         <div

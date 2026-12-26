@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "22ed0bb9-0c73-4fa0-bdd1-0ce646e41acb",
+  "prevIds": ["18567e99-cc96-4a0a-b4a8-4509da1379bb"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user", "commentary"],
+      "writes": [
+        "s|col|public.user.commentary",
+        "n|col|public.user.commentary",
+        "e|col|public.user.commentary"
+      ],
+      "reads": ["n|tbl|public.user", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "commentary",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

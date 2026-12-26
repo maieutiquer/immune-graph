@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { withAccountRefresh } from "./account-refresh";
+
 test.skip(
   process.env.TEST_DATABASE !== "1",
   "Requires an isolated test database",
@@ -91,7 +93,24 @@ test("saved views are private and survive signing out and back in", async ({
   await savePlace(page);
   const { sessionTag } = await readAccount(page);
   expect(sessionTag).toMatch(/^[\w-]{43}$/);
-  const saved = { user: { name: "Avery", email }, place, sessionTag };
+  for (const data of [
+    { commentary: "false" },
+    { commentary: false, place: "" },
+  ]) {
+    const invalid = await page.request.post(endpoint, {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-Account-Session": sessionTag,
+      },
+      data,
+    });
+    expect(invalid.status()).toBe(400);
+  }
+  const saved = {
+    user: { name: "Avery", email, commentary: true },
+    place,
+    sessionTag,
+  };
   await expect(readAccount(page)).resolves.toMatchObject(saved);
   const foreign = await page.request.post(endpoint, {
     headers: { Origin: "https://unrelated.invalid" },
@@ -192,6 +211,73 @@ test("saved views are private and survive signing out and back in", async ({
     page.getByRole("dialog", { name: "Your account" }),
   ).toBeVisible();
   expect((await readAccount(page)).sessionTag).not.toBe(sessionTag);
+});
+
+test("the account switch and lesson bubble share one private preference across sessions", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/?step=3");
+  const credentials = await createAccount(page, "Robin");
+  const setting = page.getByRole("switch", { name: "Cast commentary" });
+  await expect(setting).toBeChecked();
+  await setting.press("Space");
+  await expect(setting).not.toBeChecked();
+  await savePlace(page);
+  await expect(readAccount(page)).resolves.toMatchObject({
+    user: { commentary: false },
+    place: "step=3",
+  });
+
+  if (!baseURL) throw new Error("Missing test origin");
+  const device = await browser.newContext({ baseURL });
+  try {
+    const other = await device.newPage();
+    await other.goto("/?journey=inflammation&step=3");
+    const bubble = other.getByRole("button", { name: "Cast commentary" });
+    const line = other.getByRole("figure", { name: "Fictional dialogue" });
+    await expect(line).toBeVisible();
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    const login = other.getByRole("dialog");
+    await login.getByLabel("Email", { exact: true }).fill(credentials.email);
+    await login
+      .getByLabel("Password", { exact: true })
+      .fill(credentials.password);
+    await login.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(login.getByRole("switch")).not.toBeChecked();
+    await withAccountRefresh(other, () =>
+      login.getByRole("button", { name: "Close" }).click(),
+    );
+    await expect(bubble).toHaveAttribute("aria-pressed", "false");
+    await expect(line).toHaveCount(0);
+
+    await other.route(
+      endpoint,
+      (route) => route.fulfill({ status: 503, json: null }),
+      { times: 1 },
+    );
+    await bubble.click();
+    await expect(other.getByRole("alert")).toContainText(
+      "Couldn’t save cast commentary",
+    );
+    await expect(bubble).toHaveAttribute("aria-pressed", "false");
+    await bubble.click();
+    await expect(bubble).toBeEnabled();
+    await expect(line).toBeVisible();
+    await expect(other).toHaveURL("/?journey=inflammation&step=3");
+    await expect(readAccount(other)).resolves.toMatchObject({
+      user: { commentary: true },
+      place: "step=3",
+    });
+  } finally {
+    await device.close();
+  }
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Account", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("figure")).toContainText("Peptide");
 });
 
 test("signing out clears both tabs even if the account service fails", async ({
@@ -472,7 +558,9 @@ test("returning from Google refreshes other tabs once", async ({
         google: true,
         passwordLogin: false,
         emailService: false,
-        user: signedIn ? { name: "Sam", email: "sam@example.org" } : null,
+        user: signedIn
+          ? { name: "Sam", email: "sam@example.org", commentary: true }
+          : null,
         sessionTag: signedIn ? "new" : undefined,
         place: null,
       },

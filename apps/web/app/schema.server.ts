@@ -26,6 +26,7 @@ export const user = pgTable(
     createdAt: created(),
     updatedAt: created(),
     savedPlace: text(),
+    commentary: boolean().default(true).notNull(),
   },
   (t) => [
     check("user_saved_place_length", sql`char_length(${t.savedPlace}) <= 512`),

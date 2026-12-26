@@ -8,6 +8,7 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
+  MessageCircleMore,
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +31,6 @@ import {
 } from "./journey";
 
 type Props = {
-  mascot: boolean;
   enabled: boolean;
   open: boolean;
   show: () => void;
@@ -207,8 +207,7 @@ function Credentials({
   const introduction = (
     <>
       <p className="account-intro">
-        Save your place in the atlas and pick up where you left off on any
-        device.
+        Save your place and keep cast commentary on or off across devices.
       </p>
       {account.google && (
         <button className="google-login" onClick={social} disabled={busy}>
@@ -373,10 +372,10 @@ function AccountPrivacy() {
       <summary>Account privacy and deletion</summary>
       <p>
         You can explore without an account. We store your name, email, sign-in
-        details and any bookmark you save. Depending on how you sign in, this
-        includes a password hash, Google account ID and profile image URL, or
-        passkey public keys and device details. Older accounts may still have
-        Google sign-in tokens.
+        details, cast commentary preference and any bookmark you save. Depending
+        on how you sign in, this includes a password hash, Google account ID and
+        profile image URL, or passkey public keys and device details. Older
+        accounts may still have Google sign-in tokens.
       </p>
       <p>
         A cookie keeps you signed in. Sessions may include your browser and
@@ -470,8 +469,7 @@ function Passkeys({
   );
 }
 
-export function Account({
-  mascot,
+export function useAccount({
   enabled,
   open,
   show,
@@ -483,10 +481,15 @@ export function Account({
   callbackError,
 }: Props) {
   const [account, setAccount] = useState<AccountData | null>(null);
+  const [guestCommentary, setGuestCommentary] = useState(true);
+  const [pendingCommentary, setPendingCommentary] = useState<boolean>();
+  const [commentaryError, setCommentaryError] = useState("");
+  const savingCommentary = useRef<Promise<void> | null>(null);
   const [mode, setMode] = useState<Form>("sign-in/email");
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(enabled);
+  const [working, setBusy] = useState(enabled);
+  const busy = working || pendingCommentary !== undefined;
   const [saved, setSaved] = useState(false);
   const [keys, setKeys] = useState<PasskeyLabel[] | null>(null);
   const [error, setError] = useState(
@@ -507,6 +510,7 @@ export function Account({
   // Discard pending results before clearing the dialog and checking the cookie.
   function invalidate() {
     active.current?.abort();
+    setCommentaryError("");
     setAccount(null);
     setEmail("");
     setSaved(false);
@@ -565,6 +569,9 @@ export function Account({
     const { signal } = controller;
     async function refresh() {
       try {
+        // Closing the dialog must neither cancel a save nor read ahead of it.
+        if (savingCommentary.current) await savingCommentary.current;
+        if (signal.aborted) return;
         const data = await getAccount(signal);
         if (signal.aborted) return;
         setKeys(null);
@@ -588,6 +595,7 @@ export function Account({
   }
 
   async function run(task: Task, payload?: object) {
+    setCommentaryError("");
     const sessionTag = account?.sessionTag;
     active.current?.abort();
     const controller = new AbortController();
@@ -782,6 +790,56 @@ export function Account({
   }
 
   const user = account?.user;
+  const commentaryEnabled =
+    pendingCommentary ?? user?.commentary ?? guestCommentary;
+  function toggleCommentary() {
+    if (busy) return;
+    setCommentaryError("");
+    const commentary = !commentaryEnabled;
+    if (!user) {
+      setGuestCommentary(commentary);
+      return;
+    }
+    const sessionTag = account.sessionTag;
+    // Ignore an older refresh from closing the dialog. Only the session
+    // that initiated the change may consume the result.
+    active.current?.abort();
+    setPendingCommentary(commentary);
+    savingCommentary.current = getAccount(
+      AbortSignal.timeout(10000),
+      { commentary },
+      sessionTag,
+    )
+      .then((data) => {
+        if (
+          data.sessionTag !== sessionTag ||
+          data.user?.commentary !== commentary
+        )
+          throw new AccountError(412);
+        setAccount((current) =>
+          current?.sessionTag === sessionTag ? data : current,
+        );
+      })
+      .catch((reason: unknown) => {
+        if (
+          reason instanceof AccountError &&
+          [401, 412].includes(reason.status)
+        ) {
+          invalidate();
+          setCommentaryError(
+            "Your session changed. Check your account and try again.",
+          );
+        } else {
+          setCommentaryError(
+            "Couldn’t save cast commentary. Please try again.",
+          );
+        }
+      })
+      .finally(() => {
+        savingCommentary.current = null;
+        setPendingCommentary(undefined);
+      });
+  }
   const bookmark =
     account?.place == null
       ? null
@@ -789,7 +847,7 @@ export function Account({
   const title = user ? "Your account" : forms[mode].title;
   const label = user ? "Account" : "Sign in";
 
-  return (
+  const controls = (
     <>
       <button
         className="account-trigger"
@@ -797,6 +855,7 @@ export function Account({
         aria-haspopup="dialog"
         onClick={() => {
           switchForm("sign-in/email");
+          setCommentaryError("");
           setEmail("");
           setAccount(null);
           setBusy(enabled);
@@ -811,7 +870,7 @@ export function Account({
         <Dialog
           key={account ? title : "loading"}
           title={title}
-          mascot={mascot}
+          mascot={commentaryEnabled ?? false}
           close={() => {
             active.current?.abort();
             setEmail("");
@@ -833,6 +892,22 @@ export function Account({
                     <small>{user.email}</small>
                   </span>
                 </div>
+                <button
+                  type="button"
+                  className="step-link commentary-setting"
+                  role="switch"
+                  aria-label="Cast commentary"
+                  aria-checked={commentaryEnabled}
+                  disabled={busy}
+                  onClick={toggleCommentary}
+                >
+                  <MessageCircleMore />
+                  <span>
+                    <strong>Cast commentary</strong>
+                    <small>Jokes and replies across all your devices</small>
+                  </span>
+                  <span className="switch-track" aria-hidden="true" />
+                </button>
                 <h3>Private bookmark</h3>
                 {bookmark ? (
                   <button
@@ -912,10 +987,23 @@ export function Account({
               />
             )}
             {error && account && <p role="alert">{error}</p>}
+            {commentaryError && <p role="alert">{commentaryError}</p>}
             <AccountPrivacy />
           </div>
         </Dialog>
       )}
     </>
   );
+  return {
+    controls,
+    commentary:
+      !account && busy
+        ? null
+        : {
+            enabled: commentaryEnabled,
+            toggle: toggleCommentary,
+            disabled: busy,
+          },
+    commentaryError,
+  };
 }

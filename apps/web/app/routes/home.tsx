@@ -29,7 +29,7 @@ import {
   useSearchParams,
 } from "react-router";
 
-import { Account } from "../Account";
+import { useAccount } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { BookIcon } from "../AtlasBook";
 import { Canvas } from "../Canvas";
@@ -244,12 +244,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       : null,
   );
   const [filter, setFilter] = useState("");
-  const [commentary, setCommentary] = useState(true);
   const [scriptIndex, setScriptIndex] = useState(0);
-  const voice = {
-    enabled: commentary,
-    toggle: () => setCommentary(!commentary),
-  };
   const [expanded, setExpanded] = useState(false);
   const canvasExpanded = expanded && !overview;
   const body = useRef<HTMLDivElement>(null);
@@ -269,6 +264,25 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     if (!next.evidence && !state.evidence && (next.step || next.view))
       window.scrollTo(0, 0);
   };
+  const {
+    controls,
+    commentary: voice,
+    commentaryError,
+  } = useAccount({
+    enabled: loaderData.accountsEnabled,
+    callbackError: params.has("error"),
+    open: panel === "account",
+    show: () => show("account"),
+    close: () => show(null),
+    state,
+    catalog,
+    studies: routes,
+    resume: (saved) => {
+      setExpanded(false);
+      change({ ...saved, journey: saved.journey });
+    },
+  });
+  const commentary = voice?.enabled ?? false;
   const go = (n: number, route: Study | null | undefined = study) => {
     setExpanded(false);
     change({
@@ -431,21 +445,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           >
             <CircleHelp />
           </button>
-          <Account
-            mascot={commentary}
-            enabled={loaderData.accountsEnabled}
-            callbackError={params.has("error")}
-            open={panel === "account"}
-            show={() => show("account")}
-            close={() => show(null)}
-            state={state}
-            catalog={catalog}
-            studies={routes}
-            resume={(saved) => {
-              setExpanded(false);
-              change({ ...saved, journey: saved.journey });
-            }}
-          />
+          {controls}
           <button
             className="square hamburger"
             aria-label="Menu"
@@ -523,22 +523,26 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 <h2 aria-live="polite">
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
-                {focus ? (
-                  <AtlasAside topic={focus} {...voice} />
-                ) : last ? (
-                  <AtlasAside quiz={study?.id ?? "linked"} {...voice} />
-                ) : !alternateView && current?.speaker ? (
-                  <Cast
-                    key={location.key}
-                    speaker={current.speaker}
-                    scriptIndex={scriptIndex}
-                    setScriptIndex={setScriptIndex}
-                    {...voice}
-                  />
-                ) : (
-                  <AtlasAside topic={contextTopic} {...voice} />
-                )}
+                {voice &&
+                  (focus ? (
+                    <AtlasAside topic={focus} {...voice} />
+                  ) : last ? (
+                    <AtlasAside quiz={study?.id ?? "linked"} {...voice} />
+                  ) : !alternateView && current?.speaker ? (
+                    <Cast
+                      key={location.key}
+                      speaker={current.speaker}
+                      scriptIndex={scriptIndex}
+                      setScriptIndex={setScriptIndex}
+                      {...voice}
+                    />
+                  ) : (
+                    <AtlasAside topic={contextTopic} {...voice} />
+                  ))}
               </div>
+              {commentaryError && panel !== "account" && (
+                <p role="alert">{commentaryError}</p>
+              )}
               {last && !selected ? (
                 <>
                   <Quiz key={study?.id} study={study} restart={() => go(1)} />

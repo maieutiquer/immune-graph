@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "commentary" boolean DEFAULT true NOT NULL;

@@ -3,7 +3,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export type AccountData = {
-  user: { name: string; email: string } | null;
+  user: { name: string; email: string; commentary: boolean } | null;
   sessionTag?: string;
   place: string | null;
   google: boolean;
@@ -24,6 +24,7 @@ export function isAccount(data: unknown): data is AccountData {
       : isRecord(data.user) &&
         typeof data.user.email === "string" &&
         typeof data.user.name === "string" &&
+        typeof data.user.commentary === "boolean" &&
         typeof data.sessionTag === "string" &&
         data.sessionTag.length > 0 &&
         (data.place === null || typeof data.place === "string"))

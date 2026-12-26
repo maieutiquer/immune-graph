@@ -22,12 +22,13 @@ try {
   } else {
     assert.equal(process.argv[2], "verify");
     const { rows } = await pool.query(`
-      SELECT "savedPlace", "accountId", "credentialID", counter::int
+      SELECT "savedPlace", commentary, "accountId", "credentialID", counter::int
       FROM "user" u JOIN account a ON a."userId"=u.id JOIN passkey p ON p."userId"=u.id
       WHERE email='upgrade@example.org'`);
     assert.deepEqual(rows, [
       {
         savedPlace: "step=4",
+        commentary: true,
         accountId: "test",
         credentialID: "test",
         counter: 1,

@@ -26,6 +26,7 @@ export const authFields = {
   user: {
     additionalFields: {
       savedPlace: { type: "string", required: false, input: false },
+      commentary: { type: "boolean", required: false, input: false },
     },
   },
   rateLimit: { enabled: true, storage: "database" },
