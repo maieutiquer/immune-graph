@@ -16,7 +16,7 @@ else
   [[ "$ROLLBACK" == true ]] || exit 1
 fi
 # Use GitHub's certificate, never the workflow-controlled predicate fields.
-source_sha=$("${verify[@]}" --format json |
+source_sha=$("${verify[@]}" --predicate-type https://slsa.dev/provenance/v1 --format json |
   jq -er '.[0].verificationResult.signature.certificate.sourceRepositoryDigest')
 [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 if [[ "$ROLLBACK" == false ]]; then

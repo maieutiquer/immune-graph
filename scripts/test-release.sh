@@ -26,7 +26,7 @@ if [[ "$*" == *" --predicate-type https://spdx.dev/Document/v2.3" ]]; then
   [[ -z "${NO_SBOM:-}" && "$*" == *"--source-digest $TRUSTED "* ]] || exit 1
   echo sbom >> "$LOG"
 else
-  [[ "$*" == *"--format json" ]] || exit 1
+  [[ -z "${NO_PROVENANCE:-}" && "$*" == *"--predicate-type https://slsa.dev/provenance/v1 --format json" ]] || exit 1
   if [[ "$ROLLBACK" == false ]]; then
     [[ "$*" == *"--source-digest $TRUSTED "* ]] || exit 1
   fi
@@ -68,6 +68,7 @@ export ROLLBACK=true
 [[ "$(bash scripts/verify-release.sh "$MANIFEST")" == "$PREVIOUS" ]] || exit 1
 [[ "$(paste -sd ' ' "$LOG")" == "provenance sbom" ]] || exit 1
 TRUSTED=invalid reject bash scripts/verify-release.sh "$MANIFEST"
+NO_PROVENANCE=yes reject bash scripts/verify-release.sh "$MANIFEST"
 NO_SBOM=yes reject bash scripts/verify-release.sh "$MANIFEST"
 echo tampered >> "$MANIFEST"
 reject bash scripts/verify-release.sh "$MANIFEST"

@@ -131,7 +131,7 @@ jobs:
           verify=(gh attestation verify immune-routes --repo "$GITHUB_REPOSITORY"
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml"
             --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners)
-          "${verify[@]}" --bundle "$PROVENANCE"
+          "${verify[@]}" --bundle "$PROVENANCE" --predicate-type https://slsa.dev/provenance/v1
           "${verify[@]}" --bundle "$SBOM" --predicate-type https://spdx.dev/Document/v2.3
 
   staging:
