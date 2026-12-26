@@ -16,6 +16,10 @@ The [five scripts](../apps/web/app/cast-scripts.ts) follow the same four speaker
 
 Give each speaker a point of view. The whole protein has big plans. The peptide has a grievance. MHC II would like a little credit. Let the reader set up the punchline, and reward either choice. A stage direction can add a second joke while the reader decides. Read the exchange aloud and cut any line that needs an explanation.
 
+## Give the book a voice
+
+In the [study margins](../apps/web/app/margins.ts), Atlas is an opinionated paperback with reading glasses. It has strong feelings about tight binding, pulp and the length of scientific words. Pick moments where the connection is easy to spot. On clinical journeys, keep the joke about vocabulary or the narrator. Leave illness and treatment out of the punchline. The same mute button works across the atlas.
+
 ## What to borrow
 
 [Porkbun](https://porkbun.com/about) gives its pig a staff biography. [SynSciCommics](https://www.synscicommics.com/) gives immune cells personalities. Recurring characters can make a tiny atlas feel familiar. [PostHog](https://posthog.com/handbook/brand/in-practice) uses a lighter touch inside its product, and [Mailchimp](https://styleguide.mailchimp.com/tldr/) changes tone with the reader’s situation. That distinction matters when someone is trying to recover from an error.

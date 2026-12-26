@@ -11,6 +11,15 @@ import {
   steps,
   type View,
 } from "../app/journey.ts";
+import { margins } from "../app/margins.ts";
+
+await test("the atlas only comments on topics in a study journey", () => {
+  const topics = new Set(studies.flatMap((study) => study.topics));
+  for (const [id, line] of margins) {
+    assert.ok(topics.has(id), id);
+    assert.ok(line.trim(), id);
+  }
+});
 
 await test("all steps reference real concepts and include evidence", () => {
   for (const step of steps) {

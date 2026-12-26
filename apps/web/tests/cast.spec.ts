@@ -96,3 +96,32 @@ test("returning to evidence through history closes chat but keeps the script", a
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(page.getByRole("figure")).toContainText("group project");
 });
+
+test("the atlas shares the mute setting and stays out of reference detours", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () =>
+    page.goto("/?journey=inflammation&step=3"),
+  );
+  const aside = page.getByRole("figure", { name: "Fictional dialogue" });
+  await expect(aside).toContainText("This meeting could have been a cytokine.");
+  await page.getByRole("button", { name: "Cast commentary" }).click();
+  await expect(aside).toHaveCount(0);
+  await page.getByRole("button", { name: "Journeys", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Linked recognition" })
+    .click();
+  await expect(page).toHaveURL("/");
+  await expect(aside).toHaveCount(0);
+  await page.getByRole("button", { name: "Cast commentary" }).click();
+  await expect(aside).toContainText("Protein");
+  await page.getByRole("button", { name: "Search atlas..." }).click();
+  await page.getByRole("searchbox").fill("cytokines");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Cytokines/ })
+    .click();
+  await expect(page.getByRole("heading", { name: "Cytokines" })).toBeVisible();
+  await expect(aside).toHaveCount(0);
+});

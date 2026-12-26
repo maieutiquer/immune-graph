@@ -32,7 +32,7 @@ import {
 import { Account } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { Canvas } from "../Canvas";
-import { Cast } from "../Cast";
+import { Cast, StudyAside } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
 import {
@@ -515,6 +515,14 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 <h2 aria-live="polite">
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
+                {!selected && studyTopic && (
+                  <StudyAside
+                    key={studyTopic}
+                    topic={studyTopic}
+                    enabled={commentary}
+                    toggle={() => setCommentary(!commentary)}
+                  />
+                )}
                 {!selected && !alternateView && current?.speaker && (
                   <Cast
                     key={location.key}
