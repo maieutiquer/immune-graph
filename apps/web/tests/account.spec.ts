@@ -280,6 +280,69 @@ test("the account switch and lesson bubble share one private preference across s
   await expect(page.getByRole("figure")).toContainText("Peptide");
 });
 
+test("rechecking the session keeps a reply until a confirmed mute", async ({
+  page,
+}) => {
+  let commentary = true;
+  let unavailable = false;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() === "POST") {
+      await pending;
+      return route.fulfill({ status: 503, json: null });
+    }
+    if (unavailable) return route.fulfill({ status: 503, json: null });
+    return route.fulfill({
+      json: {
+        google: false,
+        passwordLogin: true,
+        emailService: false,
+        user: { name: "Robin", email: "robin@example.org", commentary },
+        sessionTag: "current",
+        place: null,
+      },
+    });
+  });
+  const focus = () =>
+    page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+  await withAccountRefresh(page, () => page.goto("/"));
+  const bubble = page.getByRole("button", { name: "Cast commentary" });
+  const reply = page.getByRole("button", { name: "Reply to Protein" });
+  await reply.click();
+  const chat = page.getByRole("dialog", { name: "Cast chat" });
+  await chat.getByRole("button", { name: "Read the small print." }).click();
+  await withAccountRefresh(page, focus);
+  await expect(
+    page.locator('button[aria-label="Cast commentary"]'),
+  ).toBeEnabled();
+  await expect(chat).toContainText("Nothing about leaving.");
+  commentary = false;
+  await withAccountRefresh(page, focus);
+  await expect(chat).toHaveCount(0);
+  await expect(bubble).toHaveAttribute("aria-pressed", "false");
+  await bubble.click();
+  await expect(bubble).toBeDisabled();
+  await expect(reply).toHaveCount(0);
+  release();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t save");
+  await expect(bubble).toHaveAttribute("aria-pressed", "false");
+  unavailable = true;
+  await focus();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await expect(bubble).toHaveAttribute("aria-pressed", "false");
+  await bubble.click();
+  await expect(page.getByRole("alert")).toContainText("only applies here");
+  await expect(reply).toBeVisible();
+  await expect(chat).toHaveCount(0);
+});
+
 test("signing out clears both tabs even if the account service fails", async ({
   page,
   context,
