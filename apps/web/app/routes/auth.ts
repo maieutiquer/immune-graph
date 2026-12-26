@@ -86,9 +86,17 @@ export async function action(
   const url = new URL(request.url);
   if (url.pathname !== "/api/auth/" + path || url.search)
     return reply(null, 400);
+  let respondAfter = 0;
   try {
-    const { auth, accountSession, baseURL, guard, methods, verifyEmail } =
-      services();
+    const {
+      auth,
+      accountSession,
+      baseURL,
+      guard,
+      hasCredential,
+      methods,
+      verifyEmail,
+    } = services();
     if (
       (path === "sign-in/email" || path === "sign-up/email") &&
       !methods.passwordLogin
@@ -145,9 +153,27 @@ export async function action(
       rejected.headers.set("X-Password-Rejected", "common");
       return rejected;
     }
+    const sendsMail =
+      methods.emailService &&
+      (path === "sign-up/email" ||
+        path === "email-otp/send-verification-otp" ||
+        path === "email-otp/request-password-reset");
     const handle = async () => {
       const blocked = await guard(request, path, body);
       if (blocked) return blocked;
+      // Start after throttling and before any account-dependent work. Allow
+      // three seconds for delivery and another second for normal DB latency.
+      if (sendsMail) respondAfter = performance.now() + 4000;
+      // Recovery can replace an existing password, never add one to a
+      // Google-only account. Check again when consuming a previously issued code.
+      if (
+        path === "email-otp/request-password-reset" ||
+        path === "email-otp/reset-password"
+      ) {
+        if (typeof body.email !== "string") return reply(null, 400);
+        if (!(await hasCredential(body.email)))
+          return sendsMail ? reply({ ok: true }) : reply(null, 400);
+      }
       if (path === "sign-out") {
         const active = await accountSession(request);
         if (active instanceof Response) return active;
@@ -177,5 +203,10 @@ export async function action(
       : handle());
   } catch (error) {
     return unavailable("auth", error);
+  } finally {
+    // Release the password slot before waiting. Keep delivery attached to
+    // the request so Cloud Run cannot suspend it after responding.
+    const delay = respondAfter - performance.now();
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }
