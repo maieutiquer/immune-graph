@@ -3,7 +3,7 @@ set -euo pipefail
 
 check() {
   local expected=$1 change=$2 result
-  local plan
+  local plan phase=${3:-drift}
   plan=$(jq -n '
     {template: [{containers: [{
       image: "original", env: [{name:"A",value:"private"}, {name:"B",value:"2"}]
@@ -11,7 +11,10 @@ check() {
     | {resource_drift:[{type:"google_cloud_run_v2_service",
         change: {actions:["update"], before:$service, after:$service}}]}
     | .resource_drift[0].change |= ('"$change"')')
-  if result=$(jq -ef scripts/cloud-run-drift.jq <<<"$plan" 2>&1); then
+  if [[ "$phase" == promote ]]; then
+    plan=$(jq '{resource_changes:[{address:"google_cloud_run_v2_service.app",change:.resource_drift[0].change}]}' <<<"$plan")
+  fi
+  if result=$(jq --arg phase "$phase" -ef scripts/cloud-run-drift.jq <<<"$plan" 2>&1); then
     [[ "$expected" == pass ]]
   else
     [[ "$expected" != pass && "$result" == *"Cloud Run drift in $expected"* && "$result" != *private* ]]
@@ -44,3 +47,15 @@ check template.containers.depends_on '.after.template[0].containers[0].depends_o
 check template.containers.args '
   .before.template[0].containers[0].args = ["a","b"]
   | .after.template[0].containers[0].args = ["b","a"]'
+
+check pass '.after.labels = {} | .after.annotations = {} | .after.custom_audiences = []'
+check labels '.after.labels = {"private":"value"}'
+check annotations '.after.annotations = {"private":"value"}'
+check custom_audiences '.after.custom_audiences = ["private"]'
+check template.containers.env '.after.template[0].containers[0].env |= .[0:1]'
+check template.containers.image 'del(.after.template[0].containers[0].image)'
+check pass '.after.traffic[0].percent = 0' promote
+check custom_audiences '.after.custom_audiences = ["private"]' promote
+check template.containers.image '.after.template[0].containers[0].image = "other"' promote
+if result=$(jq --arg phase promote -ef scripts/cloud-run-drift.jq <<< '{"resource_changes":[]}' 2>&1); then exit 1; fi
+[[ "$result" == *"Missing promotion target"* ]]

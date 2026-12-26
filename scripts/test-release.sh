@@ -36,7 +36,9 @@ fi
 GH
 cat > "$work/curl" <<'CURL'
 #!/usr/bin/env bash
-[[ "$*" == *"https://www.immuneroutes.org/health" ]] || exit 1
+host=www.immuneroutes.org
+if [[ "$TARGET" == staging ]]; then host=staging.immuneroutes.org; fi
+[[ "$*" == *"--fail --max-time 25 --max-filesize 4096 --retry 2 https://$host/health" ]] || exit 1
 printf '%s' "$RESPONSE"
 CURL
 cat > "$work/git" <<'GIT'
@@ -78,6 +80,14 @@ bash scripts/rehearse-release.sh
 grep -qx 'revision=immune-routes-123' "$GITHUB_OUTPUT"
 grep -qx "source=$PREVIOUS" "$GITHUB_OUTPUT"
 : > "$GITHUB_OUTPUT"
+TARGET=staging bash scripts/rehearse-release.sh
+grep -qx 'revision=immune-routes-123' "$GITHUB_OUTPUT"
+: > "$GITHUB_OUTPUT"
+TARGET=invalid reject bash scripts/rehearse-release.sh
+RESPONSE="${RESPONSE/ok/failure}" reject bash scripts/rehearse-release.sh
+RESPONSE="${RESPONSE/immune-routes-123/invalid}" reject bash scripts/rehearse-release.sh
+RESPONSE="$RESPONSE $RESPONSE" reject bash scripts/rehearse-release.sh
+[[ ! -s "$GITHUB_OUTPUT" ]] || exit 1
 INCOMPATIBLE=yes reject bash scripts/rehearse-release.sh
 RESPONSE="${RESPONSE/$PREVIOUS/dddddddddddddddddddddddddddddddddddddddd}" reject bash scripts/rehearse-release.sh
 export RESPONSE='{"status":"ok","revision":"immune-routes-123"}'
