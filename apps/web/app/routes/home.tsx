@@ -42,7 +42,12 @@ import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, SearchStatus, Share, SkipLink, Topics } from "../Controls";
 import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
-import { journeyPath, pageMeta, publicOrigin } from "../discovery";
+import {
+  journeyPath,
+  learningResource,
+  pageMeta,
+  publicOrigin,
+} from "../discovery";
 import { allClaims } from "../evidence.server";
 import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
@@ -76,12 +81,17 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
       study.title + " · Immune Routes",
       study.question +
         " Explore the evidence and test your understanding with a quiz.",
+      learningResource(study.topics, loaderData.entries),
     );
   return [
     ...pageMeta(
       "/",
       "Immune Routes — Interactive immunology atlas",
       "Explore innate and adaptive immunity, from barrier defences to immune memory and disease. Follow guided journeys, check your understanding and inspect the evidence.",
+      learningResource(
+        [...new Set(steps.flatMap((step) => step.items))],
+        loaderData.entries,
+      ),
     ),
     ...(loaderData.verifyBing
       ? [{ name: "msvalidate.01", content: "7B5289C14F78632859C8F0DEDF694559" }]

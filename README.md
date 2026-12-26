@@ -18,7 +18,9 @@ The public [scientific evidence index](https://www.immuneroutes.org/evidence) co
 
 The [study guide](https://www.immuneroutes.org/guide) and [sitemap](https://www.immuneroutes.org/sitemap.xml) use the same journey catalog. Each journey has one canonical URL. Changing the diagram or resuming a step preserves the shared view without creating another search listing. [Container checks](./scripts/test-response.mjs) compare the sitemap with the links rendered before JavaScript runs.
 
-Meet [the creator](https://www.immuneroutes.org/about), try the [engineering case study](https://www.immuneroutes.org/engineering) or browse [selected releases](https://www.immuneroutes.org/releases). The [measurement notes](./docs/search.md) record the first lab traces and how to compare them with field data.
+Try the [engineering case study](https://www.immuneroutes.org/engineering) or browse [selected releases](https://www.immuneroutes.org/releases). The [measurement notes](./docs/search.md) record the first lab traces and how to compare them with field data.
+
+[JSON-LD](./apps/web/app/discovery.ts) describes the website, lessons, study guide and visible evidence sources using the same catalog as the atlas. Journey IDs determine the canonical URL. Search terms, account state and personal profiles stay out of structured data. Project links use [fixed server-side destinations](./apps/web/app/routes/repository.ts) to keep account handles out of page markup. The external repository and its history remain public.
 
 ## Engineering highlights
 
@@ -106,7 +108,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/evidence`](./apps/web/app/routes/evidence.tsx), [`/robots.txt`](./apps/web/app/routes/robots.ts), [`/sitemap.xml`](./apps/web/app/routes/sitemap.ts), [`/about`](./apps/web/app/routes/about.tsx), [`/engineering`](./apps/web/app/routes/engineering.tsx), [`/releases`](./apps/web/app/routes/releases.tsx), [`/guide`](./apps/web/app/routes/guide.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/privacy`](./apps/web/app/routes/privacy.tsx), [`/terms`](./apps/web/app/routes/terms.tsx), [`/contact`](./apps/web/app/routes/contact.tsx), [`/science`](./apps/web/app/routes/science.tsx), [`/evidence`](./apps/web/app/routes/evidence.tsx), [`/robots.txt`](./apps/web/app/routes/robots.ts), [`/sitemap.xml`](./apps/web/app/routes/sitemap.ts), [`/repository/:resource`](./apps/web/app/routes/repository.ts), [`/engineering`](./apps/web/app/routes/engineering.tsx), [`/releases`](./apps/web/app/routes/releases.tsx), [`/guide`](./apps/web/app/routes/guide.tsx), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
 - [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
 - [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 143 topic claims
 - [Explore](./apps/web/app/explore.ts) · 33 cells, 280 connections, 17 locations, 59 mechanism scenes, 34 additional claims

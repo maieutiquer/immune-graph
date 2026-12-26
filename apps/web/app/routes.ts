@@ -12,7 +12,7 @@ export default [
   route("evidence", "routes/evidence.tsx"),
   route("robots.txt", "routes/robots.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
-  route("about", "routes/about.tsx"),
+  route("repository/:resource", "routes/repository.ts"),
   route("engineering", "routes/engineering.tsx"),
   route("releases", "routes/releases.tsx"),
   route("guide", "routes/guide.tsx"),

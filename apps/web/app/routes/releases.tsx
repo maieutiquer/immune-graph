@@ -27,6 +27,7 @@ export function meta() {
     "/releases",
     "Release history · Immune Routes",
     "Explore selected changes to the immunology atlas and follow each release to the checks that verified it in production.",
+    { "@type": "CollectionPage" },
   );
 }
 
@@ -36,7 +37,7 @@ export default function Releases() {
       <p>
         Selected changes available to readers. Each time marks the public
         browser check that confirmed a production release. The{" "}
-        <a href="https://github.com/maieutiquer/immune-routes/actions/workflows/deploy.yml">
+        <a rel="nofollow noreferrer" href="/repository/deployments">
           full deployment log
         </a>{" "}
         also includes staging runs and cancelled attempts.
@@ -52,12 +53,7 @@ export default function Releases() {
           </time>
           <p>
             {summary}{" "}
-            <a
-              href={
-                "https://github.com/maieutiquer/immune-routes/actions/runs/" +
-                run
-              }
-            >
+            <a rel="nofollow noreferrer" href={"/repository/" + run}>
               View release checks<span className="sr-only"> for {title}</span>
             </a>
           </p>

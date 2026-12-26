@@ -9,6 +9,7 @@ export function meta() {
     "/contact",
     "Contact · Immune Routes",
     "Contact the Immune Routes operator for support, privacy requests or scientific corrections.",
+    { "@type": "ContactPage" },
   );
 }
 
@@ -50,7 +51,7 @@ export default function Contact({ loaderData }: Route.ComponentProps) {
       ) : (
         <p>
           Until a private address is published, you can{" "}
-          <a href="https://github.com/maieutiquer/immune-routes/issues/new?title=Private%20contact%20requested">
+          <a rel="nofollow noreferrer" href="/repository/contact">
             request a private contact channel
           </a>{" "}
           on GitHub. This request is public and shows your GitHub username.
@@ -64,7 +65,7 @@ export default function Contact({ loaderData }: Route.ComponentProps) {
       </p>
       <h2 id="corrections">Scientific corrections and feedback</h2>
       <p>
-        <a href="https://github.com/maieutiquer/immune-routes/issues/new">
+        <a rel="nofollow noreferrer" href="/repository/issues">
           Open a public issue
         </a>{" "}
         with the topic, the diagram or wording in question and a source if
@@ -74,11 +75,11 @@ export default function Contact({ loaderData }: Route.ComponentProps) {
       <h2>Security reports</h2>
       <p>
         Use the{" "}
-        <a href="https://github.com/maieutiquer/immune-routes/security/advisories/new">
+        <a rel="nofollow noreferrer" href="/repository/security">
           private vulnerability form
         </a>{" "}
         for security flaws. If unavailable, follow the{" "}
-        <a href="https://github.com/maieutiquer/immune-routes/blob/main/SECURITY.md">
+        <a rel="nofollow noreferrer" href="/repository/policy">
           security reporting instructions
         </a>
         .

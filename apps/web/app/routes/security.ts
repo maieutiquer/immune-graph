@@ -1,10 +1,14 @@
+import { publicOrigin } from "../discovery";
+import { hostedOrigin } from "../origin.server";
+
 export function loader() {
+  const origin = hostedOrigin(process.env.APP_ENV) ?? publicOrigin;
   return new Response(
     [
-      "Contact: https://github.com/maieutiquer/immune-routes/security/advisories/new",
+      "Contact: " + origin + "/repository/security",
       "Expires: 2027-12-01T00:00:00Z",
       "Preferred-Languages: en",
-      "Policy: https://github.com/maieutiquer/immune-routes/blob/main/SECURITY.md",
+      "Policy: " + origin + "/repository/policy",
       "",
     ].join("\n"),
     {

@@ -78,7 +78,6 @@ export async function testResponses(origin, host, name, analytics) {
   assert.deepEqual(urls, [
     site + "/",
     site + "/guide",
-    site + "/about",
     site + "/engineering",
     site + "/releases",
     site + "/science",
@@ -88,34 +87,90 @@ export async function testResponses(origin, host, name, analytics) {
     site + "/terms",
     ...journeys,
   ]);
-  for (const [path, card] of [
-    ["/guide", "atlas"],
-    ["/about", "project"],
-    ["/engineering", "project"],
-    ["/releases", "project"],
+  /** @param {string} html */
+  function graph(html) {
+    const scripts = Array.from(
+      html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g),
+    );
+    assert.equal(scripts.length, 1);
+    const data = object(JSON.parse(text(scripts[0]?.[1])));
+    assert.equal(data["@context"], "https://schema.org");
+    return objects(data["@graph"]);
+  }
+  const guideItems = objects(
+    object(graph(guide)[0]?.mainEntity).itemListElement,
+  );
+  assert.deepEqual(
+    guideItems.map((item) => item.url),
+    [site + "/", ...journeys],
+  );
+  const resources = new Set();
+  for (const path of [
+    "/guide",
+    "/engineering",
+    "/releases",
+    "/science",
+    "/contact",
+    "/evidence",
   ]) {
-    const head =
-      (await (await request(String(path), 200)).text()).split("</head>")[0] ??
-      "";
+    const document = await (await request(path, 200)).text();
+    assert.doesNotMatch(
+      document,
+      /linkedin\.com|github\.com\/maieutiquer|About the creator|project-share\.jpg/i,
+    );
+    assert.equal(graph(document)[0]?.url, site + path);
+    for (const match of document.matchAll(/href="(\/repository\/[^"]+)"/g))
+      resources.add(text(match[1]));
+    const head = document.split("</head>")[0] ?? "";
     assert.ok(head.includes(`<link rel="canonical" href="${site}${path}"`));
     assert.ok(
-      head.includes(`property="og:image" content="${site}/${card}-share.jpg"`),
+      head.includes(`property="og:image" content="${site}/atlas-share.jpg"`),
     );
     assert.ok(
       head.includes('name="twitter:card" content="summary_large_image"'),
     );
   }
-  for (const image of ["/project-share.jpg", "/atlas-share.jpg"]) {
-    const response = await request(image, 200);
-    assert.equal(response.headers.get("content-type"), "image/jpeg");
+  for (const path of ["/about", "/project-share.jpg", "/repository/unknown"]) {
+    const missing = await request(path, 404);
+    assert.equal(missing.headers.has("location"), false);
+    await missing.body?.cancel();
+  }
+  const image = await request("/atlas-share.jpg", 200);
+  assert.equal(image.headers.get("content-type"), "image/jpeg");
+  await image.body?.cancel();
+  const repo = "https://github.com/maieutiquer/immune-routes";
+  assert.ok(resources.has("/repository/security"));
+  for (const path of resources) {
+    const response = await request(path + "?token=" + marker, 302);
+    const target = text(response.headers.get("location"));
+    assert.ok(target.startsWith(repo + "/") && !target.includes(marker));
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    if (path === "/repository/security")
+      assert.equal(target, repo + "/security/advisories/new");
     await response.body?.cancel();
   }
+  const claim = graph(
+    await (await request("/evidence?claim=C-003", 200)).text(),
+  )[0];
+  assert.deepEqual(
+    objects(claim?.citation).map((c) => c.url),
+    ["https://www.nature.com/articles/314537a0"],
+  );
   const shared = await (
     await request("/?journey=complement&step=4&token=" + marker, 200)
   ).text();
   assert.ok(
     shared.includes(
       '<link rel="canonical" href="' + site + '/?journey=complement"',
+    ),
+  );
+  const lesson = graph(shared)[0];
+  assert.equal(lesson?.url, site + "/?journey=complement");
+  assert.deepEqual(lesson?.["@type"], ["WebPage", "LearningResource"]);
+  assert.ok(
+    objects(lesson?.about).some(
+      (term) =>
+        term["@type"] === "DefinedTerm" && term["@id"] === site + "/#term-c3b",
     ),
   );
   assert.ok(shared.includes("<title>Complement · Immune Routes</title>"));
@@ -127,10 +182,14 @@ export async function testResponses(origin, host, name, analytics) {
     /^text\/plain; charset=utf-8$/i,
   );
   const contact = await policy.text();
-  assert.match(
-    contact,
-    /^Contact: https:\/\/github\.com\/maieutiquer\/immune-routes\/security\/advisories\/new$/m,
+  assert.ok(
+    contact.includes(
+      "Contact: https://" +
+        (host || "www.immuneroutes.org") +
+        "/repository/security",
+    ),
   );
+  assert.ok(!contact.includes("github.com"));
   assert.match(contact, /^Expires: \d{4}-\d{2}-\d{2}T00:00:00Z$/m);
 
   const page = await request("/?view=anatomy&token=" + marker, 200);
@@ -150,6 +209,8 @@ export async function testResponses(origin, host, name, analytics) {
   );
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
+  assert.equal(graph(html)[0]?.["@type"], "WebSite");
+  assert.equal(graph(html)[0]?.url, site + "/");
   assert.ok(html.includes('href="/guide"'));
   assert.ok(html.includes('<link rel="canonical" href="' + site + '/"'));
   assert.doesNotMatch(html, /<style\b|\sstyle=/);

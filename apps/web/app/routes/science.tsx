@@ -80,7 +80,7 @@ export default function Science() {
       </p>
       <p>
         Our{" "}
-        <a href="https://github.com/maieutiquer/immune-routes/blob/main/packages/knowledge-base/README.md">
+        <a rel="nofollow noreferrer" href="/repository/reading">
           reading guide and review policy
         </a>{" "}
         describe what to check when a claim changes. We reserve expert review
@@ -89,7 +89,7 @@ export default function Science() {
       <p>
         <a href="/contact#corrections">Report a scientific error</a> with the
         topic and source. Corrections can be traced in the{" "}
-        <a href="https://github.com/maieutiquer/immune-routes/commits/main/packages/knowledge-base/">
+        <a rel="nofollow noreferrer" href="/repository/history">
           content history
         </a>
         .
