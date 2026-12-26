@@ -483,6 +483,7 @@ h1 {
 .step-heading {
   display: grid;
   grid-template-columns: 1fr auto;
+  column-gap: 8px;
   align-items: center;
 }
 .cast-toggle {
@@ -1200,6 +1201,11 @@ article p {
   }
   .journey-head {
     margin: 0 calc(-1 * var(--pad)) 16px;
+  }
+  .cast-toggle {
+    width: 44px;
+    height: 44px;
+    margin: -9px -10px -9px 0;
   }
   .body {
     display: contents;

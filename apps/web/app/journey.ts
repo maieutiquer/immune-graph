@@ -10,30 +10,35 @@ export type AtlasState = {
 export const steps = [
   {
     title: "Meet the players",
+    speaker: "antigen",
     view: "network",
     items: ["bcell", "tcell", "antigen"],
     concepts: ["comparison", "capture", "recognition"],
   },
   {
     title: "Capture the protein",
+    speaker: "bcell",
     view: "mechanism",
     items: ["bcr", "antigen"],
     concepts: ["capture"],
   },
   {
     title: "Display a fragment",
+    speaker: "peptide",
     view: "mechanism",
     items: ["peptide", "mhc"],
     concepts: ["processing"],
   },
   {
     title: "Recognise the pair",
+    speaker: "mhc",
     view: "mechanism",
     items: ["tcr", "priming", "location"],
     concepts: ["recognition", "comparison"],
   },
   {
     title: "Check your understanding",
+    speaker: null,
     view: "network",
     items: [],
     concepts: ["comparison"],

@@ -23,7 +23,7 @@ test("cast commentary follows the lesson and can be muted without changing the s
   page,
 }) => {
   await page.goto("/");
-  const cast = page.getByRole("figure", { name: "Cast commentary" });
+  const cast = page.getByRole("figure", { name: "Fictional dialogue" });
   const toggle = page.getByRole("button", { name: "Cast commentary" });
   const next = page.getByRole("button", { name: "Next step" });
   await expect(cast).toContainText("Protein");
@@ -42,11 +42,13 @@ test("cast commentary follows the lesson and can be muted without changing the s
   await expect(explanation).toBeVisible();
   await page.getByRole("button", { name: "Anatomy", exact: true }).click();
   await expect(cast).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
   await page.getByRole("button", { name: "Return to step 3" }).click();
   await next.click();
   await expect(cast).toContainText("MHC II");
   await page.getByRole("button", { name: /T-cell priming/ }).click();
   await expect(cast).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
   await page.getByRole("button", { name: "Resume journey" }).click();
   await expect(cast).toContainText("MHC II");
   await next.click();
