@@ -560,9 +560,10 @@ test("a basophil search opens the cell and its mouse study keeps its scope", asy
   await panel.getByRole("button", { name: "View evidence" }).click();
   const evidence = page.getByRole("dialog", { name: "Evidence" });
   await expect(evidence.getByRole("article")).toContainText("mouse");
+  await expect(evidence.getByRole("article")).toContainText("in cell culture");
   await expect(evidence.getByRole("link")).toHaveAttribute(
     "href",
-    /2017.01422\/full$/,
+    "https://pubmed.ncbi.nlm.nih.gov/25156365/",
   );
 });
 

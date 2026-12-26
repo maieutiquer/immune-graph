@@ -269,7 +269,12 @@ export function Rod(pos: Piece) {
   );
 }
 
-export function Ig({ tip = gold, ...pos }: Piece & { tip?: string }) {
+export function Ig({
+  light = "currentColor",
+  tip = gold,
+  lightTip = tip,
+  ...pos
+}: Piece & { light?: string; tip?: string; lightTip?: string }) {
   return (
     <At {...pos}>
       <path
@@ -280,7 +285,7 @@ export function Ig({ tip = gold, ...pos }: Piece & { tip?: string }) {
         strokeLinecap="round"
       />
       <path
-        d="M-5 46V-1L-35 -34M5 46V-1L35 -34M-23 0L-46 -25M23 0L46 -25"
+        d="M-5 46V-1L-35 -34M5 46V-1L35 -34"
         stroke="currentColor"
         strokeWidth="9"
         strokeLinejoin="round"
@@ -288,8 +293,22 @@ export function Ig({ tip = gold, ...pos }: Piece & { tip?: string }) {
         fill="none"
       />
       <path
-        d="M-26 -24L-35 -34M-37 -15L-46 -25M26 -24L35 -34M37 -15L46 -25"
+        d="M-23 0L-46 -25M23 0L46 -25"
+        stroke={light}
+        strokeLinecap="round"
+        strokeWidth="9"
+        fill="none"
+      />
+      <path
+        d="M-26 -24L-35 -34M26 -24L35 -34"
         stroke={tip}
+        strokeLinecap="round"
+        strokeWidth="9"
+        fill="none"
+      />
+      <path
+        d="M-37 -15L-46 -25M37 -15L46 -25"
+        stroke={lightTip}
         strokeLinecap="round"
         strokeWidth="9"
         fill="none"
@@ -331,17 +350,32 @@ export function Membrane(pos: Piece) {
 export function Groove({
   cargo = "peptide",
   color = mint,
+  mhc,
   ...pos
-}: Piece & { cargo?: "peptide" | "lipid" | "metabolite" | "none" }) {
+}: Piece & {
+  cargo?: "peptide" | "lipid" | "metabolite" | "none";
+  mhc?: "I" | "II" | undefined;
+}) {
   return (
     <At color={color} {...pos}>
       <Membrane y={61} color={color} />
-      <path
-        d="M-12 75V34M12 75V34"
+      {/* Only the alpha chain of MHC I spans the membrane (C-801).
+          Use a plain base when the class is unspecified. */}
+      <g
+        data-mhc={mhc}
         stroke="currentColor"
         strokeWidth="9"
         strokeLinecap="round"
-      />
+      >
+        {mhc ? (
+          <>
+            <path d="M-12 75V34" />
+            {mhc === "II" && <path d="M12 75V34" />}
+          </>
+        ) : (
+          <path d="M-17 35H17L10 61H-10Z" fill="currentColor" />
+        )}
+      </g>
       <path
         d="M-45 -11Q-35 -19 -27 1Q0 24 27 1Q35 -19 45 -11L37 29Q0 53 -37 29Z"
         fill="#14324d"

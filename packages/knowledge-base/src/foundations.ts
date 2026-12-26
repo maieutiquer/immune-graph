@@ -159,14 +159,14 @@ export const foundationEntries: Record<string, Entry> = {
     title: "Lymphocyte recirculation",
     kind: "Transport",
     description:
-      "Many B and T cells enter a lymph node from blood through specialised vessels called high endothelial venules. They can leave in outgoing lymph and return to the blood. Each visit offers another chance to encounter a target.",
+      "Many B and T cells enter a lymph node from blood through specialised vessels called high endothelial venules. They can leave in outgoing lymph and return to the blood. Memory T cells can also enter a node in lymph arriving from tissues.",
     aliases: [
       "HEV",
       "High endothelial venule",
       "Efferent lymphatic",
       "Lymphocyte trafficking",
     ],
-    claims: ["C-020", "C-021"],
+    claims: ["C-020", "C-021", "C-024"],
   },
   spleen: {
     title: "Spleen",
@@ -311,5 +311,14 @@ export const foundationClaims: Record<string, Claim> = {
     text: "M cells collect intestinal antigen for Peyer’s patches in the small bowel.",
     limit:
       "This illustrates one sampling route in organised gut tissue. Other mucosal sites differ.",
+  },
+  "C-024": {
+    source: "Afferent Lymphatic Transport and Peripheral Tissue Immunity",
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7789254/",
+    locator:
+      "Figure 1 and paragraph immediately before Lymph Transport to Lymph Nodes on memory lymphocytes",
+    text: "Memory T cells can travel from peripheral tissues to a draining lymph node in incoming lymph.",
+    limit:
+      "This is a different route from entry of naïve lymphocytes through blood vessels. The mix of cells varies with the tissue.",
   },
 };

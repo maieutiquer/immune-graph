@@ -26,8 +26,8 @@ export const sites = [
   place(
     "node",
     "Lymph node",
-    "A follicle meets the T-cell area. Blood and lymph bring different visitors to the node.",
-    ["C-020", "C-007", "C-019", "C-700", "C-701", "C-715"],
+    "A follicle meets the T-cell area. The follicle marker locates B cells. In mice, class switching often begins before B cells enter a germinal centre.",
+    ["C-020", "C-007", "C-019", "C-700", "C-701", "C-715", "C-211", "C-212"],
     [
       ["Lymph node", 300, 182, ["node"]],
       [
@@ -80,7 +80,7 @@ export const sites = [
     "follicle",
     "Germinal centre",
     "A closer look inside an active follicle. The light zone contains a branching network and the dark zone contains many dividing cells.",
-    ["C-212", "C-506", "C-508", "C-511", "C-702"],
+    ["C-212", "C-506", "C-508", "C-511", "C-702", "C-716"],
     [
       [
         "Germinal centre",
@@ -95,7 +95,7 @@ export const sites = [
         ["light-zone", "b-competition", "affinity", "tfh", "cd40"],
       ],
       ["Dark zone", 366, 360, ["dark-zone", "hypermutation"]],
-      ["Support cell", 508, 287, ["fdc"]],
+      ["Support cell", 503, 243, ["fdc"]],
     ],
   ),
   place(
@@ -138,11 +138,11 @@ export const sites = [
     "lymph",
     "Lymphatic vessels",
     "A collecting vessel carries lymph from tissue towards a draining lymph node. Paired valve leaflets help keep fluid moving in one direction.",
-    ["C-019", "C-021", "C-200", "C-705"],
+    ["C-019", "C-021", "C-200", "C-705", "C-024"],
     [
       ["Lymph vessel", 309, 175, ["lymph"]],
       ["Dendritic cell", 476, 218, ["dendritic"]],
-      ["Lymph flow", 384, 322, ["recirculation"]],
+      ["Memory T cell", 384, 322, ["recirculation"]],
       ["Draining node", 543, 368, ["node"]],
     ],
   ),
@@ -150,7 +150,7 @@ export const sites = [
     "blood",
     "Bloodstream",
     "A blood vessel in section. The coloured white cells represent examples from circulating populations, including rare immune cells.",
-    ["C-706", "C-707", "C-708", "C-113", "C-407"],
+    ["C-706", "C-707", "C-708", "C-113", "C-407", "C-543"],
     [
       ["Monocyte", 324, 192, ["monocyte"]],
       [
@@ -221,7 +221,7 @@ export const sites = [
       ["Peyer’s patch", 333, 339, ["peyer-patch", "malt"]],
       ["Gut lumen", 520, 139, ["microbiota", "secretory-component", "iga"]],
       ["M cell", 296, 225, ["microfold"]],
-      ["IgA transport", 527, 248, ["pigr", "dimeric-iga"]],
+      ["IgA transport", 527, 235, ["pigr", "dimeric-iga"]],
       ["Plasma cell", 514, 354, ["plasma"]],
     ],
   ),
@@ -261,7 +261,7 @@ export const sites = [
     ["C-108", "C-111", "C-106", "C-307", "C-308", "C-311"],
     [
       ["Vessel wall", 302, 213, ["inflammation", "cytokines", "type-iii"]],
-      ["Leaving blood", 496, 222, ["extravasation", "chemokines", "c5a"]],
+      ["Leaving blood", 484, 222, ["extravasation", "chemokines", "c5a"]],
       [
         "Macrophage",
         327,
@@ -349,7 +349,7 @@ export const sites = [
     [
       ["Donor tissue", 287, 143, ["allograft"]],
       ["Vessel lining", 524, 202, ["hyperacute-rejection"]],
-      ["Antibody", 332, 308, ["antibody"]],
+      ["Antibody", 334, 332, ["antibody"]],
       ["Graft vessel", 514, 358, ["type-ii"]],
     ],
   ),
@@ -426,7 +426,7 @@ export const siteClaims: Record<string, Claim> = {
     url: "https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2025.1577206/full",
     locator:
       "Results, Panel design and Healthy adults, including immune subset definitions",
-    text: "Human blood samples contain diverse lymphocytes including CD4 and CD8 T cells, memory B cells and NK cells.",
+    text: "Human blood samples contain diverse lymphocytes including CD4 and CD8 T cells and memory B cells.",
     limit:
       "The marker denotes a circulating population. Blood counts cannot locate where a cell first developed, became active or encountered its target.",
   },
@@ -509,5 +509,14 @@ export const siteClaims: Record<string, Claim> = {
     text: "Reduced MHC I expression on some tumour cells can weaken an inhibitory interaction with NK cells.",
     limit:
       "Killing depends on the balance of signals. This example is distinct from checkpoint signalling through PD-1 in T cells.",
+  },
+  "C-716": {
+    source: "Alsoussi et al. · Nature (2023)",
+    url: "https://pubmed.ncbi.nlm.nih.gov/37011668/",
+    locator:
+      "Abstract, findings on spike-specific germinal centre B cells after boosting",
+    text: "Researchers observed germinal centre B-cell responses to the spike protein after an mRNA vaccine booster in people.",
+    limit:
+      "This claim uses the abstract. The marker shows where B cells respond. The study does not establish how every vaccine or dose affects germinal centres.",
   },
 };

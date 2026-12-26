@@ -54,22 +54,22 @@ function Signal({
 }
 
 function Pair({
-  top = lilac,
   bottom = mint,
+  mhc,
   label,
   cargo = "peptide",
 }: {
-  top?: string;
+  mhc?: "I" | "II";
   bottom?: string;
   label?: string;
   cargo?: "peptide" | "lipid" | "metabolite";
 }) {
   return (
     <At y={7} scale={0.86}>
-      <Groove color={bottom} cargo={cargo} />
-      <g className="mech-bind">
-        <Membrane y={-76} color={top} />
-        <Receptor y={-10} color={top} />
+      <Groove color={bottom} cargo={cargo} mhc={mhc} />
+      <g className="mech-bind" data-receptor="tcr">
+        <Membrane y={-76} color={lilac} />
+        <Receptor y={-10} color={lilac} />
       </g>
       {label && <MicroLabel y={40} text={label} />}
     </At>
@@ -182,12 +182,71 @@ function IgPair({ component = false }: { component?: boolean }) {
       />
       {component && (
         <path
-          d="M-37 18Q-24 34 8 26T39 14"
+          d="M-25 6Q-12 24 11 15L25 5"
           stroke={mint}
           strokeWidth="10"
           fill="none"
           strokeLinecap="round"
         />
+      )}
+    </>
+  );
+}
+
+// Keep both routes through the middle cell, clear of the junctions and nucleus.
+// The lumen is above the epithelium in both views (C-501, C-504).
+function GutTransport({ iga = false }: { iga?: boolean }) {
+  return (
+    <>
+      <Tissue count={1} x={-70} />
+      <Tissue count={1} x={70} />
+      <rect
+        data-transport-cell=""
+        x="-47"
+        y="-35"
+        width="94"
+        height="70"
+        rx="11"
+        fill="#173a52"
+        stroke={iga ? blue : gold}
+        strokeWidth="2"
+      />
+      <ellipse cx="-35" cy="10" rx="8" ry="15" fill="#16223a" stroke={blue} />
+      <g transform="translate(6 0)">
+        <g className={iga ? "mech-vesicle to-lumen" : "mech-vesicle"}>
+          {iga ? (
+            <At scale={0.37}>
+              <ellipse
+                rx="82"
+                ry="53"
+                fill="#102037"
+                stroke={blue}
+                strokeWidth="5"
+              />
+              <IgPair />
+              <path
+                d="M-25 6Q0 31 25 6M0 19V58"
+                stroke={mint}
+                fill="none"
+                strokeLinecap="round"
+                strokeWidth="9"
+              />
+            </At>
+          ) : (
+            <>
+              <circle r="20" fill="#102037" stroke={gold} strokeWidth="2" />
+              <Protein size={32} />
+            </>
+          )}
+        </g>
+      </g>
+      {iga ? (
+        <MicroLabel y={-56} text="Lumen" />
+      ) : (
+        <>
+          <Cell x={-30} y={63} scale={0.32} />
+          <Cell x={30} y={66} color={lilac} scale={0.29} />
+        </>
       )}
     </>
   );
@@ -204,13 +263,7 @@ function Tagged({ color = mint }: { color?: string }) {
   );
 }
 
-function Attack({
-  nk = false,
-  antibody = false,
-}: {
-  nk?: boolean;
-  antibody?: boolean;
-}) {
+function Attack({ nk = false }: { nk?: boolean }) {
   return (
     <>
       <Cell
@@ -222,15 +275,15 @@ function Attack({
       />
       <Cell kind="target" scale={0.6} x={47} y={10} color={coral} />
       <Release x={-13} y={-4} scale={0.47} color={gold} angle={15} />
-      {antibody ? (
+      {nk ? (
         <>
           <Ig scale={0.34} angle={85} x={4} y={-20} />
           <MicroLabel y={64} text="CD16 + IgG" />
         </>
       ) : (
         <>
-          <At angle={90} x={1} y={19} scale={0.22}>
-            <Pair top={nk ? blue : lilac} bottom={coral} />
+          <At angle={-90} x={1} y={19} scale={0.22}>
+            <Pair mhc="I" bottom={coral} />
           </At>
           <MicroLabel y={65} text="Granules" color={gold} />
         </>
@@ -502,12 +555,12 @@ export function MechanismActor({ topic }: { topic: string }) {
         </At>
       );
     case "mhc":
-      return <Groove />;
+      return <Groove mhc="II" />;
     case "bcell":
       return (
         <>
           <Artwork name="bcell" size={135} x={-68} y={-51} />
-          <Groove scale={0.42} y={-59} />
+          <Groove mhc="II" scale={0.42} y={-59} />
         </>
       );
     case "tcr":
@@ -515,18 +568,18 @@ export function MechanismActor({ topic }: { topic: string }) {
         <>
           <Membrane color={lilac} y={-61} />
           <Receptor y={18} />
-          <Groove scale={0.68} y={22} />
+          <Groove mhc="II" scale={0.68} y={22} />
         </>
       );
     case "recognition":
-      return <Pair label="MHC II" />;
+      return <Pair mhc="II" label="MHC II" />;
     case "priming":
       return (
         <>
           <Cell x={-32} kind="dc" scale={0.55} color={blue} />
           <Cell x={41} scale={0.58} color={lilac} />
-          <At angle={-90} scale={0.28}>
-            <Pair />
+          <At angle={90} scale={0.28}>
+            <Pair mhc="II" bottom={blue} />
           </At>
         </>
       );
@@ -685,18 +738,7 @@ export function MechanismActor({ topic }: { topic: string }) {
       );
     case "malt":
     case "microfold":
-      return (
-        <>
-          <Tissue />
-          <g className="mech-slide">
-            <At>
-              <Protein size={37} />
-            </At>
-          </g>
-          <Cell x={-27} y={63} scale={0.32} />
-          <Cell x={22} y={66} color={lilac} scale={0.29} />
-        </>
-      );
+      return <GutTransport />;
     case "epithelium":
       return (
         <>
@@ -867,18 +909,23 @@ export function MechanismActor({ topic }: { topic: string }) {
           <At y={23} scale={0.86}>
             <Tagged />
           </At>
-          {[-1, 0, 1].map((n) => (
-            <g key={n}>
+          {[-43, -28, -16, 11, 25, 40].map((x) => (
+            <g key={x}>
               <path
-                d={`M0 -71V-52L${n * 23} -30`}
+                d={`M0 -71V-54L${x} ${Math.abs(x) > 20 ? -38 : -30}`}
                 stroke={lilac}
-                strokeWidth="5"
+                strokeWidth="4"
                 fill="none"
               />
-              <Bead x={n * 23} y={-30} color={lilac} r={8} />
+              <Bead
+                x={x}
+                y={Math.abs(x) > 20 ? -38 : -30}
+                color={lilac}
+                r={6}
+              />
             </g>
           ))}
-          <MicroLabel x={34} y={-56} text="C1q" />
+          <MicroLabel x={34} y={-58} text="C1q" />
         </>
       );
     case "lectin":
@@ -1063,7 +1110,7 @@ export function MechanismActor({ topic }: { topic: string }) {
     case "mhc-i":
       return (
         <>
-          <Groove color={coral} />
+          <Groove mhc="I" color={coral} />
           <MicroLabel y={-46} text="Viral peptide" color={gold} />
         </>
       );
@@ -1084,18 +1131,48 @@ export function MechanismActor({ topic }: { topic: string }) {
         </>
       );
     case "cross-presentation":
-      return <Pair label="MHC I" bottom={blue} />;
+      return <Pair mhc="I" label="MHC I" bottom={blue} />;
     case "pdc":
       return (
         <>
-          <Signal source={blue} message="IFN" color={mint} />
+          <circle
+            cx="-24"
+            r="57"
+            fill="#173a52"
+            stroke={blue}
+            strokeWidth="3"
+          />
+          <ellipse
+            cx="-43"
+            cy="12"
+            rx="25"
+            ry="29"
+            fill="#16223a"
+            stroke={blue}
+          />
+          <circle
+            cx="-3"
+            cy="-19"
+            r="22"
+            fill="#102037"
+            stroke={mint}
+            strokeWidth="3"
+          />
           <path
-            d="M-60 -14q8 -20 16 0t16 0t16 0"
+            d="M-17 -20q7 -16 14 0t14 0"
             fill="none"
             stroke={gold}
             strokeWidth="4"
           />
-          <MicroLabel text="TLR7" x={-33} y={13} />
+          <path
+            d="M-6 -11L0 -4L6 -11M0 -4V10"
+            fill="none"
+            stroke={lilac}
+            strokeWidth="4"
+          />
+          <MicroLabel text="TLR7" x={1} y={27} />
+          <Release x={38} y={-9} color={mint} scale={0.68} />
+          <MicroLabel text="IFN" x={58} y={25} color={mint} />
         </>
       );
     case "cdc2":
@@ -1103,8 +1180,8 @@ export function MechanismActor({ topic }: { topic: string }) {
         <>
           <Cell kind="dc" color={blue} x={-37} scale={0.47} />
           <Cell color={lilac} x={43} scale={0.55} />
-          <At scale={0.3} angle={-90}>
-            <Pair bottom={blue} />
+          <At scale={0.3} angle={90}>
+            <Pair mhc="II" bottom={blue} />
           </At>
           <MicroLabel text="CD4" x={44} y={8} />
         </>
@@ -1198,13 +1275,13 @@ export function MechanismActor({ topic }: { topic: string }) {
           <Cell x={-37} y={41} scale={0.53} />
           <Cell x={42} scale={0.56} color={lilac} />
           <At x={-1} angle={90} y={-32} scale={0.23}>
-            <Groove />
+            <Groove mhc="II" />
           </At>
           <At x={-2} angle={89} y={-13} scale={0.2}>
-            <Groove />
+            <Groove mhc="II" />
           </At>
           <At x={-1} y={37} angle={90} scale={0.22}>
-            <Groove />
+            <Groove mhc="II" />
           </At>
         </>
       );
@@ -1236,7 +1313,7 @@ export function MechanismActor({ topic }: { topic: string }) {
       return (
         <>
           <Ig x={-42} y={-14} scale={0.77} />
-          <Ig x={42} y={-14} scale={0.77} color={lilac} />
+          <Ig x={42} y={-14} scale={0.77} color={lilac} light={mint} />
           <MicroLabel text="IgM" x={-42} y={57} />
           <MicroLabel text="IgG" x={42} y={57} />
         </>
@@ -1262,7 +1339,7 @@ export function MechanismActor({ topic }: { topic: string }) {
         </>
       );
     case "comparison":
-      return <Pair label="MHC II" />;
+      return <Pair mhc="II" label="MHC II" />;
     case "igd":
       return (
         <>
@@ -1323,7 +1400,7 @@ export function MechanismActor({ topic }: { topic: string }) {
         </>
       );
     case "adcc":
-      return <Attack nk antibody />;
+      return <Attack nk />;
     case "memory-b":
       return (
         <>
@@ -1441,29 +1518,12 @@ export function MechanismActor({ topic }: { topic: string }) {
         </>
       );
     case "pigr":
-      return (
-        <>
-          <Tissue />
-          <g className="mech-transit">
-            <At scale={0.65}>
-              <IgPair />
-              <path
-                d="M-39 16Q0 41 39 16M0 29V53"
-                stroke={mint}
-                fill="none"
-                strokeLinecap="round"
-                strokeWidth="8"
-              />
-            </At>
-          </g>
-          <MicroLabel y={-61} text="Lumen" />
-        </>
-      );
+      return <GutTransport iga />;
     case "secretory-component":
       return (
         <>
           <IgPair component />
-          <path d="M0 45V31" stroke={mint} strokeWidth="2" />
+          <path d="M0 45V21" stroke={mint} strokeWidth="2" />
           <MicroLabel y={67} text="Component" />
         </>
       );
@@ -1493,13 +1553,7 @@ export function MechanismActor({ topic }: { topic: string }) {
       return (
         <>
           <Ig x={-44} scale={0.71} />
-          <Ig x={44} scale={0.71} tip={lime} />
-          <path
-            d="M22 0L11 -19M66 0L77 -19"
-            stroke={lilac}
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
+          <Ig x={44} scale={0.71} light={lilac} lightTip={lime} />
           <MicroLabel y={65} text="Mouse study" />
         </>
       );

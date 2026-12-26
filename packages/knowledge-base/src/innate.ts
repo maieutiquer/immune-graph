@@ -554,7 +554,7 @@ export const innateClaims: Record<string, Claim> = {
       "Activation of complement, paragraph on C5 cleavage and terminal C5b-9",
     text: "Insertion of the membrane attack complex can kill some Gram-negative bacteria.",
     limit:
-      "The complex can also remain soluble. Even membrane insertion need not cause lysis.",
+      "Soluble C5b–9 can form in plasma without making a pore. Even membrane insertion need not cause lysis.",
   },
   "C-123": {
     source: janeway,

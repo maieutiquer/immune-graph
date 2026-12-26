@@ -10,6 +10,22 @@ export const mechanismClaims: Record<string, Claim> = {
     limit:
       "Smears illustrate appearance in blood. The colours, proportions and granule counts in these schematics are illustrative and cannot identify a cell in tissue.",
   },
+  "C-801": {
+    source: "Janeway et al. · Immunobiology, 5th ed. (2001)",
+    url: "https://www.ncbi.nlm.nih.gov/sites/books/NBK27098/",
+    locator: "§3-14, Figures 3.20 and 3.21 on MHC subunits",
+    text: "Only the alpha chain of MHC I crosses the membrane. Both chains of MHC II cross it.",
+    limit:
+      "The diagrams simplify the peptide-binding groove. The beads do not specify peptide length or sequence.",
+  },
+  "C-802": {
+    source: "Janeway et al. · Immunobiology, 5th ed. (2001)",
+    url: "https://www.ncbi.nlm.nih.gov/sites/books/NBK27100/",
+    locator: "§2-6, Figure 2.10 and accompanying description of C1q",
+    text: "C1q has six globular heads that can engage antibodies bound to a target.",
+    limit:
+      "The drawing shows one view of C1q and omits the associated enzymes C1r and C1s.",
+  },
 };
 
 type Actor = [topic: string, name: string, detail: string];
@@ -58,7 +74,7 @@ export const mechanisms = [
       ["peptide", "Peptide", "Short fragment"],
       ["mhc", "MHC II", "Holds peptide"],
     ],
-    ["C-004", "C-003", "C-002", "C-005"],
+    ["C-004", "C-003", "C-002", "C-005", "C-801"],
   ),
   scene(
     "synapse",
@@ -70,7 +86,7 @@ export const mechanisms = [
       ["tcr", "T-cell receptor", "Checks both"],
       ["recognition", "Recognition", "Help is possible"],
     ],
-    ["C-002", "C-004", "C-005", "C-006"],
+    ["C-002", "C-004", "C-005", "C-006", "C-801"],
   ),
   scene(
     "meeting",
@@ -82,7 +98,7 @@ export const mechanisms = [
       ["tcell", "Helper T cell", "CD4"],
       ["location", "T–B border", "Cells meet"],
     ],
-    ["C-007", "C-005", "C-006", "C-008", "C-020"],
+    ["C-007", "C-005", "C-006", "C-008", "C-020", "C-801"],
   ),
   scene(
     "defence",
@@ -104,7 +120,7 @@ export const mechanisms = [
       ["humoral", "Soluble", "Antibodies"],
       ["cell-mediated", "Cellular", "Cytotoxic T cell"],
     ],
-    ["C-012", "C-013", "C-540", "C-204", "C-205"],
+    ["C-012", "C-013", "C-540", "C-203", "C-204", "C-205", "C-801"],
   ),
   scene(
     "origins",
@@ -150,7 +166,7 @@ export const mechanisms = [
       ["spleen", "Spleen", "From blood"],
       ["malt", "Gut tissue", "Via M cells"],
     ],
-    ["C-022", "C-023", "C-500"],
+    ["C-022", "C-023", "C-500", "C-501"],
   ),
   scene(
     "airway",
@@ -183,7 +199,7 @@ export const mechanisms = [
     [
       ["pattern-recognition", "TLR4 complex", "Senses LPS"],
       ["macrophage", "Macrophage", "Releases signals"],
-      ["cytokines", "TNF", "Stickier vessels"],
+      ["cytokines", "TNF response", "More ICAM-1"],
     ],
     ["C-105", "C-106", "C-107", "C-010"],
   ),
@@ -231,7 +247,7 @@ export const mechanisms = [
       ["lectin", "Lectin", "Sugar pattern"],
       ["alternative", "Alternative", "C3 hydrolysis"],
     ],
-    ["C-115", "C-116", "C-117", "C-118"],
+    ["C-115", "C-116", "C-117", "C-118", "C-802"],
   ),
   scene(
     "convertase",
@@ -310,7 +326,7 @@ export const mechanisms = [
       ["cd8", "CD8 T cell", "Granule release"],
       ["apoptosis", "Apoptosis", "Cell breaks down"],
     ],
-    ["C-203", "C-204", "C-205"],
+    ["C-203", "C-204", "C-205", "C-801"],
   ),
   scene(
     "cross",
@@ -321,7 +337,7 @@ export const mechanisms = [
       ["cdc1", "cDC1", "Takes up material"],
       ["cross-presentation", "Display", "For CD8 T cells"],
     ],
-    ["C-401", "C-201", "C-203"],
+    ["C-401", "C-201", "C-203", "C-801"],
   ),
   scene(
     "sentinels",
@@ -333,7 +349,7 @@ export const mechanisms = [
       ["cdc2", "cDC2", "Helps prime CD4"],
       ["langerhans", "Langerhans cell", "Skin to node"],
     ],
-    ["C-400", "C-402", "C-401", "C-403"],
+    ["C-400", "C-402", "C-401", "C-403", "C-801"],
   ),
   scene(
     "helpers",
@@ -374,11 +390,11 @@ export const mechanisms = [
   scene(
     "skin",
     "Basophils and ILC2s",
-    "In inflamed mouse skin, basophil IL-4 helped ILC2s divide.",
+    "Basophil IL-4 helped mouse ILC2s divide in culture.",
     ">",
     [
       ["basophil", "Basophil", "Releases IL-4"],
-      ["basophil-help", "Nearby ILC2s", "More division"],
+      ["basophil-help", "Mouse ILC2s", "Divide in culture"],
     ],
     ["C-407", "C-408", "C-800", "C-406"],
   ),
@@ -392,7 +408,7 @@ export const mechanisms = [
       ["light-zone", "Light zone", "B cell samples"],
       ["b-competition", "Competition", "T-cell help"],
     ],
-    ["C-506", "C-507", "C-508", "C-509", "C-004"],
+    ["C-506", "C-507", "C-508", "C-509", "C-004", "C-801"],
   ),
   scene(
     "mutation",
@@ -412,10 +428,10 @@ export const mechanisms = [
     "A switch can preserve binding while changing function.",
     "·",
     [
-      ["switching", "Class switch", "Same binding site"],
+      ["switching", "Antibody units", "Same binding site"],
       ["plasma", "Plasma cell", "Antibody secretion"],
     ],
-    ["C-210", "C-211", "C-214", "C-212", "C-540"],
+    ["C-210", "C-211", "C-216", "C-214", "C-212", "C-540"],
   ),
   scene(
     "recognition",
@@ -426,7 +442,7 @@ export const mechanisms = [
       ["antibody", "Antibody", "Intact target"],
       ["comparison", "Helper T cell", "Peptide on MHC II"],
     ],
-    ["C-215", "C-218", "C-001", "C-002", "C-005", "C-006", "C-004"],
+    ["C-215", "C-218", "C-001", "C-002", "C-005", "C-006", "C-004", "C-801"],
   ),
   scene(
     "isotypes",
@@ -534,7 +550,7 @@ export const mechanisms = [
     "M cells carry some particles into lymphoid tissue.",
     ">",
     [
-      ["microfold", "M cell", "Takes up particles"],
+      ["microfold", "M cell", "Carries particles"],
       ["peyer-patch", "Peyer’s patch", "Tissue beneath"],
     ],
     ["C-501", "C-500"],
@@ -568,7 +584,7 @@ export const mechanisms = [
       ["receptor-editing", "Immature B cell", "New light chain"],
       ["peripheral-tolerance", "Naïve T cell", "Can become anergic"],
     ],
-    ["C-301", "C-302"],
+    ["C-301", "C-302", "C-540"],
   ),
   scene(
     "self",

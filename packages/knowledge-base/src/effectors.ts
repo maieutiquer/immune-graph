@@ -124,8 +124,8 @@ export const effectorClaims: Record<string, Claim> = {
     source,
     url: "https://www.ncbi.nlm.nih.gov/sites/books/NBK27144/",
     locator:
-      "§3-3, Figure 3.3, §3-4 on flexibility and the chapter section summary",
-    text: "The two Fab arms of a typical IgG have antigen-binding sites at their tips. The Fc stem can interact with effector cells.",
+      "Figures 3.1–3.3 on heavy and light chains and Fab and Fc, §3-4 on flexibility and the section summary",
+    text: "The two Fab arms of a typical IgG each contain parts of a heavy and a light chain. Both chains contribute to the binding site at the tip. The Fc stem can interact with effector cells.",
     limit:
       "The Y represents a single IgG molecule. Some other antibody classes form larger assemblies.",
   },
@@ -150,8 +150,9 @@ export const effectorClaims: Record<string, Claim> = {
   "C-543": {
     source,
     url: receptors,
-    locator: "§9-21, Figure 9.34 and paragraph on cytotoxic granules",
-    text: "On human NK cells, CD16 can engage target-bound IgG, including IgG1 and IgG3, and trigger killing by granule release.",
+    locator:
+      "§9-21, second paragraph on peripheral blood, Figure 9.34 and paragraph on cytotoxic granules",
+    text: "NK cells circulate in blood. On human NK cells, CD16 can engage target-bound IgG, including IgG1 and IgG3, and trigger killing by granule release.",
     limit:
       "This is an antibody-dependent route to killing. NK cells can also respond without antibody.",
   },
