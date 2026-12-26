@@ -1,4 +1,17 @@
-import { MessageCircleMore, MessageCircleOff } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  MessageCircleMore,
+  MessageCircleOff,
+  Reply,
+} from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { scripts, type Speaker } from "./cast-scripts";
+import { Dialog } from "./Controls";
+
+import "./cast.css";
 
 // These portraits belong to the fictional commentary, never the diagrams.
 function Protein() {
@@ -106,68 +119,280 @@ function Mhc() {
   );
 }
 
+function HelperTCell() {
+  return (
+    <>
+      <path
+        stroke="#d3a9ff"
+        strokeWidth="4"
+        d="M25 14L21 6M33 14L31 5M48 20L54 13M52 26L60 22M50 46L57 50M45 51L50 57M18 48L12 55M13 41L5 44M14 24L6 19M18 18L11 12"
+      />
+      <circle cx="32" cy="33" r="22" fill="#9d61e2" stroke="#e0b1ff" />
+      <circle cx="32" cy="30" r="19" fill="#cea2ff" />
+      <path stroke="#fff1ff" d="M21 19Q25 16 31 16" />
+      <g stroke="#321947">
+        <circle cx="22" cy="31" r="7" fill="#f3edff" />
+        <circle cx="42" cy="31" r="7" fill="#f3edff" />
+        <path d="M29 30Q32 28 35 30M23 30v2M43 30v2M29 42Q33 45 37 40" />
+      </g>
+    </>
+  );
+}
+
 const cast = {
-  antigen: {
-    name: "Protein",
-    Portrait: Protein,
-    line: "My agent promised me a big part.",
-  },
-  bcell: {
-    name: "B cell",
-    Portrait: BCell,
-    line: "We just met and I’m already attached.",
-  },
-  peptide: {
-    name: "Peptide",
-    Portrait: Peptide,
-    line: "This is my big part? I’m calling my agent.",
-  },
-  mhc: {
-    name: "MHC II",
-    Portrait: Mhc,
-    line: "Finally, some recognition for the supporting cast!",
-  },
+  antigen: { name: "Protein", Portrait: Protein },
+  bcell: { name: "B cell", Portrait: BCell },
+  peptide: { name: "Peptide", Portrait: Peptide },
+  mhc: { name: "MHC II", Portrait: Mhc },
+  tcell: { name: "Helper T cell", Portrait: HelperTCell },
 };
+
+type Prop = (typeof scripts)[number]["prop"];
+
+function Costume({ prop }: { prop: Prop }) {
+  switch (prop) {
+    case "none":
+      return null;
+    case "cap":
+      return (
+        <g transform="rotate(-12 30 10)">
+          <path d="M17 7V14Q31 22 45 14V7" fill="#5942a5" stroke="#bcabff" />
+          <path
+            d="M7 6L31 -2L56 6L31 13Z"
+            fill="#7964cc"
+            stroke="#cfbaff"
+            strokeWidth="2"
+          />
+          <path d="M31 6L54 8V20" stroke="#ffda65" strokeWidth="2" />
+          <path d="M54 19V23" stroke="#ffda65" strokeWidth="4" />
+        </g>
+      );
+    case "sunhat":
+      return (
+        <g transform="rotate(12 32 12)">
+          <path
+            d="M17 13Q18 -3 32 -1Q47 -2 48 13"
+            fill="#f3c269"
+            stroke="#ffe2a1"
+          />
+          <path d="M18 10H47" stroke="#d95b52" strokeWidth="5" />
+          <ellipse
+            cx="32"
+            cy="15"
+            rx="27"
+            ry="3"
+            fill="#ffdb88"
+            stroke="#ffedb9"
+            strokeWidth="2"
+          />
+        </g>
+      );
+    case "hearts":
+      return (
+        <path
+          fill="#ff648c"
+          stroke="#ffc2ce"
+          strokeWidth="1.5"
+          d="M7 15C-10 5 3 -3 7 4C13 -4 23 5 7 15ZM50 6C38 -2 47 -8 50 -3C54 -8 63 -2 50 6Z"
+        />
+      );
+    case "crown":
+      return (
+        <g transform="rotate(10 32 10)">
+          <path
+            d="M15 0L24 7L32 -4L40 7L49 0L46 15H18Z"
+            fill="#ffbd36"
+            stroke="#fff299"
+            strokeWidth="2"
+          />
+          <path d="M32 6L35 9L32 12L29 9Z" fill="#f04668" />
+        </g>
+      );
+  }
+}
+
+function Message({
+  from,
+  prop,
+  line,
+  reply,
+}: {
+  from: keyof typeof cast;
+  prop: Prop;
+  line: string;
+  reply?: () => void;
+}) {
+  const { name, Portrait } = cast[from];
+  return (
+    <figure key={from} className="cast" aria-label="Fictional dialogue">
+      <svg
+        width="52"
+        height="52"
+        viewBox="0 0 64 64"
+        aria-hidden="true"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="3"
+      >
+        <Portrait />
+        <g
+          transform={
+            from === "peptide"
+              ? "translate(1 8) rotate(-15 32 32)"
+              : from === "mhc"
+                ? "translate(1 -8) rotate(12 32 12)"
+                : undefined
+          }
+        >
+          <Costume prop={prop} />
+        </g>
+      </svg>
+      <figcaption>
+        <b>{name}</b> “{line}”{" "}
+        {reply && (
+          <button
+            className="cast-reply"
+            aria-label={"Reply to " + name}
+            aria-haspopup="dialog"
+            onClick={reply}
+          >
+            <Reply /> Reply
+          </button>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+type Scene = (typeof scripts)[number][Speaker];
+
+function Conversation({ scene, prop }: { scene: Scene; prop: Prop }) {
+  const [choice, setChoice] = useState<number>();
+  const response = useRef<HTMLDivElement>(null);
+  const answer = choice === undefined ? undefined : scene.replies[choice];
+  useLayoutEffect(() => {
+    if (answer) response.current?.scrollIntoView({ block: "nearest" });
+  }, [answer]);
+  return (
+    <>
+      <h3>Pick your reply</h3>
+      <div className="cast-choices">
+        {scene.replies.map(([text], index) => (
+          <button
+            key={text}
+            aria-pressed={choice === index}
+            onClick={() => setChoice(index)}
+          >
+            {text}
+            <Reply />
+          </button>
+        ))}
+      </div>
+      <div
+        className="cast-answer"
+        ref={response}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {answer ? (
+          <Message
+            key={answer[0]}
+            prop={prop}
+            from={answer[1]}
+            line={answer[2]}
+          />
+        ) : (
+          <em>{scene.aside}</em>
+        )}
+      </div>
+    </>
+  );
+}
 
 export function Cast({
   speaker,
   enabled,
   toggle,
+  scriptIndex,
+  setScriptIndex,
 }: {
-  speaker: keyof typeof cast;
+  speaker: Speaker;
   enabled: boolean;
   toggle: () => void;
+  scriptIndex: number;
+  setScriptIndex: (index: number) => void;
 }) {
-  const { name, Portrait, line } = cast[speaker];
+  const [chat, setChat] = useState(false);
+  const script = scripts[scriptIndex]!;
+  const scene = script[speaker];
+  function cycle(direction: number) {
+    setScriptIndex((scriptIndex + direction + scripts.length) % scripts.length);
+  }
   return (
     <>
-      <button
-        className="cast-toggle"
-        aria-label="Cast commentary"
-        aria-pressed={enabled}
-        title={enabled ? "Hide cast commentary" : "Show cast commentary"}
-        onClick={toggle}
-      >
-        {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
-      </button>
-      {enabled && (
-        <figure key={speaker} className="cast" aria-label="Fictional dialogue">
-          <svg
-            width="52"
-            height="52"
-            viewBox="0 0 64 64"
-            aria-hidden="true"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="3"
+      <div className="cast-tools">
+        {enabled && (
+          <button
+            className="cast-toggle"
+            aria-label="Next script"
+            title="Next script"
+            onClick={() => cycle(1)}
           >
-            <Portrait />
-          </svg>
-          <figcaption>
-            <b>{name}</b> “{line}”
-          </figcaption>
-        </figure>
+            <Clapperboard />
+          </button>
+        )}
+        <button
+          className="cast-toggle"
+          aria-label="Cast commentary"
+          aria-pressed={enabled}
+          title={enabled ? "Hide cast commentary" : "Show cast commentary"}
+          onClick={toggle}
+        >
+          {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
+        </button>
+      </div>
+      {enabled && (
+        <div className="cast-preview" aria-live="polite" aria-atomic="true">
+          <Message
+            from={speaker}
+            prop={script.prop}
+            line={scene.line}
+            reply={() => setChat(true)}
+          />
+        </div>
+      )}
+      {chat && (
+        <Dialog title="Cast chat" close={() => setChat(false)}>
+          <div className="script-picker">
+            <button
+              className="square"
+              aria-label="Previous script"
+              onClick={() => cycle(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <div aria-live="polite" aria-atomic="true">
+              <span className="eyebrow">
+                Script {scriptIndex + 1} of {scripts.length}
+              </span>
+              <strong>{script.title}</strong>
+            </div>
+            <button
+              className="square"
+              aria-label="Next script"
+              onClick={() => cycle(1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="cast-chat">
+            <div aria-live="polite" aria-atomic="true">
+              <Message from={speaker} line={scene.line} prop={script.prop} />
+            </div>
+            <Conversation key={script.title} scene={scene} prop={script.prop} />
+          </div>
+        </Dialog>
       )}
     </>
   );

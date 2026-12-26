@@ -243,6 +243,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   );
   const [filter, setFilter] = useState("");
   const [commentary, setCommentary] = useState(true);
+  const [scriptIndex, setScriptIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const canvasExpanded = expanded && !overview;
   const body = useRef<HTMLDivElement>(null);
@@ -349,7 +350,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       if (e.key === "Escape") setExpanded(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        show("search");
+        if (!document.querySelector("dialog[open]")) show("search");
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -516,7 +517,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </h2>
                 {!selected && !alternateView && current?.speaker && (
                   <Cast
+                    key={current.speaker}
                     speaker={current.speaker}
+                    scriptIndex={scriptIndex}
+                    setScriptIndex={setScriptIndex}
                     enabled={commentary}
                     toggle={() => setCommentary(!commentary)}
                   />
