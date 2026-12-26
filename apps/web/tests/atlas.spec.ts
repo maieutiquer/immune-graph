@@ -533,8 +533,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         .getByRole("button", { name: "B cell", exact: true });
       await cell.click();
       await expect(cell).toHaveAttribute("aria-current", "true");
+      await page.mouse.move(0, 0);
       await expect(cell.locator(".reticle")).toHaveCSS("opacity", "1");
-      await page.getByRole("button", { name: "Resume journey" }).click();
+      // Even a sustained press near the edge must finish on the same button.
+      await page.getByRole("button", { name: "Resume journey" }).click({
+        position: { x: 3, y: 24 },
+        delay: 150,
+      });
       await page.getByRole("button", { name: "Next step" }).press("Enter");
       await expect(page).toHaveURL("/?step=2");
       const scene = page.locator(".diagram > svg");

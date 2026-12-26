@@ -173,14 +173,7 @@
       background-color 160ms,
       color 160ms,
       border-color 160ms,
-      box-shadow 180ms,
-      scale 210ms var(--spring),
-      translate 210ms var(--settle);
-  }
-  button:enabled:active,
-  .option:has(:enabled):active {
-    scale: 0.96;
-    transition-duration: 65ms;
+      box-shadow 180ms;
   }
   .modal input:focus {
     box-shadow: 0 0 18px #58e3cf30;
@@ -214,17 +207,25 @@
   article a .lucide {
     transition:
       transform 280ms var(--spring),
-      color 180ms;
+      scale 120ms var(--spring);
   }
   .brand:is(:hover, :focus-visible) img {
     transform: rotate(60deg);
   }
-  :is(.topics button, .step-link, .option, .primary):is(
+  :where(.topics button, .step-link, .option, .primary):is(
       :hover,
       :focus-visible
     ):not(:disabled) {
-    translate: 0 -2px;
     box-shadow: 0 5px 16px #58e3cf24;
+  }
+  /* Keep the pointer over the control even when pressed near an edge. */
+  button:enabled:active,
+  .option:has(:enabled):active {
+    box-shadow: inset 0 3px 8px #03091255;
+    transition-duration: 65ms;
+  }
+  button:enabled:active .lucide {
+    scale: 0.85;
   }
   .topics button:is(:hover, :focus-visible) :is(.thumb, [data-artwork]),
   .step-link:is(:hover, :focus-visible) .step-number,
