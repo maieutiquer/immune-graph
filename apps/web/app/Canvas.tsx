@@ -340,18 +340,17 @@ function Viewport({
   label: string | undefined;
   children: ReactNode;
 }) {
-  const diagram = useRef<HTMLDivElement>(null);
   const rate = usePlaybackRate();
-  useLayoutEffect(() => {
-    applyRate(diagram.current, rate, true);
-  }, [rate, play]);
   const overview = visual.kind === "all";
   const automatic = !overview && (visual.kind !== "linked" || !!focus);
   const max = overview ? 500 : 300;
-  const { viewport, camera, zoom, scale, pan } = useDiagramZoom(
+  const { viewport, diagram, camera, zoom, scale, pan } = useDiagramZoom(
     automatic ? (visual.kind === "detail" ? 103 : 110) : 100,
     max,
   );
+  useLayoutEffect(() => {
+    applyRate(diagram.current, rate, true);
+  }, [diagram, rate, play]);
   const mapLabel = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const tag = mapLabel.current;
@@ -383,7 +382,7 @@ function Viewport({
       observer.disconnect();
       box.removeEventListener("transitionend", place);
     };
-  }, [overview, highlight, camera, viewport]);
+  }, [overview, highlight, camera, viewport, diagram, play]);
   const [ping, setPing] = useState<{
     x: number;
     y: number;
@@ -393,6 +392,7 @@ function Viewport({
   const moved = useRef(false);
   function move(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.pointerId !== e.pointerId) return;
+    if (!(e.buttons & 1)) return stop(e);
     const x = e.clientX - drag.current.x;
     const y = e.clientY - drag.current.y;
     if (
