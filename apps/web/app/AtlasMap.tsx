@@ -201,6 +201,7 @@ export function Directory({
           />
         </label>
         <SearchStatus
+          heading="h2"
           id="network-results"
           count={count}
           empty={`No matches in ${tab.toLowerCase()}.`}

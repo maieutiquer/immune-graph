@@ -194,7 +194,7 @@ test("readers can bypass the full list and hear network and scene matches", asyn
   await expect(page.getByRole("status")).toHaveText("No matches in cells.");
   await expect(filter).toHaveAttribute("aria-controls", "network-results");
   await expect(
-    page.getByRole("heading", { name: "No matches in cells." }),
+    page.getByRole("heading", { name: "No matches in cells.", level: 2 }),
   ).toHaveId("network-results");
   await filter.clear();
   await expect(page.getByRole("status")).toHaveText(/\d+ results/);
@@ -224,9 +224,9 @@ test("readers can bypass the full list and hear network and scene matches", asyn
   );
   await expect(scenes).toBeFocused();
   await expect(scenes).toHaveAttribute("aria-controls", "scene-results");
-  await expect(page.getByRole("heading", { name: /No scenes match/ })).toHaveId(
-    "scene-results",
-  );
+  await expect(
+    page.getByRole("heading", { name: /No scenes match/, level: 3 }),
+  ).toHaveId("scene-results");
 });
 
 test("checking an answer gives keyboard focus to feedback", async ({
