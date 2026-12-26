@@ -20,7 +20,13 @@ import {
   Share2,
   Trophy,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   useFetcher,
   useLocation,
@@ -207,7 +213,9 @@ function Quiz({
   const feedback = useRef<HTMLOutputElement>(null);
   const keyboardSubmitter = useRef<Element | null>(null);
   const pendingVisit = useRef<typeof visit>(null);
-  useEffect(() => {
+  // Register before the disabled submit button paints. Keyboard users can
+  // move focus immediately, before a passive effect has a chance to run.
+  useLayoutEffect(() => {
     if (fetcher.state === "idle" || !submitted?.keyboard) return;
     // If the reader moves on, switch to a polite status before the reply
     // arrives. Never pull focus back from another control.
@@ -509,37 +517,37 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     },
   });
   const commentary = voice?.enabled ?? false;
-  const { data: learning, record, identified } = progress;
+  const { data: learning, record, reader } = progress;
   const journeyId = study?.id ?? "linked";
   const focus = topic || studyTopic;
   // A shared page can mark a topic read but must never replace a checkpoint.
   // A cookie refresh, opt-in or another tab changing accounts must not
   // replay an already displayed topic into a different reader's history.
-  const observed = useRef<string | undefined>(undefined);
+  const observed = useRef<{
+    topic: string | undefined;
+    reader: string;
+    recorded: boolean;
+  } | null>(null);
+  const showingReading =
+    !all && !canvasExpanded && !state.evidence && !panel && sheet === null;
   useEffect(() => {
-    if (!identified || observed.current === focus) return;
-    observed.current = focus;
-    if (
-      focus &&
-      !document.hidden &&
-      !all &&
-      !canvasExpanded &&
-      !state.evidence &&
-      !panel &&
-      sheet === null
-    ) {
-      record({ topic: focus, revision: revisions[focus]?.revised ?? 1 });
+    if (!reader) return;
+    if (!observed.current || observed.current.topic !== focus)
+      observed.current = { topic: focus, reader, recorded: false };
+    const visit = observed.current;
+    if (!focus || !showingReading || visit.reader !== reader || visit.recorded)
+      return;
+    const topicId = focus;
+    function visible() {
+      if (document.hidden || visit.recorded) return;
+      visit.recorded = true;
+      record({ topic: topicId, revision: revisions[topicId]?.revised ?? 1 });
     }
-  }, [
-    focus,
-    identified,
-    record,
-    all,
-    canvasExpanded,
-    state.evidence,
-    panel,
-    sheet,
-  ]);
+    visible();
+    if (visit.recorded) return;
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
+  }, [focus, reader, record, showingReading]);
   const go = (
     n: number,
     route: Study | null | undefined = study,
