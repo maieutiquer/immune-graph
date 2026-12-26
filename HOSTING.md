@@ -7,9 +7,11 @@ flowchart TD
     accTitle: Immune Routes release and runtime boundaries
     main[Merge to main] --> build[Build Linux image once]
     build --> checks[Chrome with Postgres · Trivy · signed provenance and SBOM]
-    checks --> migrate[Staging migration job]\n    migrate --> staging[Staging candidate · smoke test · switch traffic]
+    checks --> migrate[Staging migration job]
+    migrate --> staging[Staging candidate · smoke test · switch traffic]
     staging --> gate{Production approval}
-    gate -->|Same digest| migrateProd[Production migration job]\n    migrateProd --> prod[Production candidate · smoke test · switch traffic]
+    gate -->|Same digest| migrateProd[Production migration job]
+    migrateProd --> prod[Production candidate · smoke test · switch traffic]
     apex[immuneroutes.org] -->|App 308 for shared atlas links| www[www.immuneroutes.org]
     www --> prod
     prod -->|Restricted pooled login| db[(Neon PostgreSQL)]
@@ -21,7 +23,7 @@ flowchart TD
 
 ## Security review
 
-The [migration job](./infrastructure/terraform/bootstrap/migration.tf) runs separately from web requests. Only its identity should read the pinned migration login. Audit exceptions pair that identity with that one secret. Review job updates and service account bindings in both projects. See [setup and rotation](./apps/web/scripts/README.md#hosted-migration-job) and [release failure handling](./docs/release.md#schema-and-rollback-compatibility).
+The [migration job](./infrastructure/terraform/bootstrap/migration.tf) runs separately from web requests. Only its identity should read the pinned migration login. Audit exceptions pair that identity with that one secret. Cloud Run Data Access logs include job execution. Review ingestion costs and alert delivery. Review job updates and service account bindings in both projects. See [setup and rotation](./apps/web/scripts/README.md#hosted-migration-job) and [release failure handling](./docs/release.md#schema-and-rollback-compatibility).
 
 See the [threat model](./docs/threat-model.md) for trust boundaries, tests and remaining risks.
 
@@ -100,7 +102,7 @@ Review [monitoring charges](https://cloud.google.com/stackdriver/pricing) before
 
 The [bootstrap audit settings](./infrastructure/terraform/bootstrap/audit.tf) manage Data Access logging per service. Review existing audit settings, exemptions, log routing, reader permissions, retention and expected ingestion cost before applying in staging. Reconcile any existing policy first. Check the [federation audit trail](https://docs.cloud.google.com/iam/docs/audit-logging/examples-workload-identity) from token exchange through impersonation to resource access.
 
-With the operator channel configured, separate log alerts flag identity changes, secret reads outside the app runtime, and account errors or mail pressure. Additional alerts cover secret version changes, logging sinks and exclusions, Cloud Run service changes outside the deploy identity and token issuance by principals with a non-service-account email. Check the [service account log examples](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts) when validating the latter filter. It cannot classify callers without an email. Planned changes can generate notifications. The optional backup identity is exempt from secret-read alerts only on its dedicated reader secret. All reads are still audited. Verify the principal, secret resource, time and change record privately. Avoid broad exemptions. Check the project logs for other events during the 15-minute notification limit. Automatic incident closure alone cannot prove recovery.
+With the operator channel configured, separate log alerts flag identity changes, secret reads outside the app runtime, and account errors or mail pressure. Additional alerts cover secret version changes, logging sinks and exclusions, Cloud Run service changes and migration job changes or executions outside the deploy identity and token issuance by principals with a non-service-account email. Check the [service account log examples](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts) when validating the latter filter. It cannot classify callers without an email. Planned changes can generate notifications. The optional backup identity is exempt from secret-read alerts only on its dedicated reader secret. All reads are still audited. Verify the principal, secret resource, time and change record privately. Avoid broad exemptions. Check the project logs for other events during the 15-minute notification limit. Automatic incident closure alone cannot prove recovery.
 
 Before production adoption, confirm staging logs and actual notification delivery using a synthetic account event and a non-sensitive test secret. Confirm normal service reads are quiet. Repeat after changing sinks or recipients. Review production independently. Remove the alert resources if delivery is noisy while retaining the read trail.
 

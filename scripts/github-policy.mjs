@@ -60,11 +60,11 @@ export function deploymentIdentities(response, host) {
   };
   const ids = identities.map(value);
   if (
-    vars.total_count === 9 &&
+    vars.total_count === 10 &&
     value("PUBLIC_HOST") === host &&
     value("REGION") === "us-central1" &&
     ids.every(Boolean) &&
-    ["DATABASE", "AUTH", "GOOGLE_OAUTH"].every((key) =>
+    ["DATABASE", "MIGRATION", "AUTH", "GOOGLE_OAUTH"].every((key) =>
       /^[1-9]\d*$/.test(value(key + "_SECRET_VERSION")),
     )
   )

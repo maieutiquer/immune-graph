@@ -89,7 +89,8 @@ function check(config) {
       volume.secret.secret === "immune-routes-migration-url" &&
       volume.secret.items.length === 1 &&
       volume.secret.items[0].path === "url" &&
-      /^[1-9][0-9]*$/.test(volume.secret.items[0].version),
+      /^[1-9][0-9]*$/.test(env.MIGRATION_SECRET_VERSION ?? "") &&
+      volume.secret.items[0].version === env.MIGRATION_SECRET_VERSION,
   );
   assert.deepEqual(container.volumeMounts, [
     { name: "migration", mountPath: "/migration" },

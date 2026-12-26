@@ -6,6 +6,7 @@ variable "projects" {
     region                      = string
     auth_secret_version         = number
     database_secret_version     = number
+    migration_secret_version    = number
     google_oauth_secret_version = number
   }))
   nullable = false
@@ -17,7 +18,7 @@ variable "projects" {
         length(p.project_id) <= 30 && can(regex("^immune-routes-${env}-[a-z0-9]+$", p.project_id)) &&
         can(regex("^[1-9][0-9]+$", p.project_number)) &&
         can(regex("^[a-z]+-[a-z]+[0-9]+$", p.region)) &&
-        alltrue([for version in [p.auth_secret_version, p.database_secret_version, p.google_oauth_secret_version] :
+        alltrue([for version in [p.auth_secret_version, p.database_secret_version, p.migration_secret_version, p.google_oauth_secret_version] :
           can(regex("^[1-9][0-9]*$", tostring(version)))
         ])
       ])
@@ -40,6 +41,7 @@ locals {
       GCP_DEPLOY_SERVICE_ACCOUNT      = "immune-routes-deploy@${p.project_id}.iam.gserviceaccount.com"
       GCP_WORKLOAD_IDENTITY_PROVIDER  = "projects/${p.project_number}/locations/global/workloadIdentityPools/immune-routes-github/providers/${env}"
       GCP_AUTH_SECRET_VERSION         = tostring(p.auth_secret_version)
+      GCP_MIGRATION_SECRET_VERSION    = tostring(p.migration_secret_version)
       GCP_DATABASE_SECRET_VERSION     = tostring(p.database_secret_version)
       GCP_GOOGLE_OAUTH_SECRET_VERSION = tostring(p.google_oauth_secret_version)
     } : "${env}:${name}" => { environment = env, name = name, value = value }

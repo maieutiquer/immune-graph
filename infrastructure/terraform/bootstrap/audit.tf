@@ -7,6 +7,7 @@ resource "google_project_iam_audit_config" "access" {
     "secretmanager.googleapis.com",
     "sts.googleapis.com",
     "iam.googleapis.com",
+    "run.googleapis.com", # RunJob is a Data Access write.
   ])
   depends_on = [google_project_service.api]
   project    = var.project_id
@@ -28,6 +29,7 @@ locals {
   identity_method = "(?i)(SetIamPolicy|storage[.]setIamPermissions|CreateServiceAccountKey|UploadServiceAccountKey|(Create|Update|Patch|Delete|Undelete)(Role|WorkloadIdentityPool(Provider)?))$"
   secret_method   = "[.]SecretManagerService[.]AccessSecretVersion$"
   config_method   = "[.]((Add|Enable|Disable|Destroy|Undelete)SecretVersion|(Create|Update|Delete)(Sink|Exclusion))$"
+  job_method      = "[.](Create|Replace|Update|Delete|Run)Job$"
   service_method  = "[.](Create|Replace|Update|Delete)Service$"
   # Credential audit entries can use bare method names.
   token_method = "(^|[.])Generate(Access|Id)Token$"
@@ -35,11 +37,13 @@ locals {
   deploy_exception = var.github_enabled ? "NOT protoPayload.authenticationInfo.principalEmail = \"${google_service_account.deploy[0].email}\"" : ""
   incident_filters = {
     configuration = <<-FILTER
-      log_id("cloudaudit.googleapis.com/activity")
+      (log_id("cloudaudit.googleapis.com/activity") OR log_id("cloudaudit.googleapis.com/data_access"))
       ((protoPayload.serviceName = ("secretmanager.googleapis.com" OR "logging.googleapis.com")
         AND protoPayload.methodName =~ "${local.config_method}")
        OR (protoPayload.serviceName = "run.googleapis.com"
-        AND protoPayload.methodName =~ "${local.service_method}"
+        AND (protoPayload.methodName =~ "${local.service_method}"
+          OR (protoPayload.methodName =~ "${local.job_method}"
+            AND protoPayload.resourceName =~ "/jobs/immune-routes-migrate$"))
         ${local.deploy_exception}))
     FILTER
     impersonation = <<-FILTER

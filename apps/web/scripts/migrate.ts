@@ -160,7 +160,16 @@ async function migrate() {
         throw new MigrationError(
           "Database or runtime role already exists. Use db:migrate for subsequent updates.",
         );
-      if (release) {
+      // Owner recovery must leave new tables alterable by the next automated release.
+      const delegated =
+        mode === "migrate" &&
+        (
+          await client.query("SELECT FROM pg_roles WHERE rolname=$1", [
+            migrator,
+          ])
+        ).rowCount;
+      if (delegated) await client.query(`SET LOCAL ROLE ${migrator}`);
+      if (release || delegated) {
         const login = await client.query(
           `SELECT FROM pg_roles WHERE rolname=current_user AND rolname=$1
            AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)
@@ -172,6 +181,7 @@ async function migrate() {
       }
       await applyMigrations(tx, { migrationsFolder });
       await checkHistory(client, migrationsFolder, existing, true);
+      if (delegated) await client.query("RESET ROLE");
       // Operator-only DDL. Keep existing logins and every unrelated grant intact.
       if (!runtime.rowCount) {
         await client.query("SELECT set_config('atlas.role_password',$1,true)", [

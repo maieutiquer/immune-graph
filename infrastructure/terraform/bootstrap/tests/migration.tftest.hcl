@@ -34,6 +34,9 @@ run "migration_job" {
   }
   assert {
     condition = (
+      strcontains(local.incident_filters.configuration, "/jobs/immune-routes-migrate") &&
+      can(regex(local.job_method, "google.cloud.run.v2.Jobs.RunJob")) &&
+      can(regex(local.job_method, "google.cloud.run.v1.Jobs.ReplaceJob")) &&
       google_cloud_run_v2_job.migration[0].template[0].task_count == 1 &&
       google_cloud_run_v2_job.migration[0].template[0].template[0].max_retries == 0 &&
       google_cloud_run_v2_job.migration[0].template[0].template[0].service_account == "migrate@atlas-example.iam.gserviceaccount.com" &&

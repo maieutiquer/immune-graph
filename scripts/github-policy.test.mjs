@@ -71,11 +71,12 @@ await test("missing or blank deployment settings need review without exposing va
     STATE_BUCKET: "bucket",
     WORKLOAD_IDENTITY_PROVIDER: "provider",
     DEPLOY_SERVICE_ACCOUNT: "account",
+    MIGRATION_SECRET_VERSION: "4",
     DATABASE_SECRET_VERSION: "1",
     AUTH_SECRET_VERSION: "2",
     GOOGLE_OAUTH_SECRET_VERSION: "3",
   }).map(([name, value]) => ({ name: "GCP_" + name, value }));
-  const response = { total_count: 9, variables };
+  const response = { total_count: 10, variables };
   assert.deepEqual(deploymentIdentities(response, host), [
     "project",
     "bucket",
@@ -97,7 +98,7 @@ await test("missing or blank deployment settings need review without exposing va
       );
     }
     assert.equal(
-      deploymentIdentities({ total_count: 8, variables: partial }, host),
+      deploymentIdentities({ total_count: 9, variables: partial }, host),
       undefined,
     );
   }
