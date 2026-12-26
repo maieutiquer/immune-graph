@@ -35,7 +35,10 @@ Public checks cannot confirm account MFA, private IAM grants, inbox delivery, bi
 ### Operator changes on 26 December 2026
 
 - **DNS and recovery.** Published both managed issuers and the wildcard restriction at the apex. All authoritative servers agreed. Imported the three records with read-only credentials and confirmed a clean second plan. Restored both current encrypted archives offline.
-- **Staging access.** Restricted federation to the reusable release workflow and observed token issuance in the audit logs. Google rejected a separate audit configuration for the [Service Account Credentials API](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds). Keep that API enabled. IAM governs its optional permission checks and token generation is logged by default.
+- **Access.** Restricted federation to the reusable release workflow and observed token issuance in the audit logs. Google rejected a separate audit configuration for the [Service Account Credentials API](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds). Keep that API enabled. IAM governs its optional permission checks and token generation is logged by default.
+- **Alerts.** Confirmed delivery for identity changes, a synthetic account event and a temporary test secret in staging before applying the production configuration. Both environments passed clean follow-up plans.
+- **Database.** The hosted owner could set all three [runtime timeouts](./apps/web/scripts/README.md#runtime-timeouts) but could not persist a custom parameter. Applied the built-in settings in staging and then production. Matched both journals and checked the effective limits on restricted pooled connections after turnover.
+- **Cloud recovery.** Downloaded and restored the first encrypted staging export offline. The provider rejected a 26-hour lookback on the log-based metric. Verified the [replacement rule](./scripts/recovery/cloud/README.md#staged-rollout) against the live upload metric. Production cloud recovery still requires a full missed-upload drill.
 
 ### Operator changes on 25 December 2026
 

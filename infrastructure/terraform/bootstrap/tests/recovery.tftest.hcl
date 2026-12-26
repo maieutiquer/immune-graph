@@ -86,7 +86,9 @@ run "scheduled_export" {
       google_cloud_run_v2_job.export[0].template[0].template[0].max_retries == 0 &&
       google_cloud_run_v2_job.export[0].template[0].template[0].volumes[0].secret[0].items[0].version == "7" &&
       endswith(google_cloud_run_v2_job.export[0].template[0].template[0].containers[0].image, "/immune-routes-recovery/export@${var.recovery_job.digest}") &&
-      strcontains(google_monitoring_alert_policy.missing_archive[0].conditions[0].condition_prometheus_query_language[0].query, "[26h]") &&
+      strcontains(google_monitoring_alert_policy.missing_archive[0].conditions[0].condition_prometheus_query_language[0].query, "[24h]") &&
+      google_monitoring_alert_policy.missing_archive[0].conditions[0].condition_prometheus_query_language[0].duration == "7200s" &&
+      google_monitoring_alert_policy.missing_archive[0].conditions[0].condition_prometheus_query_language[0].evaluation_interval == "300s" &&
       length(google_monitoring_alert_policy.missing_archive[0].notification_channels) == 1 &&
       length(google_monitoring_alert_policy.archive_capacity[0].notification_channels) == 1
     )
