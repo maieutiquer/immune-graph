@@ -246,11 +246,24 @@ test("the account switch and lesson bubble share one private preference across s
       .fill(credentials.password);
     await login.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(login.getByRole("switch")).not.toBeChecked();
+    await expect(login.locator("h2 .book-icon")).toHaveCount(0);
     await withAccountRefresh(other, () =>
       login.getByRole("button", { name: "Close" }).click(),
     );
     await expect(bubble).toHaveAttribute("aria-pressed", "false");
     await expect(line).toHaveCount(0);
+    await other.getByRole("button", { name: "Library", exact: true }).click();
+    await expect(other.getByRole("dialog").locator(".book-note")).toHaveCount(
+      0,
+    );
+    await other.getByRole("button", { name: "Close", exact: true }).click();
+    await withAccountRefresh(other, () => other.goto("/?step=5"));
+    await expect(bubble).toHaveAttribute("aria-pressed", "false");
+    await expect(line).toHaveCount(0);
+    await withAccountRefresh(other, () =>
+      other.goto("/?journey=inflammation&step=3"),
+    );
+    await expect(bubble).toHaveAttribute("aria-pressed", "false");
 
     await other.route(
       endpoint,
