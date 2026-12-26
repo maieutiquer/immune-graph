@@ -37,25 +37,19 @@ jobs:
   probe:
     name: Check ${{ matrix.host }}
     if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      id-token: write
+    permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
-    strategy:
+    strategy: &hosts
       fail-fast: false
       matrix:
         host: [staging.immuneroutes.org, www.immuneroutes.org]
     steps:
-      - uses: actions/checkout@v7.0.1
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '47 6 * * *'
-        with:
-          persist-credentials: false
-      - name: Check HTTPS and response without following redirects
+      - &check
+        name: Check HTTPS and response without following redirects
         env:
           HOST: ${{ matrix.host }}
-          # Only the daily and manual checks should wake the database.
-          READINESS: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '47 6 * * *' }}
+          READINESS: ${{ github.job == 'readiness' }}
         run: |
           probe() {
             local endpoint="$1" expected="$2" attempt code
@@ -78,5 +72,19 @@ jobs:
             echo "::error::$HOST/$endpoint failed twice (HTTP $code). Check Cloud Run and DNS."
             return 1
           }
-          probe health ok
-          if [[ "$READINESS" == true ]]; then probe readyz ready; fi
+          if [[ "$READINESS" == true ]]; then probe readyz ready; else probe health ok; fi
+
+  readiness:
+    name: Check database on ${{ matrix.host }}
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 6 * * *')
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    strategy: *hosts
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - *check
