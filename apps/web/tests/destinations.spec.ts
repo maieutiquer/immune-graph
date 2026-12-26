@@ -66,15 +66,15 @@ test("the lymph node and follicle do not open the border topic", async ({
   await withAccountRefresh(page, () => page.goto("/?view=anatomy"));
   const label = (name: string) =>
     page.locator(".ir-callout").filter({ hasText: name });
-  await label("B-cell follicle").click();
+  await label("B-cell follicle").locator("text").click();
   await expect(page).toHaveURL("/?view=anatomy&topic=bcell");
   await expect(label("B-cell follicle")).toHaveAttribute(
     "aria-current",
     "true",
   );
-  await label("T–B border").click();
+  await label("T–B border").locator("text").click();
   await expect(page).toHaveURL("/?view=anatomy&topic=location");
-  await label("Lymph node").click();
+  await label("Lymph node").locator("text").click();
   await expect(page).toHaveURL("/?view=anatomy&topic=node");
   await expect(page.locator(".step-heading h2")).toHaveText("Lymph node");
 });

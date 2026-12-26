@@ -1131,7 +1131,7 @@ export function Sites({ focus, site, catalog, inspect, showRegion }: Props) {
             aria-current={selected || undefined}
             aria-label={
               group
-                ? label + " · " + ids.length + " topics"
+                ? label + " " + ids.length + " topics"
                 : label === title
                   ? title
                   : label + " · Explore " + title
@@ -1183,6 +1183,20 @@ export function Sites({ focus, site, catalog, inspect, showRegion }: Props) {
               strokeWidth={selected ? 2 : 1.5}
               strokeOpacity={selected ? 0.9 : 0.5}
             />
+            {lines.map((line, j) => (
+              <text
+                key={line}
+                textAnchor="middle"
+                x={bx}
+                y={by + 7 + j * 24 - (lines.length - 1) * 12}
+                fontWeight="600"
+                fontSize={line.length > 11 ? 19 : 21}
+                fill={selected ? "#93fff1" : "#eff6ff"}
+              >
+                {j > 0 ? " " : ""}
+                {line}
+              </text>
+            ))}
             {group && (
               <g aria-hidden="true" fill={colour}>
                 <circle
@@ -1199,24 +1213,11 @@ export function Sites({ focus, site, catalog, inspect, showRegion }: Props) {
                   fontWeight="650"
                   textAnchor="middle"
                 >
+                  {" "}
                   {ids.length}
                 </text>
               </g>
             )}
-            {lines.map((line, j) => (
-              <text
-                key={line}
-                textAnchor="middle"
-                x={bx}
-                y={by + 7 + j * 24 - (lines.length - 1) * 12}
-                fontWeight="600"
-                fontSize={line.length > 11 ? 19 : 21}
-                fill={selected ? "#93fff1" : "#eff6ff"}
-              >
-                {j > 0 ? " " : ""}
-                {line}
-              </text>
-            ))}
           </g>
         );
       })}
