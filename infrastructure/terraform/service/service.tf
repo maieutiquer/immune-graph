@@ -9,6 +9,13 @@ variable "environment" {
   }
 }
 
+variable "commentary_enabled" {
+  description = "Offer optional cast commentary on the next release in each environment."
+  type        = object({ staging = bool, production = bool })
+  default     = { staging = true, production = true }
+  nullable    = false
+}
+
 variable "database_secret_version" {
   description = "Positive version number of this project's immune-routes-database-url secret."
   type        = string
@@ -157,6 +164,11 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name  = "BETTER_AUTH_URL"
         value = local.service_url
+      }
+
+      env {
+        name  = "COMMENTARY_ENABLED"
+        value = tostring(var.commentary_enabled[var.environment])
       }
 
       # Apply the passkey migration with the database owner before deploying.

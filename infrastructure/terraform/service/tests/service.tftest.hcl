@@ -23,12 +23,13 @@ run "bounded_public_service" {
       for env in google_cloud_run_v2_service.app.template[0].containers[0].env :
       env.name => env.value if env.value != null
       } == {
-      RELEASE_SHA      = var.source_sha
-      APP_ENV          = "production"
-      BETTER_AUTH_URL  = output.service_url
-      PASSKEYS_ENABLED = "true"
+      RELEASE_SHA        = var.source_sha
+      APP_ENV            = "production"
+      BETTER_AUTH_URL    = output.service_url
+      PASSKEYS_ENABLED   = "true"
+      COMMENTARY_ENABLED = tostring(var.commentary_enabled.production)
     }
-    error_message = "Only the public source SHA, environment, canonical authentication URL and passkey flag may be plaintext."
+    error_message = "Only the public source SHA, environment, canonical authentication URL and public feature flags may be plaintext."
   }
   assert {
     condition = {
@@ -68,15 +69,17 @@ run "staging_service" {
     values = { number = "222222222222" }
   }
   variables {
-    project_id  = "atlas-staging"
-    environment = "staging"
-    image       = "europe-west4-docker.pkg.dev/atlas-staging/immune-routes/immune-routes@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    commentary_enabled = { staging = false, production = true }
+    project_id         = "atlas-staging"
+    environment        = "staging"
+    image              = "europe-west4-docker.pkg.dev/atlas-staging/immune-routes/immune-routes@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
   assert {
     condition = (
       google_cloud_run_v2_service.app.name == "immune-routes" &&
       google_cloud_run_v2_service.app.template[0].service_account == "immune-routes-runtime@atlas-staging.iam.gserviceaccount.com" &&
       output.cloud_run_url == "https://immune-routes-222222222222.europe-west4.run.app" &&
+      one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "COMMENTARY_ENABLED"]) == "false" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "PASSKEYS_ENABLED"]) == "true" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "BETTER_AUTH_URL"]) == "https://staging.immuneroutes.org" &&
       one([for env in google_cloud_run_v2_service.app.template[0].containers[0].env : env.value if env.name == "APP_ENV"]) == "staging"

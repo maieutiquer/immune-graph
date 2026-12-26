@@ -110,10 +110,11 @@ try {
   );
   // Check both hosted origins with the exact same image. Never pass hosted
   // credentials to tests. Exercise real database and browser flows locally.
-  for (const [environment, host] of [
+  for (const [environment, host, commentary] of [
     ["staging", "staging.immuneroutes.org"],
     ["production", "www.immuneroutes.org"],
-    ["local", ""],
+    ["local", "", "false"],
+    ["local", "", "true"],
   ]) {
     // Docker may still be removing the previous --rm container after stop.
     const name = "immune-routes-test-" + randomUUID();
@@ -124,7 +125,7 @@ try {
             BETTER_AUTH_URL: "https://" + host,
             RELEASE_SHA: "a".repeat(40),
           }
-        : app,
+        : { ...app, COMMENTARY_ENABLED: commentary },
       "--pull=never",
       "-d",
       "--name",
@@ -145,6 +146,7 @@ try {
           stdio: "inherit",
           env: {
             ...process.env,
+            COMMENTARY_ENABLED: commentary,
             CONTAINER_PORT: String(port),
             TEST_DATABASE: "1",
           },

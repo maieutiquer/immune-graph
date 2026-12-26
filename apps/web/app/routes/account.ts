@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { readAuthBody } from "../auth-guard.server";
 import { getServices, isSameOrigin, reply, unavailable } from "../auth.server";
+import { features } from "../features.server";
 import { linkState, readState } from "../journey";
 import { user as users } from "../schema.server";
 import type { Route } from "./+types/account";
@@ -29,6 +30,7 @@ async function account(request: Request, save: boolean) {
     // Update one field at a time so a stale tab cannot overwrite the other.
     let update;
     if ("commentary" in body) {
+      if (!features.commentary) return reply(null, 403);
       if (typeof body.commentary !== "boolean" || "place" in body)
         return reply(null, 400);
       update = { commentary: body.commentary };

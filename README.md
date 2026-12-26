@@ -62,7 +62,11 @@ Agents can run the app and browser tests concurrently in separate Git worktrees.
 
 ## Architecture
 
-React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. Guests can mute cast commentary for the visit. Signing in saves the choice across devices, independently of the private bookmark. Both controls use the same [session-bound account endpoint](./apps/web/app/routes/account.ts), which updates one field per request to prevent a stale bookmark from overwriting the preference. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
+React Router loads the catalog and checks quiz submissions on the server. The browser reuses the loaded data and [shared SVG illustrations](./packages/visualisations/src/Artwork.tsx) across views. Better Auth uses [Drizzle](./apps/web/app/schema.server.ts) and PostgreSQL for identities, sessions, verification and rate limits. Quiz answers are never saved.
+
+**Cast commentary** defaults on. Guests keep their choice in this browser (for the visit if storage is blocked). The [account endpoint](./apps/web/app/routes/account.ts) syncs signed-in preferences across devices and updates bookmarks separately. Shared links omit the setting.
+
+Use `COMMENTARY_ENABLED=false pnpm dev` locally. For hosted releases, set the environment’s `commentary_enabled` default to `false` in [Terraform](./infrastructure/terraform/service/service.tf) and deploy. The runtime flag keeps builds portable and needs no database read. It hides commentary and controls on the next page load without erasing preferences. Paid access requires separate server-side checks.
 
 <!-- architecture:start -->
 
@@ -82,7 +86,7 @@ flowchart LR
     w3 -.-> w2
 ```
 
-- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts)
+- Routes · [`/api/auth/*`](./apps/web/app/routes/auth.ts), [`/api/account`](./apps/web/app/routes/account.ts), [`/readyz`](./apps/web/app/routes/readyz.ts), [`/.well-known/security.txt`](./apps/web/app/routes/security.ts), [`/`](./apps/web/app/routes/home.tsx), [`/health`](./apps/web/app/routes/health.ts), [`/*`](./apps/web/app/routes/missing.tsx)
 - [Journeys](./apps/web/app/journey.ts) · 28 journeys, 160 steps including quizzes
 - [Catalog](./packages/knowledge-base/src/content.ts) · 141 concepts, 142 claims
 

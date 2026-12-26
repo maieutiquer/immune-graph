@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { commentaryAvailable } from "../app/features.server.ts";
 import { hostedOrigin } from "../app/origin.server.ts";
 import { allowCompression } from "../app/response-headers.server.ts";
+
+await test("commentary defaults on and rejects ambiguous configuration", () => {
+  assert.equal(commentaryAvailable(undefined), true);
+  assert.equal(commentaryAvailable("true"), true);
+  assert.equal(commentaryAvailable("false"), false);
+  for (const value of ["", "0", "False", "yes"])
+    assert.throws(() => commentaryAvailable(value), /COMMENTARY_ENABLED/);
+});
 
 await test("only deployed environments have a proxy exception", () => {
   assert.equal(hostedOrigin("staging"), "https://staging.immuneroutes.org");

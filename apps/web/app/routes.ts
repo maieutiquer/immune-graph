@@ -7,4 +7,5 @@ export default [
   route(".well-known/security.txt", "routes/security.ts"),
   index("routes/home.tsx"),
   route("health", "routes/health.ts"),
+  route("*", "routes/missing.tsx"),
 ] satisfies RouteConfig;

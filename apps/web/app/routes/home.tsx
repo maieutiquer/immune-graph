@@ -36,6 +36,7 @@ import { Canvas } from "../Canvas";
 import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
+import { features } from "../features.server";
 import {
   answers,
   type AtlasState,
@@ -60,6 +61,7 @@ export function loader() {
       ...study,
       quiz: { prompt: quiz.prompt, options: quiz.options },
     })),
+    features,
     accountsEnabled: Boolean(process.env.DATABASE_URL),
   };
 }
@@ -270,6 +272,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     commentaryError,
   } = useAccount({
     enabled: loaderData.accountsEnabled,
+    commentaryAvailable: loaderData.features.commentary,
     callbackError: params.has("error"),
     open: panel === "account",
     show: () => show("account"),
