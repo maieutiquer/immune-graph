@@ -375,8 +375,9 @@ test("study guide links open the corresponding atlas journeys", async ({
   await expect(page.locator("h1")).toHaveText("Complement");
   const metadata = page.locator('head script[type="application/ld+json"]');
   await expect(metadata).toHaveCount(1);
-  await expect(metadata).toContainText("LearningResource");
-  await expect(metadata).toContainText("#term-c3b");
+  const data = await metadata.textContent();
+  expect(data).toContain("LearningResource");
+  expect(data).toContain("#term-c3b");
 });
 
 test("readers can follow the engineering case study back to the saved step", async ({

@@ -90,6 +90,12 @@ export default function Engineering() {
         exercises the public deployment, where routing and runtime configuration
         can still differ.
       </p>
+      <a
+        className="mt-10 block border-t pt-5 text-sm font-semibold"
+        href="/releases"
+      >
+        Release history
+      </a>
     </ProjectPage>
   );
 }
