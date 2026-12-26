@@ -190,12 +190,51 @@ test("saved views are private and survive signing out and back in", async ({
   expect((await readAccount(page)).sessionTag).not.toBe(sessionTag);
 });
 
+test("signing out clears an open profile, passkeys and bookmark in another tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/?step=3");
+  const { email } = await createAccount(page, "Cameron");
+  await savePlace(page);
+  const other = await context.newPage();
+  await other.route("/api/auth/passkey/list-user-passkeys", (route) =>
+    route.fulfill({
+      json: [
+        { id: "1", label: "Test device", createdAt: new Date().toISOString() },
+      ],
+    }),
+  );
+  await other.goto("/");
+  await other.getByRole("button", { name: "Account", exact: true }).click();
+  const dialog = other.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Manage passkeys" }).click();
+  await expect(dialog.getByText("Test device")).toBeVisible();
+  await expect(dialog.getByText(email)).toBeVisible();
+  await expect(dialog.getByText("Resume saved view")).toBeVisible();
+
+  await other.route(endpoint, (route) =>
+    route.fulfill({ status: 503, json: null }),
+  );
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(dialog.getByText(/Accounts are unavailable/)).toBeVisible();
+  await expect(dialog.getByText("Cameron")).toHaveCount(0);
+  await expect(dialog.getByText(email)).toHaveCount(0);
+  await expect(dialog.getByText("Test device")).toHaveCount(0);
+  await expect(dialog.getByText("Resume saved view")).toHaveCount(0);
+});
+
 test("open dialogs cannot save after sign-out or an account switch", async ({
   page,
   context,
 }) => {
   await page.goto("/");
   await createAccount(page, "Riley");
+  await savePlace(page);
+  // Exercise server-side races even when the session notification was missed.
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(window, "BroadcastChannel");
+  });
   const second = await context.newPage();
   await second.goto("/?step=4&view=anatomy");
   await second.getByRole("button", { name: "Account", exact: true }).click();
@@ -206,6 +245,11 @@ test("open dialogs cannot save after sign-out or an account switch", async ({
   await third.getByRole("button", { name: "Account", exact: true }).click();
   const stale = third.getByRole("dialog", { name: "Your account" });
   await expect(stale.getByText("Riley")).toBeVisible();
+  const fourth = await context.newPage();
+  await fourth.goto("/?step=5");
+  await fourth.getByRole("button", { name: "Account", exact: true }).click();
+  const resume = fourth.getByRole("button", { name: "Resume saved view" });
+  await expect(resume).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
@@ -240,6 +284,22 @@ test("open dialogs cannot save after sign-out or an account switch", async ({
     place: "",
   });
   await expect(third).toHaveURL("/?step=3");
+
+  await resume.click();
+  await expect(fourth.getByRole("alert")).toContainText("session changed");
+  await expect(fourth.getByText("Jordan")).toBeVisible();
+  await expect(fourth).toHaveURL("/?step=5");
+
+  // If the browser restores a frozen page, recheck even without a message.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await third.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expect(third.getByRole("dialog", { name: "Sign in" })).toBeVisible();
+  await expect(stale.getByText("Jordan")).toHaveCount(0);
 });
 
 test("an unavailable account service leaves the atlas usable", async ({
