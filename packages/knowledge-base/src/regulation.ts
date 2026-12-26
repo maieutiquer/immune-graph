@@ -221,7 +221,6 @@ export const regulationEntries: Record<string, Entry> = {
       "Immediate hypersensitivity",
       "Allergy",
       "Allergen",
-      "Basophil",
       "Type 1 hypersensitivity",
     ],
   },

@@ -1,16 +1,36 @@
 import { adaptiveClaims, adaptiveEntries, adaptiveRoutes } from "./adaptive.ts";
 import {
+  effectorClaims,
+  effectorEntries,
+  effectorRoutes,
+} from "./effectors.ts";
+import {
+  follicleClaims,
+  follicleEntries,
+  follicleRoutes,
+} from "./follicles.ts";
+import {
   foundationClaims,
   foundationEntries,
   foundationRoutes,
 } from "./foundations.ts";
 import { innateClaims, innateEntries, innateRoutes } from "./innate.ts";
+import {
+  lymphocyteClaims,
+  lymphocyteEntries,
+  lymphocyteRoutes,
+} from "./lymphocytes.ts";
 import type { Claim, Entry } from "./model.ts";
 import {
   regulationClaims,
   regulationEntries,
   regulationRoutes,
 } from "./regulation.ts";
+import {
+  sentinelClaims,
+  sentinelEntries,
+  sentinelRoutes,
+} from "./sentinels.ts";
 export { type Claim, type Entry, type StudyRoute } from "./model.ts";
 
 // The original illustrated journey follows one T-dependent response in a lymph node.
@@ -144,6 +164,10 @@ export const entries: Record<string, Entry> = {
   ...foundationEntries,
   ...innateEntries,
   ...adaptiveEntries,
+  ...sentinelEntries,
+  ...lymphocyteEntries,
+  ...follicleEntries,
+  ...effectorEntries,
   ...regulationEntries,
 };
 
@@ -221,15 +245,26 @@ export const claims: Record<string, Claim> = {
   ...foundationClaims,
   ...innateClaims,
   ...adaptiveClaims,
+  ...sentinelClaims,
+  ...lymphocyteClaims,
+  ...follicleClaims,
+  ...effectorClaims,
   ...regulationClaims,
 };
 
 export const studies = [
   ...foundationRoutes.map((route) => ({ ...route, section: "Foundations" })),
-  ...innateRoutes.map((route) => ({ ...route, section: "Innate defence" })),
-  ...adaptiveRoutes.map((route) => ({
+  ...[...innateRoutes, ...sentinelRoutes].map((route) => ({
+    ...route,
+    section: "Innate defence",
+  })),
+  ...[...adaptiveRoutes, ...lymphocyteRoutes].map((route) => ({
     ...route,
     section: "Adaptive immunity",
+  })),
+  ...[...follicleRoutes, ...effectorRoutes].map((route) => ({
+    ...route,
+    section: "Cells working together",
   })),
   ...regulationRoutes.map((route) => ({
     ...route,

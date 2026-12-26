@@ -183,9 +183,6 @@ export const foundationEntries: Record<string, Entry> = {
     aliases: [
       "MALT",
       "GALT",
-      "M cell",
-      "Peyer's patches",
-      "Peyer’s patches",
       "Gut-associated lymphoid tissue",
       "Mucosa-associated lymphoid tissue",
     ],
