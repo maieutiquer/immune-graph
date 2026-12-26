@@ -32,6 +32,7 @@ export default function Network({ inspect, topic }: Props) {
       "aria-label": label,
       tabIndex: 0,
       className: "target",
+      "aria-current": topic === id ? ("true" as const) : undefined,
       onClick: () => inspect(id),
       onKeyDown: (event: KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -181,6 +182,18 @@ export default function Network({ inspect, topic }: Props) {
             fill="none"
             stroke={color}
             opacity=".42"
+          />
+          <circle
+            className="reticle"
+            r={r + 14}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            pathLength="100"
+            strokeDasharray="5 20"
+            opacity="0"
+            pointerEvents="none"
           />
           <g className="cell-art">
             <Artwork name={id} x={-r} y={-r} size={r * 2} />

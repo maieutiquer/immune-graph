@@ -44,10 +44,6 @@ button {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  transition:
-    background 0.16s,
-    color 0.16s,
-    border-color 0.16s;
 }
 button:disabled {
   opacity: 0.45;
@@ -321,12 +317,6 @@ main:before {
   cursor: pointer;
   outline: none;
 }
-.orbit,
-.cell-art {
-  transition:
-    stroke-opacity 0.2s,
-    transform 0.28s;
-}
 .target:hover .orbit,
 .target:focus-visible .orbit {
   stroke-opacity: 1;
@@ -340,9 +330,6 @@ main:before {
 .target:hover .wire,
 .target:focus-visible .wire {
   stroke-width: 3;
-}
-.target:hover .cell-art {
-  transform: scale(1.035);
 }
 .zoom,
 .expand,
@@ -456,14 +443,14 @@ h1 {
   content: "";
   height: 5px;
   flex: 1;
-  background: #334359;
+  background: linear-gradient(var(--mint) 0 0) left / 0% 100% no-repeat #334359;
   border-radius: 10px;
 }
 .progress button:hover:before {
-  background: #7d95ae;
+  background-color: #7d95ae;
 }
 .progress button.filled:before {
-  background: var(--mint);
+  background-size: 100% 100%;
 }
 .progress span {
   margin-left: 9px;
@@ -1188,11 +1175,6 @@ article p {
   }
   .switch .lucide {
     width: 14px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
   }
 }
 @media (max-width: 900px) {

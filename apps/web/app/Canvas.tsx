@@ -94,6 +94,11 @@ function Stage({
 }) {
   const [zoom, setZoom] = useState(100);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [ping, setPing] = useState<{
+    x: number;
+    y: number;
+    sequence: number;
+  } | null>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   function scale(n: number) {
     setZoom(n);
@@ -119,6 +124,21 @@ function Stage({
     <>
       <div
         className={zoom > 100 ? "viewport zoomed" : "viewport"}
+        onClickCapture={(e) => {
+          if (
+            !e.detail ||
+            !window.matchMedia("(prefers-reduced-motion: no-preference)")
+              .matches ||
+            !(e.target as Element).closest("[role=button], [data-inspect]")
+          )
+            return;
+          const { left, top } = e.currentTarget.getBoundingClientRect();
+          setPing((previous) => ({
+            x: e.clientX - left,
+            y: e.clientY - top,
+            sequence: (previous?.sequence ?? 0) + 1,
+          }));
+        }}
         onPointerDown={(e) => {
           // Capturing a pointer also redirects its click. Only pan from the
           // background, leaving both controls and their artwork interactive.
@@ -151,7 +171,8 @@ function Stage({
             zoom === 100
               ? undefined
               : {
-                  transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom / 100})`,
+                  translate: `${pan.x}px ${pan.y}px`,
+                  scale: zoom / 100,
                 }
           }
         >
@@ -161,6 +182,15 @@ function Stage({
             <Detail view={view} step={step} inspect={inspect} />
           )}
         </div>
+        {ping && (
+          <span
+            key={ping.sequence}
+            aria-hidden="true"
+            className="ping"
+            onAnimationEnd={() => setPing(null)}
+            style={{ left: ping.x, top: ping.y }}
+          />
+        )}
       </div>
       <div className="zoom box">
         <button

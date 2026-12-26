@@ -1,0 +1,1 @@
+The atlas now responds to taps, clicks and keyboard focus with animated highlights. Watch the cast pop in, see your progress fill up and earn a trophy for a correct quiz answer. Turn on reduced motion on your device for a still experience.

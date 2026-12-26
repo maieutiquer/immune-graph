@@ -199,6 +199,7 @@ test("zoomed artwork remains clickable after dragging the background", async ({
   const diagram = page.locator(".diagram");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(page.getByTitle("Reset zoom")).toHaveText("125%");
+  await expect(diagram).toHaveCSS("scale", "1.25");
   const viewport = await page.locator(".viewport").boundingBox();
   const before = await diagram.boundingBox();
   if (!viewport || !before) throw new Error("Missing atlas geometry");
@@ -380,8 +381,10 @@ test("feedback allows retry and an unanswered quiz is restored on restart", asyn
   await page.getByRole("radio").first().check();
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByRole("status")).toContainText("Try again");
+  await expect(page.locator(".award")).toHaveCount(0);
   await page.getByRole("radio").nth(1).check();
   await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.locator(".award")).toBeVisible();
   await page.getByRole("button", { name: "Restart journey" }).click();
   await expect(
     page.getByRole("heading", { name: "Meet the players" }),
@@ -517,3 +520,35 @@ test("detours within the current journey and into an illustration preserve the r
     page.getByRole("dialog").locator("[aria-current=true]"),
   ).toContainText("Finding infected cells");
 });
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test.describe(`motion preference: ${reducedMotion}`, () => {
+    test.use({ reducedMotion });
+
+    test("diagram selection and navigation respect the motion preference", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const cell = page
+        .locator(".network")
+        .getByRole("button", { name: "B cell", exact: true });
+      await cell.click();
+      await expect(cell).toHaveAttribute("aria-current", "true");
+      await expect(cell.locator(".reticle")).toHaveCSS("opacity", "1");
+      await page.getByRole("button", { name: "Resume journey" }).click();
+      await page.getByRole("button", { name: "Next step" }).press("Enter");
+      await expect(page).toHaveURL("/?step=2");
+      const scene = page.locator(".diagram > svg");
+      const cast = page.getByRole("figure").locator("svg");
+      const zoom = page.locator(".diagram");
+      if (reducedMotion === "reduce") {
+        await expect(scene).toHaveCSS("animation-name", "none");
+        await expect(cast).toHaveCSS("animation-name", "none");
+        await expect(zoom).toHaveCSS("transition-duration", "0s");
+      } else {
+        await expect(scene).not.toHaveCSS("animation-name", "none");
+        await expect(cast).not.toHaveCSS("animation-name", "none");
+        await expect(zoom).not.toHaveCSS("transition-duration", "0s");
+      }
+    });
+  });
+}

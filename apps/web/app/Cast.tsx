@@ -151,7 +151,7 @@ export function Cast({
         {enabled ? <MessageCircleMore /> : <MessageCircleOff />}
       </button>
       {enabled && (
-        <figure className="cast" aria-label="Fictional dialogue">
+        <figure key={speaker} className="cast" aria-label="Fictional dialogue">
           <svg
             width="52"
             height="52"

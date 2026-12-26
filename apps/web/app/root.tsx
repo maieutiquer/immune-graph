@@ -13,6 +13,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 
 import "./app.css";
+import "./motion.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (

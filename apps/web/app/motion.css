@@ -1,0 +1,294 @@
+/* Selection and rewards remain visible with motion turned off. */
+.target:is(:hover, :focus-visible, [aria-current]) .reticle {
+  opacity: 1;
+}
+.target:is(:hover, :focus-visible, [aria-current]) :is(.reticle, rect, .wire),
+.ir-callout:is(:hover, :focus-visible) rect,
+.ir-cell:is(:hover, :focus-visible) > circle {
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.target[aria-current] rect {
+  stroke-width: 2;
+}
+.progress [aria-current]::before {
+  box-shadow: 0 0 10px #58e3cf99;
+}
+.ping {
+  display: none;
+}
+.award {
+  position: relative;
+  float: left;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 12px 4px 0;
+  color: #ffce75;
+  background: #443321;
+  border: 1px solid #986738;
+  border-radius: 50%;
+}
+.award .lucide {
+  width: 23px;
+  height: 23px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --spring: cubic-bezier(0.24, 1.65, 0.4, 1);
+  }
+
+  /* Keep the camera independent of drag translation and SVG coordinates. */
+  .diagram {
+    transition: scale 240ms var(--settle);
+  }
+  .diagram > svg {
+    animation: arrive 380ms var(--settle);
+  }
+  .ir-callout,
+  .target:has(.wire) {
+    animation: fade 320ms 75ms backwards;
+  }
+  .target .cell-art {
+    animation: pop 450ms var(--spring);
+    transition: transform 280ms var(--spring);
+  }
+  .target:is(:hover, :focus-visible) .cell-art {
+    transform: scale(1.05);
+  }
+  .target:active .cell-art {
+    transform: scale(0.95);
+    transition-duration: 70ms;
+  }
+  .orbit,
+  .wire,
+  .target rect,
+  .ir-callout rect,
+  .ir-callout path,
+  .ir-cell > circle {
+    transition:
+      stroke-opacity 180ms,
+      stroke-width 180ms,
+      fill 180ms;
+  }
+  .reticle {
+    transform: rotate(-100deg) scale(1.16);
+    transition:
+      opacity 160ms,
+      transform 360ms var(--settle);
+  }
+  .target:is(:hover, :focus-visible, [aria-current]) .reticle {
+    transform: rotate(-54deg);
+  }
+  .ping,
+  .award::after {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    opacity: 0;
+    animation: burst 520ms var(--settle);
+  }
+  .ping {
+    display: block;
+    translate: -50% -50%;
+    width: 76px;
+    height: 76px;
+    border: 2px solid #cafff9;
+    box-shadow:
+      inset 0 0 16px #58e3cf80,
+      0 0 10px #58e3cf99;
+  }
+  .award::after {
+    content: "";
+    inset: -18px;
+    background: repeating-conic-gradient(
+      currentColor 0deg 5deg,
+      transparent 5deg 30deg
+    );
+    mask: radial-gradient(transparent 50%, black 52% 66%, transparent 68%);
+    animation-delay: 100ms;
+  }
+
+  /* Step changes keep the live heading and controls mounted. */
+  aside,
+  dialog[open] {
+    animation: arrive 260ms var(--settle);
+  }
+  dialog[open]::backdrop {
+    animation: fade 200ms;
+  }
+  .step-heading h2 span {
+    display: block;
+  }
+  .step-heading h2 span,
+  .body > p,
+  .topics button,
+  .step-link,
+  .study-grid button,
+  .option,
+  .result,
+  .account-notice,
+  .account-content [role="alert"],
+  .account-content form {
+    animation: rise 280ms var(--settle) backwards;
+  }
+  .topics button:nth-child(2),
+  .option:nth-of-type(2) {
+    animation-delay: 45ms;
+  }
+  .topics button:nth-child(3),
+  .option:nth-of-type(3) {
+    animation-delay: 90ms;
+  }
+  .cast svg,
+  .award .lucide {
+    animation: cheer 520ms var(--settle);
+  }
+  .cast figcaption {
+    transform-origin: left center;
+    animation: pop 320ms 70ms var(--spring) backwards;
+  }
+  .progress button::before {
+    transition:
+      background-size 320ms var(--settle),
+      box-shadow 230ms,
+      scale 200ms;
+  }
+  .progress button:is(:hover, :focus-visible)::before {
+    scale: 1 1.55;
+  }
+  .switch [aria-pressed="true"] .lucide,
+  .study-grid [aria-current] .ordinal,
+  .option input:checked,
+  .primary .lucide-check {
+    animation: pop 360ms var(--spring);
+  }
+
+  button,
+  .option,
+  .modal input {
+    transition:
+      background-color 160ms,
+      color 160ms,
+      border-color 160ms,
+      box-shadow 180ms,
+      scale 210ms var(--spring),
+      translate 210ms var(--settle);
+  }
+  button:enabled:active,
+  .option:has(:enabled):active {
+    scale: 0.96;
+    transition-duration: 65ms;
+  }
+  .modal input:focus {
+    box-shadow: 0 0 18px #58e3cf30;
+  }
+  .primary {
+    position: relative;
+    overflow: hidden;
+  }
+  .primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      110deg,
+      transparent 34%,
+      #ffffff73,
+      transparent 66%
+    );
+    translate: -100%;
+  }
+  .primary:enabled:is(:hover, :focus-visible)::before {
+    translate: 100%;
+    transition: translate 580ms;
+  }
+  .brand img,
+  button .lucide,
+  .topics :is(.thumb, [data-artwork]),
+  .step-number,
+  .ordinal,
+  article a .lucide {
+    transition:
+      transform 280ms var(--spring),
+      color 180ms;
+  }
+  .brand:is(:hover, :focus-visible) img {
+    transform: rotate(60deg);
+  }
+  :is(.topics button, .step-link, .option, .primary):is(
+      :hover,
+      :focus-visible
+    ):not(:disabled) {
+    translate: 0 -2px;
+    box-shadow: 0 5px 16px #58e3cf24;
+  }
+  .topics button:is(:hover, :focus-visible) :is(.thumb, [data-artwork]),
+  .step-link:is(:hover, :focus-visible) .step-number,
+  .study-grid button:is(:hover, :focus-visible) .ordinal,
+  :is(.tools, nav, .zoom) button:enabled:is(:hover, :focus-visible) .lucide,
+  :is(.square, .cast-toggle, .place):is(:hover, :focus-visible) .lucide {
+    transform: rotate(-10deg) scale(1.12);
+  }
+  button:is(:hover, :focus-visible)
+    :is(.lucide-arrow-right, .lucide-chevron-right) {
+    transform: translateX(4px);
+  }
+  .back:is(:hover, :focus-visible) .lucide {
+    transform: translateX(-4px);
+  }
+  article a:is(:hover, :focus-visible) .lucide {
+    transform: translate(2px, -2px);
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.25;
+      transform: scale(0.955);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0.35;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0.4;
+      scale: 0.78;
+    }
+  }
+  @keyframes cheer {
+    0% {
+      transform: translateY(9px) rotate(-24deg) scale(0.64);
+    }
+    40% {
+      transform: translateY(-4px) rotate(9deg) scale(1.12);
+    }
+    70% {
+      transform: rotate(-12deg);
+    }
+  }
+  @keyframes burst {
+    from {
+      opacity: 1;
+      scale: 0.25;
+    }
+    45% {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 0;
+      scale: 1.15;
+    }
+  }
+}
