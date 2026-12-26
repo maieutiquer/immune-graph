@@ -6,46 +6,79 @@
 @custom-variant mobile (@media (max-width: 900px));
 @custom-variant compact (@media (max-width: 1100px));
 
-@theme static {
+/* The atlas is always dark, including on devices that prefer light UI. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #090f1b;
+  --foreground: #f2f6fd;
+  --card: #111b2b;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #58e3cf;
+  --primary-foreground: #072422;
+  --secondary: #192638;
+  --secondary-foreground: #b6c4d6;
+  --muted: #203046;
+  --muted-foreground: #a4b5cb;
+  --accent: #21344b;
+  --accent-foreground: #fff;
+  --destructive: #ffb6ab;
+  --destructive-foreground: #320e0d;
+  --border: #2a384b;
+  --input: #415067;
+  --ring: var(--primary);
+  --radius: 10px;
+}
+
+@theme inline {
   --color-*: initial;
+  --color-black: #000;
   --color-white: #fff;
-  --color-background: #090f1b;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.4);
+  --radius-md: calc(var(--radius) * 0.6);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.2);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.4);
+  --radius-4xl: calc(var(--radius) * 3);
+}
+
+@theme {
   --color-header: #0e1624;
-  --color-foreground: #f2f6fd;
-  --color-card: #111b2b;
-  --color-card-foreground: var(--color-foreground);
-  --color-popover: var(--color-card);
-  --color-popover-foreground: var(--color-foreground);
-  --color-primary: #58e3cf;
-  --color-primary-hover: #7bf0dc;
-  --color-primary-foreground: #072422;
-  --color-secondary: #192638;
-  --color-secondary-foreground: #b6c4d6;
-  --color-muted: #203046;
-  --color-muted-foreground: #a4b5cb;
-  --color-accent: #21344b;
-  --color-accent-foreground: var(--color-foreground);
   --color-selected: #19393f;
   --color-selected-foreground: #c0fff3;
   --color-selected-hover: #22515a;
   --color-selected-border: #275856;
   --color-switch: #677991;
-  --color-border: #2a384b;
-  --color-ring: var(--color-primary);
   --color-field: #091322;
-  --color-input: #415067;
-  --color-destructive: #ffb6ab;
-  --color-destructive-foreground: #ffcabf;
-  --color-destructive-surface: #42272c;
-  --color-success: #a4ffeb;
-  --color-success-surface: #14353b;
+  --color-error: #42272c;
+  --color-error-foreground: #ffcabf;
+  --color-success: #14353b;
+  --color-success-foreground: #a4ffeb;
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-title: "Manrope Variable", var(--font-sans);
   --spacing: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 20px;
   --text-xs: 12px;
   --text-xs--line-height: 1.5;
   --text-caption: 13px;
@@ -60,8 +93,8 @@
   :root {
     color-scheme: dark;
     font: var(--text-body)/1.5 var(--font-sans);
-    color: var(--color-foreground);
-    background: var(--color-background);
+    color: var(--foreground);
+    background: var(--background);
     -webkit-font-smoothing: antialiased;
   }
   * {
@@ -80,7 +113,7 @@
     header,
     kbd
   ) {
-    border: 0 solid var(--color-border);
+    border: 0 solid var(--border);
   }
   body,
   h1,
@@ -104,7 +137,7 @@
     padding: 0;
   }
   :is(button, a, input):focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   .lucide {
@@ -132,7 +165,7 @@
   legend {
     font-size: var(--text-body);
     line-height: 1.65;
-    color: var(--color-secondary-foreground);
+    color: var(--secondary-foreground);
     margin: 11px 0;
   }
   h3 {
@@ -140,7 +173,7 @@
     line-height: 1.45;
     text-transform: uppercase;
     font-weight: 700;
-    color: var(--color-muted-foreground);
+    color: var(--muted-foreground);
     margin: 27px 0 10px;
     letter-spacing: 1.4px;
   }

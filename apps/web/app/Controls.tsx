@@ -107,7 +107,7 @@ export function Topics({
                 {captions[id] || entry.kind}
               </small>
             </span>
-            <ChevronRight />
+            <ChevronRight data-icon="inline-end" />
           </Button>
         );
       })}

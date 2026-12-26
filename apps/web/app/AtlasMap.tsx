@@ -236,7 +236,7 @@ export function Directory({
                     {requiredItem(catalog, from).title} <em>{label}</em>{" "}
                     {requiredItem(catalog, to).title}
                   </span>
-                  <ArrowRight />
+                  <ArrowRight data-icon="inline-end" />
                 </Button>
               ))
             : topics.map(([id, e]) => (
@@ -268,7 +268,7 @@ export function Directory({
                       connections
                     </small>
                   </span>
-                  <ArrowRight />
+                  <ArrowRight data-icon="inline-end" />
                 </Button>
               ))}
         </div>

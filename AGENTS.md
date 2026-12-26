@@ -16,8 +16,8 @@ A solo developer directs the project. AI agents write, review and test all code.
 
 ## UI
 
-- Reuse the local shadcn components in `apps/web/app/components/ui` and the native `Dialog` in `Controls.tsx`. Add shared variants before repeating utilities. Review registry diffs and preserve local behaviour.
-- Use Tailwind and semantic tokens from `theme.css` for app UI. Keep diagram colours, geometry and motion in their own CSS or SVG. Leave Preflight off. Check narrow screens, keyboard focus and reduced motion.
+- Reuse the local shadcn components in `apps/web/app/components/ui` and the native `Dialog` in `Controls.tsx`. Add shared variants before repeating utilities. Mark row and index icons with `data-icon="inline-start"` or `"inline-end"`. Review registry diffs and preserve local behaviour.
+- Use Tailwind and semantic tokens from `theme.css`. Map shadcn variables via `@theme inline`. Keep diagram colours, geometry and motion in their own CSS or SVG. Leave Preflight off. Check narrow screens, keyboard focus and reduced motion.
 
 ## Project priorities
 

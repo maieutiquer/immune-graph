@@ -35,7 +35,7 @@
   border-color: #449d98;
 }
 .canvas .place .lucide {
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .playback,
 .diagram-sources {
@@ -48,8 +48,8 @@
   border-radius: 10px;
   padding: 3px;
   gap: 2px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+  background: var(--card);
+  border: 1px solid var(--border);
 }
 .playback .lucide,
 .diagram-sources .lucide {
@@ -101,7 +101,7 @@
 }
 .atlas-preview > .lucide {
   transform: rotate(-90deg);
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .specimens {
   display: flex;
@@ -130,7 +130,7 @@
 }
 .route-intro .lucide {
   width: 16px;
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .study-grid {
   display: flex;
@@ -171,14 +171,6 @@
   margin-top: 3px;
   font-size: 12px;
 }
-.index-items .lucide:last-child {
-  margin-left: auto;
-  color: var(--color-muted-foreground);
-  width: 15px;
-}
-.index-items .lucide:first-child {
-  color: var(--color-primary);
-}
 .edge-summary {
   padding: 16px 0;
   display: grid;
@@ -192,7 +184,7 @@
 }
 .edge-summary span,
 .index-items em {
-  color: var(--color-primary);
+  color: var(--primary);
   font-style: normal;
   font-weight: 500;
 }
@@ -391,7 +383,7 @@
   }
 }
 .scene-choice {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
 }
 .index-items .scene-choice button {
   width: 100%;
@@ -399,7 +391,7 @@
 }
 .scene-choice details {
   padding: 0 0 8px 34px;
-  color: var(--color-muted-foreground);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .scene-choice summary {
@@ -407,7 +399,7 @@
   padding: 6px 0;
 }
 .scene-choice summary:hover {
-  color: var(--color-primary);
+  color: var(--primary);
 }
 .canvas[data-paused="true"] .wn-stage,
 .canvas[data-paused="true"] .diagram[data-closeup="true"] > svg {
