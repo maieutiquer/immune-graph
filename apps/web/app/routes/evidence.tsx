@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -253,11 +253,12 @@ function Result({
 
 export default function Evidence({ loaderData: items }: Route.ComponentProps) {
   const [params] = useSearchParams();
+  const { key } = useLocation();
   const claimId = params.get("claim");
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const lastLink = useRef("");
+  const lastLink = useRef(new Map<string, string>());
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("All");
   const [limit, setLimit] = useState(pageSize);
@@ -289,11 +290,13 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
         );
   const detail = claimId !== null;
   useEffect(() => {
-    if (claimId !== null) heading.current?.focus({ preventScroll: true });
-    else if (lastLink.current) {
-      document.getElementById(lastLink.current)?.focus();
-    }
-  }, [claimId]);
+    // The router restores scroll by history entry. Restore the corresponding
+    // keyboard target too, including when tracing a chain of related claims.
+    const id = lastLink.current.get(key);
+    const target = id && document.getElementById(id);
+    if (target) target.focus();
+    else if (claimId !== null) heading.current?.focus({ preventScroll: true });
+  }, [claimId, key]);
   useEffect(() => {
     if (limit > pageSize)
       list.current?.querySelectorAll("article")[limit - pageSize]?.focus();
@@ -313,7 +316,12 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
 
   return (
     <PublicPage>
-      <div className="relative mx-auto max-w-5xl px-5 py-10 wrap-anywhere mobile:py-6">
+      <div
+        className="relative mx-auto max-w-5xl px-5 py-10 wrap-anywhere mobile:py-6"
+        onFocusCapture={(event) => {
+          if (event.target.id) lastLink.current.set(key, event.target.id);
+        }}
+      >
         {detail ? (
           <div className="mx-auto max-w-[48rem]">
             <Link to="/evidence" className={linkStyle}>
@@ -421,13 +429,7 @@ export default function Evidence({ loaderData: items }: Route.ComponentProps) {
                 >
                   {results.length} {results.length === 1 ? "result" : "results"}
                 </output>
-                <div
-                  className="grid gap-4"
-                  ref={list}
-                  onFocusCapture={(event) => {
-                    lastLink.current = event.target.id;
-                  }}
-                >
+                <div className="grid gap-4" ref={list}>
                   {results.slice(0, limit).map((item) => (
                     <Result key={item.category + item.id} item={item} />
                   ))}
