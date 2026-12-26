@@ -456,3 +456,41 @@ dialog::backdrop {
   cursor: pointer;
   width: fit-content;
 }
+
+#reading:focus-visible,
+.result:focus-visible,
+.canvas:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (forced-colors: active) {
+  /* Gradients and inset rings disappear in contrast themes. Keep the
+     timeline markers in the user's palette, including the moving bar. */
+  .progress button::before,
+  .chapters button span,
+  .chapters i {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+  .progress button.filled::before,
+  .chapters button[aria-pressed="true"] span {
+    background: ButtonText;
+  }
+  .chapters i {
+    border: 0;
+  }
+  .progress button[aria-current]::before,
+  .chapters button[aria-pressed="true"] span {
+    height: 10px;
+  }
+  [data-variant="tab"][aria-pressed="true"],
+  .study-grid button[aria-current] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

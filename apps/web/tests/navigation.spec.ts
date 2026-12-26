@@ -118,3 +118,40 @@ test("keyboard navigation, deep links and sign-in work after hydration", async (
   ).toBeVisible();
   expect(failures).toEqual([]);
 });
+
+test("keyboard readers can skip the diagram, follow a step and resume a detour", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to current step" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Meet the players" }),
+  ).toBeFocused();
+  await expect(page).toHaveURL("/");
+  const step = page.getByRole("heading", { name: "Capture the protein" });
+  await page.getByRole("button", { name: "Next step" }).press("Enter");
+  await expect(step).toBeFocused();
+  await expect(step).toBeInViewport();
+  await page.getByRole("button", { name: "Search atlas..." }).press("Enter");
+  const search = page.getByRole("searchbox");
+  await search.fill("no-such-topic");
+  await expect(page.getByRole("status")).toContainText("No results");
+  await search.fill("T-cell receptor");
+  await expect(page.getByRole("status")).toHaveText(/^[1-9]\d* results?$/);
+  await expect(search).toBeFocused();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^T-cell receptor/ })
+    .press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "T-cell receptor", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Resume journey" }).press("Enter");
+  await expect(step).toBeFocused();
+  await expect(step).toBeInViewport();
+  await expect(page).toHaveURL("/?step=2");
+});

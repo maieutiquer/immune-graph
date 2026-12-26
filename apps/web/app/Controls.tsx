@@ -16,6 +16,45 @@ const captions: Record<string, string> = {
   antigen: "One intact, folded protein",
 };
 
+export function SkipLink({
+  target,
+  children,
+}: {
+  target: string;
+  children: string;
+}) {
+  return (
+    <a
+      className="fixed top-3 left-3 z-50 rounded-lg border bg-card px-4 py-3 font-semibold text-primary not-focus:sr-only"
+      href={"#" + target}
+      onClick={(event) => {
+        // Keep local navigation out of shared URLs and the Back stack.
+        event.preventDefault();
+        document.getElementById(target)?.focus();
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+export function SearchStatus({
+  count,
+  empty,
+}: {
+  count: number;
+  empty: string;
+}) {
+  return (
+    <output
+      aria-atomic="true"
+      className={count ? "sr-only" : "my-3 block text-secondary-foreground"}
+    >
+      {count ? count + (count === 1 ? " result" : " results") : empty}
+    </output>
+  );
+}
+
 export function Dialog({
   title,
   mascot,

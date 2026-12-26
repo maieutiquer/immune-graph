@@ -1,0 +1,1 @@
+Use Tab to jump to a step, diagram or network directory. Keyboard focus follows the lesson and quiz feedback. Screen readers can announce search results, and contrast themes keep step and animation markers visible.
