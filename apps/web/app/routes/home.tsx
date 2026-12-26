@@ -1,4 +1,4 @@
-import { claims, entries, studies } from "@repo/knowledge-base";
+import { claims, entries, type Entry, studies } from "@repo/knowledge-base";
 import { normalizeLabel } from "@repo/knowledge-base/model";
 import {
   ArrowLeft,
@@ -50,7 +50,7 @@ import {
 import { panelLines, searchAside } from "../margins";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
-import { StudyList, StudyMap } from "../Studies";
+import { Review, StudyList, StudyMap } from "../Studies";
 import type { Route } from "./+types/home";
 
 export function loader() {
@@ -93,6 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
     const correct = answer === study.id + "/" + study.quiz.answer;
     return {
       correct,
+      review: correct ? study.quiz.topic : undefined,
       text: correct
         ? entry.description
         : "Revisit “" + entry.title + "” and try another answer.",
@@ -158,9 +159,11 @@ const related: Record<string, string[]> = {
   tcr: ["tcell", "recognition"],
 };
 function Quiz({
+  catalog,
   restart,
   study,
 }: {
+  catalog: Record<string, Entry>;
   restart: () => void;
   study: Study | undefined;
 }) {
@@ -170,52 +173,62 @@ function Quiz({
   const result =
     submitted === answer && fetcher.state === "idle" && fetcher.data;
   return (
-    <fetcher.Form method="post" onSubmit={() => setSubmitted(answer)}>
-      <fieldset disabled={fetcher.state !== "idle"}>
-        <legend>
-          {study?.quiz.prompt ?? "What does each cell recognise?"}
-        </legend>
-        {(study?.quiz.options ?? answers).map((option, i) => (
-          <label className="option" key={option}>
-            <input
-              type="radio"
-              name="answer"
-              value={study ? study.id + "/" + i : i}
-              checked={answer === String(i)}
-              onChange={() => setAnswer(String(i))}
-            />
-            {option}
-          </label>
-        ))}
-      </fieldset>
-      {result && (
-        <output className="result">
-          {result.correct && (
-            <span className="award" aria-hidden="true">
-              <Trophy />
-            </span>
-          )}
-          {result.correct !== null && (
-            <strong>{result.correct ? "Correct! " : "Try again "}</strong>
-          )}
-          {result.text}
-        </output>
+    <>
+      <fetcher.Form method="post" onSubmit={() => setSubmitted(answer)}>
+        <fieldset disabled={fetcher.state !== "idle"}>
+          <legend>
+            {study?.quiz.prompt ?? "What does each cell recognise?"}
+          </legend>
+          {(study?.quiz.options ?? answers).map((option, i) => (
+            <label className="option" key={option}>
+              <input
+                type="radio"
+                name="answer"
+                value={study ? study.id + "/" + i : i}
+                checked={answer === String(i)}
+                onChange={() => setAnswer(String(i))}
+              />
+              {option}
+            </label>
+          ))}
+        </fieldset>
+        {result && (
+          <output className="result">
+            {result.correct && (
+              <span className="award" aria-hidden="true">
+                <Trophy />
+              </span>
+            )}
+            {result.correct !== null && (
+              <strong>{result.correct ? "Correct! " : "Try again "}</strong>
+            )}
+            {result.text}
+          </output>
+        )}
+        {result && result.correct ? (
+          <button className="primary" type="button" onClick={restart}>
+            <RotateCcw />
+            Restart journey
+          </button>
+        ) : (
+          <button
+            className="primary"
+            disabled={!answer || fetcher.state !== "idle"}
+          >
+            {result && result.correct === null ? "Retry" : "Check answer"}
+            <ArrowRight />
+          </button>
+        )}
+      </fetcher.Form>
+      {result && result.correct && (
+        <Review
+          study={study}
+          catalog={catalog}
+          answer={"review" in result ? result.review : undefined}
+          quiz
+        />
       )}
-      {result && result.correct ? (
-        <button className="primary" type="button" onClick={restart}>
-          <RotateCcw />
-          Restart journey
-        </button>
-      ) : (
-        <button
-          className="primary"
-          disabled={!answer || fetcher.state !== "idle"}
-        >
-          {result && result.correct === null ? "Retry" : "Check answer"}
-          <ArrowRight />
-        </button>
-      )}
-    </fetcher.Form>
+    </>
   );
 }
 
@@ -464,6 +477,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             study={overview}
             catalog={catalog}
             active={focus}
+            inspecting={!!topic}
             browse={() => show("journeys")}
             select={(id) => {
               const index = overview.topics.indexOf(id);
@@ -473,6 +487,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           />
         ) : (
           <Canvas
+            quiz={last}
             state={state}
             change={change}
             mascot={commentary}
@@ -548,7 +563,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               )}
               {last && !selected ? (
                 <>
-                  <Quiz key={study?.id} study={study} restart={() => go(1)} />
+                  <Quiz
+                    key={study?.id}
+                    study={study}
+                    catalog={catalog}
+                    restart={() => go(1)}
+                  />
                   {viewEvidence}
                   <button
                     className="subaction browse-all"
@@ -789,6 +809,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 They don’t show movement, timing or physical distances. Colours
                 and receptor counts are illustrative. Anatomy shows the meeting
                 place and Mechanism shows molecular contacts.
+              </p>
+              <p>
+                The loops show one example at a time. Playback speed sets the
+                reading pace. Select a segment to hold that frame, or use Pause,
+                Replay and the speed control. Reduced motion starts each
+                sequence paused. Topic tours follow reading order.
               </p>
               <button className="primary" onClick={() => show("library")}>
                 Open library
