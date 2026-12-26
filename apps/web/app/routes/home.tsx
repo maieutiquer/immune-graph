@@ -450,7 +450,14 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     change({ view: "network", map: "all", site: undefined, topic: "" });
   };
   const inspect = (id: string, fromCanvas = false) => {
-    setExpanded(false);
+    // Restoring the panel would clip the start of a neighbour's path.
+    // Selecting the centre still opens the reading panel.
+    const neighbour =
+      fromCanvas &&
+      sheet === null &&
+      visual.kind === "network" &&
+      id !== sceneTopic;
+    if (!neighbour) setExpanded(false);
     const keepSite =
       fromCanvas && visual.kind === "site" && visual.place.topics.includes(id);
     const follow =
