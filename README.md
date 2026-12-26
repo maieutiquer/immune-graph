@@ -19,6 +19,7 @@ The [reading guide](./packages/knowledge-base/README.md) lists the subjects and 
 | Design decision | What you can verify |
 | --- | --- |
 | Keep the atlas independent of UI defaults | [Local shadcn controls](./apps/web/app/components/ui) share a [Tailwind theme](./apps/web/app/theme.css). Omitting Preflight protects the custom SVGs. [Browser checks](./apps/web/tests/design-system.spec.ts) cover responsive controls and dialog styles. |
+| Keep keyboard navigation usable through a lesson | [Browser tests](./apps/web/tests/navigation.spec.ts) follow a step, a search detour and the return to the lesson. [Accessibility checks](./apps/web/tests/accessibility.spec.ts) pair axe with focus, search feedback and forced-colors tests. |
 | Share a view without sharing an account | [URL state](./apps/web/app/journey.ts) preserves the scene, selection and return step. [Chrome tests](./apps/web/tests/atlas.spec.ts) exercise deep links, keyboard controls, zoom and recovery after a failed quiz request. |
 | Keep private actions bound to the person who opened the dialog | [Session checks](./apps/web/app/auth.server.ts) reject stale saves and passkey changes. [Two-tab tests](./apps/web/tests/account.spec.ts) switch accounts mid-session and check that bookmarks stay separate. |
 | Deploy the exact image that passed tests | [CI](./.github/workflows/ci.yml) runs Chrome against the Linux container. [Promotion](./scripts/promote.sh) exercises a tagged Cloud Run revision with zero normal traffic before the service switches. |

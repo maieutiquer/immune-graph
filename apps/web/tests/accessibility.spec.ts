@@ -141,3 +141,87 @@ test("public notices are readable from the atlas without an account", async ({
   await page.getByRole("link", { name: "Open atlas" }).click();
   await expect(page).toHaveTitle("Immune Routes — Interactive immune atlas");
 });
+
+test("readers can bypass the full list and hear network and scene matches", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?map=all"));
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to network directory" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Immune network" }),
+  ).toBeFocused();
+  const filter = page.getByRole("searchbox", { name: "Filter network" });
+  await filter.fill("no-such-cell");
+  await expect(page.getByRole("status")).toHaveText("No matches in cells.");
+  await filter.clear();
+  await expect(page.getByRole("status")).toHaveText(/\d+ results/);
+  await filter.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to Resume journey" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Resume journey" }),
+  ).toBeFocused();
+  await expect(page).toHaveURL("/?map=all");
+  await page
+    .getByRole("link", { name: "Skip to interactive atlas" })
+    .press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Network", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Anatomy", exact: true })
+    .press("Enter");
+  const scenes = page.getByRole("searchbox", { name: "Filter scenes" });
+  await scenes.fill("no-such-place");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "No scenes match",
+  );
+  await expect(scenes).toBeFocused();
+});
+
+test("checking an answer gives keyboard focus to feedback", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?step=5"));
+  for (const [index, message] of ["Try again", "Correct!"].entries()) {
+    await page.getByRole("radio").nth(index).press("Space");
+    await page.getByRole("button", { name: "Check answer" }).press("Enter");
+    const result = page.getByRole("status");
+    await expect(result).toContainText(message);
+    await expect(result).toBeFocused();
+    await expect(result).toBeInViewport();
+  }
+});
+
+test("contrast themes distinguish current steps, frames and views", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await withAccountRefresh(page, () => page.goto("/?step=2"));
+  const progress = page.locator(".progress button");
+  const marker = (index: number) =>
+    progress.nth(index).evaluate((el) => {
+      const style = getComputedStyle(el, "::before");
+      return [style.borderStyle, style.height];
+    });
+  expect(await marker(0)).toEqual(["solid", "5px"]);
+  expect(await marker(1)).toEqual(["solid", "10px"]);
+  await expect(page.locator(".chapters [aria-pressed=true] span")).toHaveCSS(
+    "height",
+    "10px",
+  );
+  await expect(
+    page.locator(".chapters [aria-pressed=false] span").first(),
+  ).toHaveCSS("border-style", "solid");
+  await expect(page.locator(".switch [aria-pressed=true]")).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
+});

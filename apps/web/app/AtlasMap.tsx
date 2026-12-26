@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 import { requiredItem } from "./catalog";
+import { SearchStatus, SkipLink } from "./Controls";
 import type { Layout } from "./graph-layout.server";
 import { NetworkGlyph } from "./WebNetwork";
 
@@ -157,7 +158,9 @@ export function Directory({
     >
       <div className="journey-head">
         <span className="eyebrow">Explore the atlas</span>
-        <h1>Immune network</h1>
+        <h1 id="reading" tabIndex={-1}>
+          Immune network
+        </h1>
         <div className="mb-3 flex gap-2">
           {(
             [
@@ -196,9 +199,15 @@ export function Directory({
             onChange={(e) => setFilter(e.target.value)}
           />
         </label>
+        <SearchStatus
+          count={count}
+          empty={`No matches in ${tab.toLowerCase()}.`}
+        />
+        {count > 0 && (
+          <SkipLink target="resume">Skip to Resume journey</SkipLink>
+        )}
       </div>
       <div className="body" key={tab + query}>
-        {!count && <p>No matches in {tab.toLowerCase()}.</p>}
         <div className="index-items" onMouseLeave={() => hover("")}>
           {tab === "Links"
             ? links.map(({ from, to, label, index }) => (
@@ -252,7 +261,7 @@ export function Directory({
         </div>
       </div>
       <div className="footer flex items-center gap-2.5">
-        <Button variant="action" onClick={resume}>
+        <Button id="resume" variant="action" onClick={resume}>
           <CornerUpLeft />
           Resume journey
         </Button>

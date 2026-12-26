@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { requiredItem } from "./catalog";
-import { Dialog, Topics } from "./Controls";
+import { Dialog, SearchStatus, Topics } from "./Controls";
 import { diagramClaims, type Visual } from "./explore";
 
 type Catalog = Record<string, Entry>;
@@ -189,7 +189,10 @@ export function DiagramDialog({
         onChange={(e) => setFilter(e.target.value)}
       />
       <div className="index-items">
-        {!items.length && <p>No scenes match. Try a topic name.</p>}
+        <SearchStatus
+          count={items.length}
+          empty="No scenes match. Try a topic name."
+        />
         {items.map(({ item, id }) => {
           const open = (topic: string) =>
             pick(sheet, topic, places ? item.id : undefined);

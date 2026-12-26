@@ -43,7 +43,7 @@ import { Directory } from "../AtlasMap";
 import { Canvas } from "../Canvas";
 import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
-import { Dialog, Share, Topics } from "../Controls";
+import { Dialog, SearchStatus, Share, SkipLink, Topics } from "../Controls";
 import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
 import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
@@ -186,6 +186,8 @@ function Quiz({
   const fetcher = useFetcher<typeof clientAction>();
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const feedback = useRef<HTMLOutputElement>(null);
+  const focusFeedback = useRef(false);
   const pendingVisit = useRef<typeof visit>(null);
   useEffect(() => {
     if (fetcher.state !== "idle") return;
@@ -195,6 +197,11 @@ function Quiz({
       fetcher.data?.correct != null
     )
       visit("quiz_submitted");
+    // Disabling the submit button can drop keyboard focus onto the body.
+    // Leave it alone if the reader has moved on while waiting for the server.
+    if (focusFeedback.current && document.activeElement === document.body)
+      feedback.current?.focus();
+    focusFeedback.current = false;
     pendingVisit.current = null;
   }, [fetcher.data, fetcher.state, visit]);
   const result =
@@ -203,7 +210,9 @@ function Quiz({
     <>
       <fetcher.Form
         method="post"
-        onSubmit={() => {
+        onSubmit={(event) => {
+          focusFeedback.current =
+            !!event.currentTarget.querySelector(":focus-visible");
           pendingVisit.current = visit;
           setSubmitted(answer);
         }}
@@ -229,19 +238,29 @@ function Quiz({
             </label>
           ))}
         </fieldset>
-        {result && (
-          <output className="result my-3.5 block text-sm [&>strong]:text-primary">
-            {result.correct && (
-              <span className="award" aria-hidden="true">
-                <Trophy />
-              </span>
-            )}
-            {result.correct !== null && (
-              <strong>{result.correct ? "Correct! " : "Try again "}</strong>
-            )}
-            {result.text}
-          </output>
-        )}
+        <output
+          ref={feedback}
+          tabIndex={-1}
+          className={
+            result
+              ? "result my-3.5 block text-sm [&>strong]:text-primary"
+              : "sr-only"
+          }
+        >
+          {result && (
+            <>
+              {result.correct && (
+                <span className="award" aria-hidden="true">
+                  <Trophy />
+                </span>
+              )}
+              {result.correct !== null && (
+                <strong>{result.correct ? "Correct! " : "Try again "}</strong>
+              )}
+              {result.text}
+            </>
+          )}
+        </output>
         {result && result.correct ? (
           <Button type="button" onClick={restart}>
             <RotateCcw />
@@ -300,6 +319,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const all = state.map === "all";
   const canvasExpanded = expanded;
   const body = useRef<HTMLDivElement>(null);
+  const readingTarget = useRef<string | null>(null);
+  useEffect(() => {
+    if (readingTarget.current !== params.toString()) return;
+    readingTarget.current = null;
+    document.getElementById("reading")?.focus();
+  }, [params, panel, sheet, expanded]);
   const { visit, setting } = useUsage(
     loaderData.features.analytics,
     panel === "account",
@@ -320,13 +345,24 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     setSheet(null);
     hover("");
     const target = linkState({ ...state, evidence: false, ...next });
-    if (target.toString() !== params.toString())
+    const navigating = target.toString() !== params.toString();
+    // Keyboard selections can replace their own button. Follow them into
+    // the reading panel, leaving the interactive diagram's focus intact.
+    const active = document.querySelector(":focus-visible");
+    const reading =
+      !next.evidence &&
+      !state.evidence &&
+      !!active &&
+      !active.closest(".canvas");
+    readingTarget.current = reading ? target.toString() : null;
+    if (navigating)
       setParams(target, {
         preventScrollReset: true,
         replace,
         state: { openedEvidence: next.evidence },
       });
     if (
+      !reading &&
       !next.evidence &&
       !state.evidence &&
       (next.step || next.view || next.topic)
@@ -558,6 +594,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <header className="relative z-10 flex h-(--header) items-center border-b bg-header px-[2.45vw] mobile:px-4">
+        {!canvasExpanded && (
+          <SkipLink target="reading">
+            {all ? "Skip to network directory" : "Skip to current step"}
+          </SkipLink>
+        )}
+        <SkipLink target="atlas">Skip to interactive atlas</SkipLink>
         <a
           className="brand flex items-center gap-2.5 font-title text-[21px] font-extrabold tracking-tight whitespace-nowrap mobile:gap-2 mobile:text-[19px] mobile:[&>img]:size-7.25"
           href="/"
@@ -702,7 +744,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </Button>
               )}
               <div className="step-heading grid grid-cols-[1fr_auto] items-center gap-x-2">
-                <h2 aria-live="polite">
+                <h2 id="reading" tabIndex={-1} aria-live="polite">
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
                 {voice &&
@@ -939,10 +981,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
-              {matching.length ? (
+              <SearchStatus
+                count={matching.length}
+                empty="No results. Try “B cell” or “MHC”."
+              />
+              {matching.length > 0 && (
                 <Topics ids={matching} catalog={catalog} select={selectTopic} />
-              ) : (
-                <p>No results. Try “B cell” or “MHC”.</p>
               )}
             </>
           )}
@@ -1002,8 +1046,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Lines on the map link related topics. Select a labelled
                 connection in the close-up to read the evidence. Positions in
                 Network have no anatomical meaning. Colours, sizes, timing and
-                counts are illustrative. Use Tab and Enter for controls or
-                browse the directory by keyboard.
+                counts are illustrative. Press Tab at the top of the page to
+                jump to the current step, network directory or interactive
+                atlas. Use Enter to select a control. In the directory, use
+                Topics to find a concept or Links to read a connection and its
+                evidence.
               </p>
               <p>
                 The loops show one example at a time. Playback speed sets the

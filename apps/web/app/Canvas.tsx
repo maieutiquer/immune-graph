@@ -124,6 +124,8 @@ export function Canvas(props: CanvasProps) {
   return (
     <section
       ref={root}
+      id="atlas"
+      tabIndex={-1}
       className="canvas relative isolate flex min-w-0 flex-1 flex-col"
       aria-label="Interactive atlas"
       data-paused={!lesson && paused}
