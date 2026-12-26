@@ -8,9 +8,10 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { AtlasBook } from "./AtlasBook";
 import { scripts, type Speaker } from "./cast-scripts";
 import { Dialog } from "./Controls";
-import { marginLines } from "./margins";
+import { marginLines, quizLines } from "./margins";
 
 import "./cast.css";
 
@@ -135,30 +136,6 @@ function HelperTCell() {
         <circle cx="22" cy="31" r="7" fill="#f3edff" />
         <circle cx="42" cy="31" r="7" fill="#f3edff" />
         <path d="M29 30Q32 28 35 30M23 30v2M43 30v2M29 42Q33 45 37 40" />
-      </g>
-    </>
-  );
-}
-
-function AtlasBook() {
-  return (
-    <>
-      <path
-        fill="#27849d"
-        stroke="#77dfed"
-        d="M4 13Q18 7 32 16Q46 7 60 13V54Q46 50 32 58Q18 50 4 54Z"
-      />
-      <path
-        fill="#fff1d2"
-        stroke="#fdd897"
-        d="M8 9Q22 6 32 14Q42 6 56 9V48Q44 45 32 53Q20 45 8 48Z"
-      />
-      <path stroke="#e1ae76" strokeWidth="2" d="M32 15V49" />
-      <path fill="#ff6374" d="M42 10V25L46 21L50 24V9Z" />
-      <g stroke="#17263a">
-        <circle cx="21" cy="30" r="7" />
-        <circle cx="43" cy="30" r="7" />
-        <path d="M28 29H36M22 30v1M44 30v1M28 39Q32 44 36 39" />
       </g>
     </>
   );
@@ -364,18 +341,25 @@ function CommentaryToggle({ enabled, toggle }: Commentary) {
 }
 
 const margins = new Map(marginLines);
+const quizzes = new Map(quizLines);
 
-export function StudyAside({
+export function AtlasAside({
   topic,
+  quiz,
   ...commentary
-}: Commentary & { topic: string }) {
-  const line = margins.get(topic);
-  if (!line) return null;
+}: Commentary &
+  ({ topic: string; quiz?: never } | { quiz: string; topic?: never })) {
+  const line = quiz !== undefined ? quizzes.get(quiz) : margins.get(topic);
   return (
     <>
       <CommentaryToggle {...commentary} />
       {commentary.enabled && (
-        <Message key={topic} from="atlas" prop="none" line={line} />
+        <Message
+          key={topic ?? quiz}
+          from="atlas"
+          prop={quiz ? "cap" : "none"}
+          line={line ?? "I had a line here. It’s gone off the page."}
+        />
       )}
     </>
   );

@@ -261,7 +261,10 @@ main:before {
   width: 16px;
   color: #8da1b8;
 }
-.error-view {
+main.error-view {
+  display: block;
+  height: auto;
+  min-height: 0;
   max-width: 38rem;
   margin: 15vh auto;
   padding: 1.5rem;
@@ -1364,4 +1367,34 @@ article p {
     width: 24px;
     height: 24px;
   }
+}
+
+.book-icon {
+  flex: none;
+  transform: rotate(-7deg);
+}
+.expand:has(.book-icon) {
+  width: 68px;
+  gap: 4px;
+}
+.book-note,
+.modal h2:has(.book-icon) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.book-note {
+  margin: 0 0 12px;
+  color: #b6c4d6;
+  font-size: 14px;
+}
+.modal:has(.password-field:focus-within) .book-eyes {
+  display: none;
+}
+.modal:has(.password-field:focus-within) .book-blink {
+  display: inline;
+}
+.error-view a {
+  color: var(--mint);
+  text-decoration: underline;
 }

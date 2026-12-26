@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { type PointerEvent, useRef, useState } from "react";
 
+import { BookIcon } from "./AtlasBook";
 import type { AtlasState, View } from "./journey";
 
 const modes = [
@@ -22,11 +23,13 @@ const modes = [
 ] as const;
 
 export function Canvas({
+  mascot,
   state,
   change,
   expanded,
   toggle,
 }: {
+  mascot: boolean;
   state: AtlasState;
   change: (next: Partial<AtlasState>) => void;
   expanded: boolean;
@@ -75,6 +78,7 @@ export function Canvas({
         aria-label={expanded ? "Show journey" : "Expand canvas"}
         onClick={toggle}
       >
+        {expanded && mascot && <BookIcon size={28} />}
         {expanded ? <Minimize /> : <Maximize />}
       </button>
     </section>

@@ -31,8 +31,9 @@ import {
 
 import { Account } from "../Account";
 import { isRecord } from "../account-data.ts";
+import { BookIcon } from "../AtlasBook";
 import { Canvas } from "../Canvas";
-import { Cast, StudyAside } from "../Cast";
+import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, Share, Topics } from "../Controls";
 import {
@@ -45,6 +46,7 @@ import {
   steps,
   type Study,
 } from "../journey";
+import { panelLines, searchAside } from "../margins";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
 import { StudyList, StudyMap } from "../Studies";
@@ -244,6 +246,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const [filter, setFilter] = useState("");
   const [commentary, setCommentary] = useState(true);
   const [scriptIndex, setScriptIndex] = useState(0);
+  const voice = {
+    enabled: commentary,
+    toggle: () => setCommentary(!commentary),
+  };
   const [expanded, setExpanded] = useState(false);
   const canvasExpanded = expanded && !overview;
   const body = useRef<HTMLDivElement>(null);
@@ -426,6 +432,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             <CircleHelp />
           </button>
           <Account
+            mascot={commentary}
             enabled={loaderData.accountsEnabled}
             callbackError={params.has("error")}
             open={panel === "account"}
@@ -465,6 +472,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           <Canvas
             state={state}
             change={change}
+            mascot={commentary}
             expanded={expanded}
             toggle={() => setExpanded(!expanded)}
           />
@@ -515,23 +523,20 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 <h2 aria-live="polite">
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
-                {!selected && studyTopic && (
-                  <StudyAside
-                    key={studyTopic}
-                    topic={studyTopic}
-                    enabled={commentary}
-                    toggle={() => setCommentary(!commentary)}
-                  />
-                )}
-                {!selected && !alternateView && current?.speaker && (
+                {focus ? (
+                  <AtlasAside topic={focus} {...voice} />
+                ) : last ? (
+                  <AtlasAside quiz={study?.id ?? "linked"} {...voice} />
+                ) : !alternateView && current?.speaker ? (
                   <Cast
                     key={location.key}
                     speaker={current.speaker}
                     scriptIndex={scriptIndex}
                     setScriptIndex={setScriptIndex}
-                    enabled={commentary}
-                    toggle={() => setCommentary(!commentary)}
+                    {...voice}
                   />
+                ) : (
+                  <AtlasAside topic={contextTopic} {...voice} />
                 )}
               </div>
               {last && !selected ? (
@@ -645,6 +650,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
       {state.evidence && (
         <Dialog
           title="Evidence"
+          mascot={commentary}
           close={() =>
             isRecord(historyState) && historyState.openedEvidence === true
               ? void navigate(-1)
@@ -684,6 +690,22 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           }
           close={() => show(null)}
         >
+          {commentary && (
+            <div className="book-note">
+              <BookIcon />
+              <span
+                aria-live={
+                  panel === "search" || panel === "library"
+                    ? "polite"
+                    : undefined
+                }
+              >
+                {panel === "search" || (panel === "library" && filter.trim())
+                  ? searchAside(filter)
+                  : panelLines[panel]}
+              </span>
+            </div>
+          )}
           {panel === "share" && <Share state={state} />}
           {panel === "menu" && (
             <div className="mobile-menu">

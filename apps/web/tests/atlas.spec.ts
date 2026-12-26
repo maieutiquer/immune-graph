@@ -2,6 +2,7 @@ import { expect, type Locator, test } from "@playwright/test";
 import { entries, studies } from "@repo/knowledge-base";
 
 import { answers } from "../app/journey.ts";
+import { quizLines } from "../app/margins.ts";
 
 // A sized outer SVG can still be blank if the symbol is missing or has no geometry.
 async function expectArtwork(scope: Locator, id: string, minimumSize: number) {
@@ -42,20 +43,22 @@ test("cast commentary follows the lesson and can be muted without changing the s
   await expect(cast).toContainText("Peptide");
   await expect(explanation).toBeVisible();
   await page.getByRole("button", { name: "Anatomy", exact: true }).click();
-  await expect(cast).toHaveCount(0);
-  await expect(toggle).toHaveCount(0);
+  await expect(cast).toContainText("follicle");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Return to step 3" }).click();
   await next.click();
   await expect(cast).toContainText("MHC II");
   await page.getByRole("button", { name: /T-cell priming/ }).click();
-  await expect(cast).toHaveCount(0);
-  await expect(toggle).toHaveCount(0);
+  await expect(cast).toContainText("prequel");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Resume journey" }).click();
   await expect(cast).toContainText("MHC II");
   await next.click();
   await expect(page.getByRole("radio")).toHaveCount(3);
-  await expect(toggle).toHaveCount(0);
+  await expect(cast).toContainText("no-spoilers");
+  await toggle.click();
   await expect(cast).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(3);
 });
 
 test("inspect the B cell, return to the journey and answer the question", async ({
@@ -470,6 +473,8 @@ test("join a journey, inspect its evidence and resume from a different subject",
   await expect(page).toHaveURL("/?journey=complement&step=7");
 });
 
+const quizIntros = new Map(quizLines);
+
 // Keep each section within the browser test budget as the atlas grows.
 for (const section of new Set(studies.map((study) => study.section))) {
   test(
@@ -482,6 +487,9 @@ for (const section of new Set(studies.map((study) => study.section))) {
         const url =
           "/?journey=" + study.id + "&step=" + (study.topics.length + 1);
         await page.goto(url);
+        await expect(page.getByRole("figure")).toContainText(
+          quizIntros.get(study.id)!,
+        );
         const submit = page.getByRole("button", { name: "Check answer" });
         await page
           .getByRole("radio")

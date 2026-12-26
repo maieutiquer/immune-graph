@@ -3,6 +3,7 @@ import { Artwork, hasArtwork, KindIcon } from "@repo/visualisations/Artwork";
 import { Check, ChevronRight, Copy, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import { BookIcon } from "./AtlasBook";
 import { requiredItem } from "./catalog";
 import { type AtlasState, linkState } from "./journey";
 
@@ -14,10 +15,12 @@ const captions: Record<string, string> = {
 
 export function Dialog({
   title,
+  mascot,
   close,
   children,
 }: {
   title: string;
+  mascot?: boolean;
   close: () => void;
   children: ReactNode;
 }) {
@@ -53,7 +56,10 @@ export function Dialog({
     >
       <div className="modal">
         <div className="between">
-          <h2>{title}</h2>
+          <h2>
+            {mascot && <BookIcon />}
+            {title}
+          </h2>
           <button className="square" aria-label="Close" onClick={close}>
             <X />
           </button>

@@ -34,7 +34,8 @@ test("a narrow mechanism detour restores commentary and keeps evidence within re
 }) => {
   await withAccountRefresh(page, () => page.goto("/?step=2&scene=3"));
   const toggle = page.getByRole("button", { name: "Cast commentary" });
-  await expect(toggle).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("figure")).toContainText("excerpts");
   await page.getByRole("button", { name: "Return to step 2" }).click();
   await expect(
     page.getByRole("figure", { name: "Fictional dialogue" }),

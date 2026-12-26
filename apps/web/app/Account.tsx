@@ -30,6 +30,7 @@ import {
 } from "./journey";
 
 type Props = {
+  mascot: boolean;
   enabled: boolean;
   open: boolean;
   show: () => void;
@@ -470,6 +471,7 @@ function Passkeys({
 }
 
 export function Account({
+  mascot,
   enabled,
   open,
   show,
@@ -809,6 +811,7 @@ export function Account({
         <Dialog
           key={account ? title : "loading"}
           title={title}
+          mascot={mascot}
           close={() => {
             active.current?.abort();
             setEmail("");

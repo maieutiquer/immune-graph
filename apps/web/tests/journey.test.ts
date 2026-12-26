@@ -11,14 +11,23 @@ import {
   steps,
   type View,
 } from "../app/journey.ts";
-import { marginLines } from "../app/margins.ts";
+import { marginLines, quizLines } from "../app/margins.ts";
 
-await test("every Atlas line belongs to a distinct study topic", () => {
-  const topics = new Set(studies.flatMap((study) => study.topics));
-  for (const [id, line] of marginLines) {
-    assert.ok(topics.delete(id), "Duplicate or unknown study topic: " + id);
-    assert.ok(line.trim(), id);
+await test("each topic and quiz has exactly one non-empty Atlas line", () => {
+  function checkLines(lines: [string, string][], ids: string[]) {
+    const missing = new Set(ids);
+    for (const [id, line] of lines) {
+      assert.ok(
+        missing.delete(id),
+        "Duplicate or unknown commentary key: " + id,
+      );
+      assert.ok(line.trim(), id);
+    }
+    assert.deepEqual([...missing], [], "Missing Atlas lines");
   }
+  checkLines(marginLines, Object.keys(entries));
+  checkLines(quizLines, ["linked", ...studies.map((study) => study.id)]);
+  for (const step of steps.slice(0, -1)) assert.ok(step.speaker);
 });
 
 await test("all steps reference real concepts and include evidence", () => {
