@@ -337,16 +337,17 @@ CREATE TABLE private_data (id text PRIMARY KEY);`,
       );
       cpSync("apps/web/scripts/migrate.ts", script);
       await operator.query('ALTER TABLE "rateLimit" RENAME TO previous_limits');
+      // A rename retains the original table's grants. Review and remove
+      // them explicitly before granting access to the replacement.
+      migrate(/runtime permissions or schema/, script);
+      assert.deepEqual(await history(), before);
+      await operator.query(
+        "REVOKE ALL ON previous_limits FROM immune_routes_app",
+      );
       await operator.query("REVOKE DELETE ON account FROM immune_routes_app");
       migrate(/runtime permissions or schema/, script);
       assert.deepEqual(await history(), before);
       await operator.query("GRANT DELETE ON account TO immune_routes_app");
-      // A rename retains the original table's grants. Review and remove
-      // them explicitly before granting access to the replacement.
-      migrate(/runtime permissions or schema/, script);
-      await operator.query(
-        "REVOKE ALL ON previous_limits FROM immune_routes_app",
-      );
       migrate(undefined, script);
       assert.equal((await history()).length, before.length + 1);
       now += 2000;
