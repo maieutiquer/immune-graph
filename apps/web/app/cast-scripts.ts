@@ -5,7 +5,7 @@ type Reply = [choice: string, from: Speaker | "tcell", punchline: string];
 type Scene = { line: string; aside: string; replies: [Reply, Reply] };
 type Script = {
   title: string;
-  prop: "none" | "cap" | "sunhat" | "hearts" | "crown";
+  prop: "none" | "cap" | "pencil" | "sunhat" | "hearts" | "crown";
 } & Record<Speaker, Scene>;
 
 // Each script follows the same four beats. A shared link can start on any one.
@@ -15,7 +15,8 @@ export const scripts = [
     prop: "none",
     antigen: {
       line: "My agent promised me a big part.",
-      aside: "Protein practises signing autographs.",
+      aside:
+        "We gave the protein a pen for autographs. We forgot to draw hands.",
       replies: [
         [
           "Read the small print.",
@@ -31,7 +32,7 @@ export const scripts = [
     },
     bcell: {
       line: "We just met and I’m already attached.",
-      aside: "B cell has already picked out curtains.",
+      aside: "Our writers high-five over ‘attached’. It’s been ten minutes.",
       replies: [
         ["Have you tried boundaries?", "bcell", "I have an entire membrane."],
         ["Is there chemistry?", "bcell", "It’s almost exclusively chemistry."],
@@ -50,7 +51,7 @@ export const scripts = [
       ],
     },
     mhc: {
-      line: "Finally, some recognition for the supporting cast!",
+      line: "Our writers gave me a solo. The helper T cell wants a duet.",
       aside: "MHC II pauses for applause.",
       replies: [
         [
@@ -83,7 +84,7 @@ export const scripts = [
     },
     bcell: {
       line: "I may have taken ‘grab a source’ literally.",
-      aside: "B cell has named the file Untitled (8).",
+      aside: "Our writers rename Untitled (8) to Final (9).",
       replies: [
         [
           "Just take an excerpt.",
@@ -127,11 +128,72 @@ export const scripts = [
     },
   },
   {
+    title: "The short version",
+    prop: "pencil",
+    antigen: {
+      line: "Immune Routes sent me a one-line brief. It folds out.",
+      aside: "Protein unfolds the brief. Someone opens a window.",
+      replies: [
+        ["How long is it?", "antigen", "The end’s in the garden."],
+        [
+          "What’s your line?",
+          "antigen",
+          "‘I’m a folded protein.’ The rest is notes on how to say ‘I’m’.",
+        ],
+      ],
+    },
+    bcell: {
+      line: "One little patch caught my eye. I took the whole protein in.",
+      aside:
+        "Our writers nod. They went looking for one fact and made an atlas.",
+      replies: [
+        [
+          "Just any patch?",
+          "bcell",
+          "My receptor’s very particular. Like our writers with commas.",
+        ],
+        [
+          "Could you sum it up?",
+          "bcell",
+          "I could. Someone take the pencil off our writers first.",
+        ],
+      ],
+    },
+    peptide: {
+      line: "They said ‘keep it short’. Apparently that was just for me.",
+      aside: "Our writers add a footnote to ‘short’.",
+      replies: [
+        [
+          "How short?",
+          "peptide",
+          "I fit on MHC II. Our writers’ notes need a trolley.",
+        ],
+        [
+          "Did they cut anything?",
+          "peptide",
+          "The B cell did. Our writers added a subplot.",
+        ],
+      ],
+    },
+    mhc: {
+      line: "The helper T cell can sum up who it recognises in two words.",
+      aside: "Our writers lean in, pencils poised.",
+      replies: [
+        ["Let’s hear them.", "tcell", "You two."],
+        [
+          "Give the writers a go.",
+          "mhc",
+          "They’re on page three. The peptide and I are still in the title.",
+        ],
+      ],
+    },
+  },
+  {
     title: "One-star stay",
     prop: "sunhat",
     antigen: {
       line: "Booked a weekend in a lymph node.",
-      aside: "Protein declines travel insurance.",
+      aside: "Our travel writers recommend the node. None of them has been.",
       replies: [
         [
           "All inclusive?",
@@ -207,7 +269,7 @@ export const scripts = [
     },
     bcell: {
       line: "I have a very specific type.",
-      aside: "B cell deletes “hey” for the fifth time.",
+      aside: "Our writers spend an hour polishing ‘hey’. B cell sends ‘hi’.",
       replies: [
         [
           "Tall? Funny?",
@@ -295,7 +357,7 @@ export const scripts = [
     },
     mhc: {
       line: "I’d like to thank everyone who got me here.",
-      aside: "The orchestra starts playing everyone off.",
+      aside: "Our writers thank the orchestra. The orchestra plays them off.",
       replies: [
         [
           "Keep it brief.",
