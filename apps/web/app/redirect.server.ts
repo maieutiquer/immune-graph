@@ -1,7 +1,7 @@
 import { hostedOrigin } from "./origin.server.ts";
 import { setResponseHeaders } from "./response-headers.server.ts";
 
-// Only the atlas document takes query parameters. Never replay a form submission,
+// Only the atlas and claim links take parameters. Never replay a form submission,
 // forward an OAuth callback, or copy arbitrary query parameters to another host.
 const atlasKeys = new Set([
   "journey",
@@ -36,9 +36,12 @@ export function redirectApexDocument(request: Request) {
     } catch {
       return;
     }
-    const notice = /^\/(privacy|terms|contact|science)\/*$/.exec(path);
+    const notice = /^\/(privacy|terms|contact|science|evidence)\/*$/.exec(path);
     if (!notice) return;
     target.pathname = "/" + notice[1];
+    const claim = source.searchParams.get("claim");
+    if (target.pathname === "/evidence" && claim && /^C-\d{3,}$/.test(claim))
+      target.searchParams.set("claim", claim);
   }
 
   const headers = new Headers({ Location: target.href });

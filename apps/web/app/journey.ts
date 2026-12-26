@@ -126,6 +126,7 @@ export function linkState(state: AtlasState) {
   return params;
 }
 
+export const linkedPrompt = "What does each cell recognise?";
 export const answers = [
   "Both receptors bind the same patch on the intact protein.",
   "The B cell binds the folded protein. The T cell recognises a peptide from it on MHC II.",

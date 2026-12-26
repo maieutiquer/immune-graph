@@ -118,6 +118,7 @@ test("public notices are readable from the atlas without an account", async ({
     ["Terms", "/terms", "Terms of Service"],
     ["Contact", "/contact", "Contact"],
     ["Scientific standards", "/science", "Scientific standards"],
+    ["Evidence index", "/evidence", "Scientific evidence index"],
   ] as const) {
     const link = page
       .getByRole("contentinfo")

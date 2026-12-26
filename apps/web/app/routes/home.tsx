@@ -1,8 +1,5 @@
-import { claims, entries, type Entry, studies } from "@repo/knowledge-base";
-import { mechanismClaims } from "@repo/knowledge-base/mechanisms";
+import { entries, type Entry, studies } from "@repo/knowledge-base";
 import { normalizeLabel } from "@repo/knowledge-base/model";
-import { networkClaims } from "@repo/knowledge-base/network";
-import { siteClaims } from "@repo/knowledge-base/sites";
 import {
   ArrowLeft,
   ArrowRight,
@@ -45,6 +42,7 @@ import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, SearchStatus, Share, SkipLink, Topics } from "../Controls";
 import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
+import { allClaims } from "../evidence.server";
 import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
 import { layout } from "../graph-layout.server";
@@ -53,6 +51,7 @@ import {
   type AtlasState,
   defaultScene,
   journeyStep,
+  linkedPrompt,
   linkState,
   readState,
   steps,
@@ -61,7 +60,7 @@ import {
 import { panelLines, searchAside } from "../margins";
 import { NoticeLinks } from "../Notices";
 import { hostedOrigin } from "../origin.server";
-import { readQuizAnswer } from "../quiz.server";
+import { linkedQuiz, readQuizAnswer } from "../quiz.server";
 import { Example, Review, StudyList, StudyMap } from "../Studies";
 import { useUsage } from "../Usage";
 import type { Route } from "./+types/home";
@@ -69,7 +68,7 @@ import type { Route } from "./+types/home";
 export function loader() {
   return {
     entries,
-    claims: { ...claims, ...networkClaims, ...siteClaims, ...mechanismClaims },
+    claims: allClaims,
     layout,
     studies: studies.map(({ quiz, ...study }) => ({
       ...study,
@@ -113,10 +112,10 @@ export async function action({ request }: Route.ActionArgs) {
         : "Revisit “" + entry.title + "” and try another answer.",
     };
   }
-  if (answer === "1")
+  if (answer === String(linkedQuiz.answer))
     return {
       correct: true,
-      text: requiredItem(entries, "comparison").description,
+      text: requiredItem(entries, linkedQuiz.topic).description,
     };
   if (answer === "0")
     return {
@@ -225,9 +224,7 @@ function Quiz({
         }}
       >
         <fieldset disabled={fetcher.state !== "idle"}>
-          <legend>
-            {study?.quiz.prompt ?? "What does each cell recognise?"}
-          </legend>
+          <legend>{study?.quiz.prompt ?? linkedPrompt}</legend>
           {(study?.quiz.options ?? answers).map((option, i) => (
             <label
               className="option clear-both mb-2 flex cursor-pointer gap-2 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-selected"
