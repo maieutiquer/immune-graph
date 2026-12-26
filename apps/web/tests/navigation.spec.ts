@@ -144,7 +144,10 @@ test("keyboard readers can skip the diagram, follow a step and resume a detour",
   await search.fill("T-cell receptor");
   await expect(page.getByRole("status")).toHaveText(/^[1-9]\d* results?$/);
   await expect(search).toBeFocused();
-  await expect(search).toHaveAccessibleDescription(/^[1-9]\d* results?$/);
+  await expect(search).toHaveAttribute("aria-controls", "atlas-results");
+  await expect(
+    page.getByRole("heading", { name: /^[1-9]\d* results?$/ }),
+  ).toHaveId("atlas-results");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^T-cell receptor/ })

@@ -196,7 +196,7 @@ export function DiagramDialog({
       <Input
         type="search"
         aria-label="Filter scenes"
-        aria-describedby="scene-results"
+        aria-controls="scene-results"
         placeholder={
           places ? "Find a place or topic" : "Find a process or topic"
         }
