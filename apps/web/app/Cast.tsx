@@ -379,6 +379,8 @@ export function Cast({
   setScriptIndex: (index: number) => void;
 }) {
   const [chat, setChat] = useState(false);
+  // A preference refresh can mute an open chat from another device.
+  if (!enabled && chat) setChat(false);
   const script = scripts[scriptIndex]!;
   const scene = script[speaker];
   const position = `Script ${scriptIndex + 1} of ${scripts.length}`;
@@ -419,7 +421,7 @@ export function Cast({
           />
         </div>
       )}
-      {chat && (
+      {enabled && chat && (
         <Dialog title="Cast chat" close={() => setChat(false)}>
           <div className="script-picker">
             <button

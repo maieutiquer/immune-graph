@@ -481,7 +481,12 @@ export function useAccount({
   callbackError,
 }: Props) {
   const [account, setAccount] = useState<AccountData | null>(null);
-  const [guestCommentary, setGuestCommentary] = useState(true);
+  // Keep the last confirmed presentation while rechecking the cookie. The
+  // profile itself is cleared immediately, even when the network is down.
+  const guestCommentary = useRef(true);
+  const [commentaryEnabled, setCommentaryEnabled] = useState<
+    boolean | undefined
+  >(enabled ? undefined : true);
   const [pendingCommentary, setPendingCommentary] = useState<boolean>();
   const [commentaryError, setCommentaryError] = useState("");
   const savingCommentary = useRef<Promise<void> | null>(null);
@@ -499,6 +504,11 @@ export function useAccount({
   const channel = useRef<BroadcastChannel | null>(null);
   const [revision, setRevision] = useState(0);
   const [, setParams] = useSearchParams();
+
+  function receiveAccount(data: AccountData) {
+    setAccount(data);
+    setCommentaryEnabled(data.user?.commentary ?? guestCommentary.current);
+  }
 
   // The dialog already owns the error. Keep reloads and shared URLs clean.
   useEffect(() => {
@@ -575,10 +585,15 @@ export function useAccount({
         const data = await getAccount(signal);
         if (signal.aborted) return;
         setKeys(null);
-        setAccount(data);
+        receiveAccount(data);
         if (data.user) setError("");
       } catch {
-        if (!signal.aborted) setAccount(null);
+        if (!signal.aborted) {
+          setAccount(null);
+          setCommentaryEnabled(
+            (previous) => previous ?? guestCommentary.current,
+          );
+        }
       } finally {
         if (!signal.aborted) setBusy(false);
       }
@@ -718,6 +733,7 @@ export function useAccount({
         // Never keep a private view while confirming a bookmark or after
         // sign-out, even if the following account read stalls or fails.
         setAccount(null);
+        if (task === "sign-out") setCommentaryEnabled(guestCommentary.current);
         setKeys(null);
         setEmail("");
         setMode("sign-in/email");
@@ -737,7 +753,7 @@ export function useAccount({
           resume(readState(new URLSearchParams(data.place), catalog, studies));
       }
       if (data.sessionTag !== sessionTag) setKeys(null);
-      setAccount(data);
+      receiveAccount(data);
       if (task === "sign-out") {
         if (!data.user) close();
         else setError(failure);
@@ -757,7 +773,7 @@ export function useAccount({
         switchForm("sign-in/email");
         const current = await getAccount(signal).catch(() => null);
         if (signal.aborted) return;
-        setAccount(current);
+        if (current) receiveAccount(current);
         setError(
           "Your session changed. Check the account before trying again.",
         );
@@ -790,14 +806,17 @@ export function useAccount({
   }
 
   const user = account?.user;
-  const commentaryEnabled =
-    pendingCommentary ?? user?.commentary ?? guestCommentary;
   function toggleCommentary() {
     if (busy) return;
     setCommentaryError("");
     const commentary = !commentaryEnabled;
     if (!user) {
-      setGuestCommentary(commentary);
+      if (enabled && !account)
+        setCommentaryError(
+          "Accounts are unavailable. This change only applies here.",
+        );
+      else guestCommentary.current = commentary;
+      setCommentaryEnabled(commentary);
       return;
     }
     const sessionTag = account.sessionTag;
@@ -819,6 +838,7 @@ export function useAccount({
         setAccount((current) =>
           current?.sessionTag === sessionTag ? data : current,
         );
+        setCommentaryEnabled(commentary);
       })
       .catch((reason: unknown) => {
         if (
@@ -897,7 +917,7 @@ export function useAccount({
                   className="step-link commentary-setting"
                   role="switch"
                   aria-label="Cast commentary"
-                  aria-checked={commentaryEnabled}
+                  aria-checked={pendingCommentary ?? commentaryEnabled}
                   disabled={busy}
                   onClick={toggleCommentary}
                 >
@@ -997,10 +1017,11 @@ export function useAccount({
   return {
     controls,
     commentary:
-      !account && busy
+      commentaryEnabled === undefined
         ? null
         : {
-            enabled: commentaryEnabled,
+            // Mute immediately. Wait for confirmation before offering replies.
+            enabled: commentaryEnabled && pendingCommentary !== false,
             toggle: toggleCommentary,
             disabled: busy,
           },
