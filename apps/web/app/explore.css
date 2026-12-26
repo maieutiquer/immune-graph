@@ -135,6 +135,8 @@
   gap: 5px;
 }
 .route-intro {
+  min-width: 0;
+  flex: 0 1 auto;
   align-self: flex-start;
   max-width: 100%;
   height: 26px;
@@ -520,12 +522,21 @@
 .canvas:has(> .ir-playback) .diagram-sources span {
   display: none;
 }
-@container (max-width: 800px) {
+@container (max-width: 880px) {
   .atlas-preview .specimens {
     display: none;
   }
 }
-@media (min-width: 901px) and (max-width: 1040px) {
+@media (min-width: 901px) and (max-width: 1150px) {
+  .canvas:has(> .ir-playback) .diagram-sources {
+    top: calc(var(--inset) + 52px);
+    right: var(--inset) !important;
+    bottom: auto;
+    z-index: 1;
+  }
+  .canvas .switch button {
+    padding-inline: 5px;
+  }
   .atlas-preview {
     font-size: 12px;
     gap: 4px;
