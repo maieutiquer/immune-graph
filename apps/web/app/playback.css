@@ -1,33 +1,24 @@
-.playback {
+.ir-playback {
   --beat: 6s;
   --running: paused;
   --light: var(--mint);
 }
-.playback[data-speed="0.5"] {
-  --beat: 12s;
-}
-.playback[data-speed="1.5"] {
-  --beat: 4s;
-}
-.playback[data-speed="2"] {
-  --beat: 3s;
-}
-.playback[data-playing="true"] {
+.ir-playback[data-playing="true"] {
   --running: running;
 }
-body:has(dialog[open]) .playback:not(dialog *) {
+body:has(dialog[open]) .ir-playback:not(dialog *) {
   --running: paused;
 }
-.canvas > .playback {
+.canvas > .ir-playback {
   display: contents;
 }
-.canvas .playback[data-phase] .viewport {
+.canvas .ir-playback[data-phase] .viewport {
   bottom: calc(var(--inset) + 124px);
 }
-.canvas .playback[data-phase="0"] {
+.canvas .ir-playback[data-phase="0"] {
   --light: #ffc475;
 }
-.canvas .playback[data-phase="2"] {
+.canvas .ir-playback[data-phase="2"] {
   --light: #c9abff;
 }
 .canvas .playback-panel {
@@ -102,10 +93,10 @@ body:has(dialog[open]) .playback:not(dialog *) {
   width: min(340px, 100% - 288px);
   margin-left: clamp(0px, 1100px - 80vw, 100px);
 }
-.canvas .playback ~ .expand {
+.canvas .ir-playback ~ .expand {
   z-index: 1;
 }
-.canvas .playback[data-phase] .hint {
+.canvas .ir-playback[data-phase] .hint {
   display: none;
 }
 .transport button {
@@ -167,12 +158,12 @@ body:has(dialog[open]) .playback:not(dialog *) {
   }
 }
 
-.playback[data-phase="0"]
+.ir-playback[data-phase="0"]
   :is([data-concept="capture"], [data-concept="antigen"]),
-.playback[data-phase="1"] [data-concept="processing"],
-.playback[data-phase="2"]
+.ir-playback[data-phase="1"] [data-concept="processing"],
+.ir-playback[data-phase="2"]
   :is([data-concept="recognition"], [data-concept="tcell"]),
-.playback[data-phase] [data-concept="bcell"] {
+.ir-playback[data-phase] [data-concept="bcell"] {
   .wire,
   rect {
     stroke-opacity: 1;
@@ -188,25 +179,25 @@ body:has(dialog[open]) .playback:not(dialog *) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .playback[data-phase] .constellation {
+  .ir-playback[data-phase] .constellation {
     animation: orbit calc(5 * var(--beat)) linear infinite;
     animation-play-state: var(--running);
     transition: opacity 0.55s;
   }
-  .playback[data-phase] [data-concept="tcell"] .constellation {
+  .ir-playback[data-phase] [data-concept="tcell"] .constellation {
     animation-direction: reverse;
   }
-  .playback[data-phase] [data-concept="antigen"] .constellation {
+  .ir-playback[data-phase] [data-concept="antigen"] .constellation {
     animation-duration: calc(3 * var(--beat));
   }
-  .playback[data-phase] .network > circle {
+  .ir-playback[data-phase] .network > circle {
     animation: breathe var(--beat) ease-in-out infinite alternate;
     animation-play-state: var(--running);
   }
-  .playback[data-phase] .network > circle:nth-of-type(2) {
+  .ir-playback[data-phase] .network > circle:nth-of-type(2) {
     animation-delay: calc(-1 * var(--beat));
   }
-  .playback[data-playing="true"] .close-up {
+  .ir-playback[data-playing="true"] .close-up {
     animation: pop 0.55s var(--settle);
     animation-play-state: var(--running);
   }
@@ -255,7 +246,7 @@ body:has(dialog[open]) .playback:not(dialog *) {
   main:not(.expanded) .canvas:has(.playback-panel) {
     height: clamp(484px, calc(70vw + 272px), 780px);
   }
-  .canvas .playback[data-phase] .viewport {
+  .canvas .ir-playback[data-phase] .viewport {
     bottom: 202px;
   }
   .canvas .playback-panel {
@@ -292,42 +283,42 @@ body:has(dialog[open]) .playback:not(dialog *) {
 .study-heading .eyebrow {
   text-align: left;
 }
-.study .playback {
+.study > div > .ir-playback {
   margin-top: 16px;
   padding: 12px;
   border: 1px solid #2a4355;
   background: #0c1929;
   border-radius: 16px;
 }
-.study .playback-panel {
+.study > div > .ir-playback .playback-panel {
   display: grid;
   column-gap: 16px;
   grid-template-columns: minmax(210px, 42%) 1fr;
   align-items: center;
 }
-.study .explanation {
+.study > div > .ir-playback .explanation {
   display: contents;
 }
-.study .example {
+.study > div > .ir-playback .example {
   grid-row: 1/3;
 }
-.study .script {
+.study > div > .ir-playback .script {
   min-height: 74px;
 }
-.study .transport {
+.study > div > .ir-playback .transport {
   grid-column: 2;
 }
-.playback .example {
+.ir-playback .example {
   background: #091424;
   border-radius: 10px;
 }
-.study:has(.playback-panel) {
+.study:has(> div > .ir-playback) {
   padding-block: 20px;
 }
-.study:has(.playback-panel) h2 {
+.study:has(> div > .ir-playback) > div > h2 {
   margin: 8px 0 16px;
 }
-.study:has(.playback-panel) .study-grid button {
+.study:has(> div > .ir-playback) .study-grid button {
   padding-block: 10px;
 }
 .tour .explanation {
@@ -336,7 +327,7 @@ body:has(dialog[open]) .playback:not(dialog *) {
 }
 .tour .script {
   font-size: 16px;
-  min-height: 118px;
+  min-height: 94px;
   margin: 6px 0;
 }
 .tour .cue {
@@ -359,45 +350,36 @@ body:has(dialog[open]) .playback:not(dialog *) {
 .tour:has(.kind-icon) {
   --beat: 12s;
 }
-.tour:has(.kind-icon)[data-speed="0.5"] {
-  --beat: 24s;
-}
-.tour:has(.kind-icon)[data-speed="1.5"] {
-  --beat: 8s;
-}
-.tour:has(.kind-icon)[data-speed="2"] {
-  --beat: 6s;
-}
 .tour .transport {
   margin-top: 8px;
 }
-.playback .script {
+.ir-playback .script {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px), (min-width: 901px) and (max-width: 950px) {
-  .study .playback-panel {
+  .study > div > .ir-playback .playback-panel {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
   }
-  .study .example {
+  .study > div > .ir-playback .example {
     max-width: 320px;
     align-self: center;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .playback[data-phase] .tracker {
+  .ir-playback[data-phase] .tracker {
     opacity: 0.9;
     filter: drop-shadow(0 0 4px currentColor);
     animation: orbit calc(2 * var(--beat)) linear infinite var(--running);
   }
-  .playback [data-concept="tcell"] .tracker {
+  .ir-playback [data-concept="tcell"] .tracker {
     animation-direction: reverse;
     animation-delay: calc(-1 * var(--beat));
   }
-  .playback [data-concept="antigen"] .tracker {
+  .ir-playback [data-concept="antigen"] .tracker {
     animation-delay: calc(-1.5 * var(--beat));
   }
   .target:is(:hover, :focus-visible, [aria-current]) .tracker {
@@ -414,5 +396,35 @@ body:has(dialog[open]) .playback:not(dialog *) {
       translate: 0 -4px;
       filter: drop-shadow(0 0 14px #58e3cf66);
     }
+  }
+}
+
+.study-heading dialog h2 {
+  font-size: 21px;
+  margin: 0;
+}
+.study-heading dialog p {
+  display: block;
+  margin: 8px 0 16px;
+}
+.tour .transport {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tour .chapters {
+  flex-basis: 100%;
+  margin: 0;
+  order: -1;
+}
+.tour .chapters button {
+  min-width: 24px;
+}
+@media (min-width: 901px) and (max-width: 970px) {
+  .canvas .transport {
+    padding-inline: 3px;
+    gap: 1px;
+  }
+  .canvas .transport .chapters button {
+    min-width: 24px;
   }
 }

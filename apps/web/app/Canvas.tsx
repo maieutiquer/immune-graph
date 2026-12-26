@@ -15,7 +15,7 @@ import { type PointerEvent, useRef, useState } from "react";
 
 import { BookIcon } from "./AtlasBook";
 import type { AtlasState, View } from "./journey";
-import { diagramFrames, Playback } from "./Playback";
+import { diagramFrames, inspectedFrame, Playback } from "./Playback";
 
 const modes = [
   ["network", "Network", Waypoints],
@@ -69,6 +69,7 @@ export function Canvas({
         key={view + scene}
         frames={diagramFrames(view, scene)}
         inspecting={topic}
+        selection={inspectedFrame(view, scene, topic)}
         quiz={quiz && !topic}
       >
         <Stage

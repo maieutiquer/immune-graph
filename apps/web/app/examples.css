@@ -10,45 +10,45 @@
   font-weight: 650;
 }
 
-.playback:is([data-phase="1"], [data-phase="2"]) .example .first-only,
-.playback:not([data-phase="2"]) .example .fusion,
-.playback:not([data-phase="1"], [data-phase="2"]) .example .after-first {
+.ir-playback:is([data-phase="1"], [data-phase="2"]) .example .first-only,
+.ir-playback:not([data-phase="2"]) .example .fusion,
+.ir-playback:not([data-phase="1"], [data-phase="2"]) .example .after-first {
   opacity: 0;
 }
-.playback:not([data-phase="1"], [data-phase="2"]) .example .daughters,
-.playback:not([data-phase="2"]) .example .granddaughters {
+.ir-playback:not([data-phase="1"], [data-phase="2"]) .example .daughters,
+.ir-playback:not([data-phase="2"]) .example .granddaughters {
   opacity: 0.18;
 }
-.playback:not([data-phase="1"], [data-phase="2"]) .example .first-grip,
-.playback:not([data-phase="2"]) .example .other-grips {
+.ir-playback:not([data-phase="1"], [data-phase="2"]) .example .first-grip,
+.ir-playback:not([data-phase="2"]) .example .other-grips {
   translate: 0 -8px;
 }
-.playback:is([data-phase="1"], [data-phase="2"]) .example .small-fragment {
+.ir-playback:is([data-phase="1"], [data-phase="2"]) .example .small-fragment {
   translate: -72px -10px;
 }
-.playback[data-phase="1"] .example .large-fragment {
+.ir-playback[data-phase="1"] .example .large-fragment {
   translate: 45px 0;
 }
-.playback[data-phase="2"] .example .large-fragment {
+.ir-playback[data-phase="2"] .example .large-fragment {
   translate: 66px 45px;
   --start: 45px 0;
 }
-.playback[data-phase="2"] .example .lysosome {
+.ir-playback[data-phase="2"] .example .lysosome {
   opacity: 0;
 }
-.playback[data-phase="2"] .example .enzymes {
+.ir-playback[data-phase="2"] .example .enzymes {
   translate: 57px 0;
 }
 
-.playback[data-phase="1"] .example .mucus {
+.ir-playback[data-phase="1"] .example .mucus {
   translate: 40px 0;
 }
-.playback[data-phase="2"] .example .mucus {
+.ir-playback[data-phase="2"] .example .mucus {
   translate: 80px 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .playback[data-manual="false"] .example {
+  .ir-playback[data-manual="false"] .example {
     .mucus {
       animation: clearance var(--beat) linear infinite var(--running);
     }
@@ -65,7 +65,7 @@
       --start: 0 -8px;
     }
   }
-  .playback[data-manual="false"][data-phase="1"] .example {
+  .ir-playback[data-manual="false"][data-phase="1"] .example {
     .small-fragment,
     .large-fragment,
     .first-grip {
@@ -78,7 +78,7 @@
       animation: engulf calc(var(--beat) * 0.4) ease both var(--running);
     }
   }
-  .playback[data-manual="false"][data-phase="2"] .example {
+  .ir-playback[data-manual="false"][data-phase="2"] .example {
     .large-fragment,
     .other-grips {
       animation: attach calc(var(--beat) * 0.45) ease both var(--running);
