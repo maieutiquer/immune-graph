@@ -62,7 +62,9 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
       article.getByRole("link", { name: "Where " + id + " is used" }),
     ).toHaveAttribute("href", "/evidence?claim=" + id);
   }
-  await expect(evidence.locator(":focus")).toHaveCount(1);
+  await expect(evidence.getByText(/^Source passages checked/)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(evidence.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(evidence).toBeHidden();
   await expect(

@@ -11,6 +11,8 @@
 
 In the [extended run](https://github.com/maieutiquer/immune-routes/actions/runs/51898629529), VoiceOver capture missed some automatic search and caption announcements. Making the live count a field description caused [duplicate speech in NVDA](https://github.com/maieutiquer/immune-routes/actions/runs/51899161983). In the [combined retest](https://github.com/maieutiquer/immune-routes/actions/runs/51900026625), both readers could find the result count by heading, read a frame's caption on focus and identify the passage in the evidence index. NVDA announced the count once and read a delayed response while focus stayed on View evidence.
 
+A [subsequent VoiceOver run](https://github.com/maieutiquer/immune-routes/actions/runs/51900740154) missed the first heading jump from Close, but succeeded from the review note. The lesson dialog now starts on that note. Connection dialogs keep their relationship controls ahead of the sources.
+
 **Verify with readers before charging.** VoiceOver capture did not confirm automatic search counts or delayed feedback after focus moved. Try those cases in Safari with spoken hints enabled and disabled. Check early invalid-field wording on empty required fields in VoiceOver and repeated dialog introductions in NVDA. Record any barrier and retest its resolution.
 
 The [browser tests](../apps/web/tests/accessibility.spec.ts) guard the markup, focus and intermediate feedback changes. They cannot establish what a particular reader speaks. This sample leaves Safari, physical phones, live authentication and real-user comprehension to verify. It does not establish WCAG conformance.
@@ -22,7 +24,7 @@ Use a fresh guest session and a test account. Start with reduced motion, then re
 | Task | What to listen for |
 | --- | --- |
 | Open the atlas and use the first skip link | The current lesson heading receives focus. Move forward a step, then repeat with cast commentary off. The scientific explanation stays available in both cases. |
-| Read **View evidence** | From the close button, move by heading. Identify a claim, its passage and the limit of the evidence. Distinguish two links to the same book in the links list. Escape returns to the opener. |
+| Read **View evidence** | From the scientific review note, move by heading. Identify a claim, its passage and the limit of the evidence. Distinguish two links to the same book in the links list. Escape returns to the opener. |
 | Search and resume | Enter a nonexistent term and then “T-cell receptor”. Listen for the empty state and the result count. Use the next-heading command to find the count again. Pick a result and resume the original step. |
 | Explore without the drawing | Skip to the full network directory. Choose Links, filter for C3b and open the Phagocytosis relationship. Return from its evidence. In Anatomy, select Lymph node and check the new marker. Step through a paused animation and explain what changed using its captions. |
 | Complete a quiz | Choose an incorrect answer and then the correct one. Listen for the reason, retry after a network failure and restart the journey. Check that a late response leaves focus alone if you moved away. |

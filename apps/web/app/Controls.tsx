@@ -92,8 +92,10 @@ export function Dialog({
     const opener = document.activeElement;
     // Give the native dialog its initial target before opening. Otherwise
     // readers encounter the close button and then a second focus change.
-    const input = dialog.querySelector("input:enabled");
-    if (input instanceof HTMLInputElement) input.autofocus = true;
+    const start = dialog.querySelector<HTMLElement>(
+      "[data-dialog-start], input:enabled",
+    );
+    if (start) start.autofocus = true;
     dialog.showModal();
     return () => {
       dialog.close();

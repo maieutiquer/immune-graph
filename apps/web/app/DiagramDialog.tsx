@@ -20,13 +20,21 @@ type Evidence = Record<string, Claim>;
 export function Sources({
   ids,
   evidence,
+  startHere = false,
 }: {
   ids: readonly string[];
   evidence: Evidence;
+  startHere?: boolean;
 }) {
   return (
     <>
-      <p>Source passages checked. Independent scientific review pending.</p>
+      <p
+        data-dialog-start={startHere || undefined}
+        tabIndex={startHere ? -1 : undefined}
+        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Source passages checked. Independent scientific review pending.
+      </p>
       {[...new Set(ids)].map((id) => {
         const c = requiredItem(evidence, id);
         return (

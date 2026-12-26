@@ -997,7 +997,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
               : change({ evidence: false }, { replace: true })
           }
         >
-          <Sources ids={refs} evidence={evidence} />
+          <Sources ids={refs} evidence={evidence} startHere />
         </Dialog>
       )}
       {panel && panel !== "account" && (
