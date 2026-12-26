@@ -248,9 +248,6 @@ body:has(dialog[open]) .canvas .diagram *,
   .playback {
     display: none;
   }
-  .diagram-sources {
-    right: calc(var(--inset) + 85px) !important;
-  }
 }
 @container (max-width:660px) {
   .canvas .place {
@@ -272,32 +269,12 @@ body:has(dialog[open]) .canvas .diagram *,
   }
 }
 @media (max-width: 900px) {
-  .canvas {
-    --bar: 88px;
-    --end: 46px;
-    height: calc(clamp(345px, 70vw + 90px, 575px) + 42px + var(--rail));
-  }
-  .canvas[data-rail="true"] {
-    --rail: 87px;
-  }
-  .canvas .top-controls {
-    flex-direction: column;
-    gap: 4px;
-  }
   .canvas .place {
     max-width: 96%;
     background: none;
     border-color: transparent;
-    min-height: 30px;
     font-size: 13px;
     padding-inline: 10px;
-  }
-  .canvas .viewport {
-    inset: calc(var(--bar) + 4px) 0 calc(10px + var(--end) + var(--rail));
-  }
-  .study-rail {
-    left: 16px;
-    bottom: calc(10px + var(--end));
   }
   .atlas-preview {
     font-size: 12px;
@@ -307,21 +284,6 @@ body:has(dialog[open]) .canvas .diagram *,
   .atlas-preview .specimens svg {
     width: 30px;
     height: 30px;
-  }
-  .playback,
-  .diagram-sources {
-    height: 36px;
-    bottom: 10px;
-  }
-  .playback {
-    right: calc(var(--inset) + 43px);
-  }
-  .playback button:not(.speed) {
-    width: 30px;
-    height: 29px;
-  }
-  .diagram-sources {
-    right: calc(var(--inset) + 166px);
   }
   aside.directory .body {
     display: block;
@@ -337,27 +299,6 @@ body:has(dialog[open]) .canvas .diagram *,
   }
 }
 @media (max-width: 480px) {
-  .canvas .zoom button {
-    min-width: 26px;
-    width: 28px;
-  }
-  .canvas .zoom button:nth-child(2) {
-    width: 44px;
-  }
-  .canvas .zoom button:last-child {
-    width: 30px;
-    margin-left: 1px;
-  }
-  .canvas .place {
-    max-width: 78%;
-  }
-  .canvas .diagram-sources {
-    z-index: 11;
-    width: 36px;
-    top: 49px;
-    left: 6px;
-    right: auto;
-  }
   .atlas-preview {
     padding: 2px 7px;
     gap: 5px;
@@ -370,27 +311,8 @@ body:has(dialog[open]) .canvas .diagram *,
   }
 }
 @media (max-width: 374px) {
-  .canvas .top-controls {
-    top: 8px;
-  }
   .canvas .switch button {
     padding-inline: 1px;
-  }
-  .canvas .zoom {
-    left: 6px;
-  }
-  .canvas .expand {
-    right: 5px;
-  }
-  .canvas .expand .book-icon {
-    display: none;
-  }
-  .canvas .expand:has(.book-icon) {
-    width: 36px;
-  }
-  .canvas .playback,
-  .canvas:has(.expand .book-icon) .playback {
-    right: 46px;
   }
   .atlas-preview .specimens svg:nth-child(3) {
     display: none;
@@ -420,9 +342,11 @@ body:has(dialog[open]) .canvas .diagram *,
   animation: none;
 }
 
-.canvas:has(> .ir-playback) .diagram-sources {
-  right: calc(var(--inset) + 82px);
-  width: 36px;
+@media (min-width: 901px) {
+  .canvas:has(> .ir-playback) .diagram-sources {
+    right: calc(var(--inset) + 82px);
+    width: 36px;
+  }
 }
 .canvas:has(> .ir-playback) .diagram-sources span {
   display: none;
@@ -435,7 +359,7 @@ body:has(dialog[open]) .canvas .diagram *,
 @media (min-width: 901px) and (max-width: 1150px) {
   .canvas:has(> .ir-playback) .diagram-sources {
     top: calc(var(--inset) + 52px);
-    right: var(--inset) !important;
+    right: var(--inset);
     bottom: auto;
     z-index: 1;
   }
@@ -449,15 +373,8 @@ body:has(dialog[open]) .canvas .diagram *,
   }
 }
 @media (max-width: 900px) {
-  .canvas .atlas-preview {
-    min-height: 31px;
-  }
   .canvas .atlas-preview .specimens {
     display: flex;
-  }
-  .canvas:has(> .ir-playback) .diagram-sources {
-    top: auto;
-    left: auto;
   }
 }
 .map-key {
@@ -490,5 +407,116 @@ body:has(dialog[open]) .canvas .diagram *,
 @container (min-width: 800px) {
   .map-key {
     display: flex;
+  }
+}
+
+/* Give each control its own grid cell. Captions and the journey strip
+   take their natural height, leaving the rest for the illustration. */
+@media (max-width: 900px) {
+  .canvas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    --gutter: clamp(6px, 3vw, 16px);
+    --drawing-height: clamp(180px, 67vw, min(480px, 70dvh));
+    grid-template-rows: auto minmax(var(--drawing-height), 1fr) repeat(4, auto);
+    flex: none;
+    padding: 8px var(--gutter);
+    column-gap: 6px;
+  }
+  .expanded .canvas {
+    min-height: calc(100dvh - var(--header));
+  }
+  .canvas .top-controls {
+    position: static;
+    grid-area: 1 / 1 / 2 / -1;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .canvas .switch button,
+  .canvas .place,
+  .canvas .atlas-preview {
+    min-height: 40px;
+  }
+  .canvas .viewport {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1 / 3 / -1;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  .canvas .study-rail {
+    position: static;
+    grid-area: 4 / 1 / 5 / -1;
+    height: auto;
+    min-width: 0;
+    margin-block: 4px;
+  }
+  .study-heading :is(.review, .route-intro) {
+    height: 36px;
+  }
+  .canvas :is(.zoom, .expand, .diagram-sources, .playback) {
+    position: static;
+    grid-row: 6;
+    align-self: center;
+    height: 48px;
+  }
+  .canvas .zoom {
+    grid-column: 1;
+    justify-self: start;
+    width: min(100%, 238px);
+    padding: 2px;
+  }
+  .canvas .zoom button {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+  }
+  .canvas .zoom .zoom-level {
+    flex: none;
+    width: 48px;
+  }
+  .canvas .playback {
+    grid-column: 2;
+  }
+  .canvas .playback button {
+    min-width: 40px;
+    height: 40px;
+  }
+  .canvas .diagram-sources {
+    grid-column: 3;
+    width: 44px;
+  }
+  .canvas .diagram-sources span {
+    display: none;
+  }
+  .canvas .expand {
+    grid-column: 4;
+    width: 44px;
+  }
+  .canvas .expand:has(.book-icon) {
+    width: 68px;
+  }
+  .canvas .map-key {
+    position: static;
+    grid-area: 3 / 1 / 4 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    height: auto;
+    margin-block: 4px 8px;
+  }
+}
+@media (max-width: 374px) {
+  .canvas .expand .book-icon {
+    display: none;
+  }
+  .canvas .expand:has(.book-icon) {
+    width: 44px;
+  }
+}
+@media (max-width: 500px) {
+  .canvas .playback {
+    grid-area: 5 / 1 / 6 / -1;
+    justify-self: center;
+    margin-block: 6px;
   }
 }

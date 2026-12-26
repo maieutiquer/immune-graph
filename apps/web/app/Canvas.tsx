@@ -3,6 +3,10 @@ import { edges } from "@repo/knowledge-base/network";
 import Detail from "@repo/visualisations/Detail";
 import Network from "@repo/visualisations/Network";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
   ChevronDown,
   Dna,
@@ -10,6 +14,7 @@ import {
   Maximize,
   Minimize,
   Minus,
+  Move,
   Pause,
   Play,
   Plus,
@@ -18,6 +23,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import {
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
@@ -336,6 +342,13 @@ function Stage(props: CanvasProps & { play: number }) {
   );
 }
 
+const directions = [
+  ["left", ArrowLeft, 1, 0],
+  ["up", ArrowUp, 0, 1],
+  ["down", ArrowDown, 0, -1],
+  ["right", ArrowRight, -1, 0],
+] as const;
+
 function Viewport({
   visual,
   focus,
@@ -364,6 +377,35 @@ function Viewport({
   useLayoutEffect(() => {
     applyRate(diagram.current, rate, true);
   }, [diagram, rate, play]);
+  const [panning, setPanning] = useState(false);
+  const zoomed = !!camera && camera.zoom > 100;
+  // Pinching back to fit leaves the direction controls, too.
+  if (!zoomed && panning) setPanning(false);
+  const panMode = zoomed && panning;
+  function step(x: number, y: number) {
+    if (!zoomed) return;
+    const box = viewport.current!;
+    pan(
+      camera.x + (x * box.clientWidth) / 4,
+      camera.y + (y * box.clientHeight) / 4,
+    );
+  }
+  function panWithKeys(event: KeyboardEvent<HTMLButtonElement>) {
+    if (
+      !zoomed ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    const direction = directions.find(
+      ([name]) => event.key.toLowerCase() === "arrow" + name,
+    );
+    if (!direction) return;
+    event.preventDefault();
+    step(direction[2], direction[3]);
+  }
   const mapLabel = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const tag = mapLabel.current;
@@ -403,7 +445,6 @@ function Viewport({
   } | null>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const moved = useRef(false);
-  const zoomed = (camera?.zoom ?? 100) > 100;
   useLayoutEffect(() => {
     if (!overview || !zoomed) return;
     const box = viewport.current!;
@@ -453,6 +494,23 @@ function Viewport({
         ref={viewport}
         data-view={visual.kind}
         className={zoomed ? "viewport zoomed" : "viewport"}
+        onFocus={(event) => {
+          // A transformed SVG can extend past the non-scrollable top and left
+          // edges. Keep keyboard navigation in the same camera as dragging.
+          if (!zoomed || !event.target.matches(":focus-visible")) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          const item = event.target.getBoundingClientRect();
+          if (
+            item.left < box.left ||
+            item.right > box.right ||
+            item.top < box.top ||
+            item.bottom > box.bottom
+          )
+            pan(
+              camera.x + (box.left + box.right - item.left - item.right) / 2,
+              camera.y + (box.top + box.bottom - item.top - item.bottom) / 2,
+            );
+        }}
         onClickCapture={(e) => {
           if (e.detail && moved.current) {
             e.stopPropagation();
@@ -532,45 +590,84 @@ function Viewport({
           />
         )}
       </div>
-      <div className="zoom box flex items-center rounded-lg border bg-card p-1">
+      <fieldset
+        aria-label="Diagram zoom and pan"
+        className="zoom box flex items-center rounded-lg border border-solid border-border bg-card p-1"
+      >
         <Button
           variant="control"
-          className="min-w-8.5"
-          title="Zoom out"
-          aria-label="Zoom out"
-          disabled={zoom <= 75}
-          onClick={() => scale(Math.max(75, Math.ceil(zoom / 25) * 25 - 25))}
+          onKeyDown={panWithKeys}
+          className="aria-pressed:bg-selected aria-pressed:text-primary"
+          aria-label="Pan controls"
+          aria-pressed={panMode}
+          title={panMode ? "Show zoom controls" : "Pan controls"}
+          disabled={!zoomed}
+          onClick={() => setPanning(!panMode)}
         >
-          <Minus />
+          <Move />
         </Button>
-        <Button
-          variant="control"
-          className="w-13 text-caption font-[550]"
-          title="Reset zoom"
-          onClick={() => scale(100)}
-        >
-          {zoom}%
-        </Button>
-        <Button
-          variant="control"
-          className="min-w-8.5"
-          aria-label="Zoom in"
-          title="Zoom in"
-          disabled={zoom >= max}
-          onClick={() => scale(Math.min(max, Math.floor(zoom / 25) * 25 + 25))}
-        >
-          <Plus />
-        </Button>
-        <Button
-          variant="control"
-          className="ml-1 w-10 rounded-l-none border-l"
-          aria-label="Fit view"
-          title="Fit view"
-          onClick={() => scale(100)}
-        >
-          <Scan />
-        </Button>
-      </div>
+        {panMode ? (
+          directions.map(([name, Icon, x, y]) => (
+            <Button
+              key={name}
+              variant="control"
+              onKeyDown={panWithKeys}
+              title={"Pan " + name}
+              aria-label={"Pan " + name}
+              onClick={() => step(x, y)}
+            >
+              <Icon />
+            </Button>
+          ))
+        ) : (
+          <>
+            <Button
+              variant="control"
+              onKeyDown={panWithKeys}
+              title="Zoom out"
+              aria-label="Zoom out"
+              disabled={zoom <= 75}
+              onClick={() =>
+                scale(Math.max(75, Math.ceil(zoom / 25) * 25 - 25))
+              }
+            >
+              <Minus />
+            </Button>
+            <Button
+              variant="control"
+              onKeyDown={panWithKeys}
+              className="zoom-level w-11 text-caption font-[550]"
+              aria-label={`Reset zoom, ${zoom}%`}
+              title="Reset zoom"
+              onClick={() => scale(100)}
+            >
+              {zoom}%
+            </Button>
+            <Button
+              variant="control"
+              onKeyDown={panWithKeys}
+              aria-label="Zoom in"
+              title="Zoom in"
+              disabled={zoom >= max}
+              onClick={() =>
+                scale(Math.min(max, Math.floor(zoom / 25) * 25 + 25))
+              }
+            >
+              <Plus />
+            </Button>
+            <Button
+              variant="control"
+              onKeyDown={panWithKeys}
+              className="rounded-l-none border-l"
+              aria-label="Fit view"
+              title="Fit view"
+              onClick={() => scale(100)}
+            >
+              <Scan />
+            </Button>
+          </>
+        )}
+      </fieldset>
     </>
   );
 }

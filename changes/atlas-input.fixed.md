@@ -1,0 +1,1 @@
+On phones, zoom and diagram sources stay separate in expanded lessons and quizzes. After zooming in, use Pan controls or the arrow keys on a zoom button to explore without dragging. Tabbing to a diagram label brings it into view.

@@ -28,6 +28,50 @@ test("trackpad zoom anchors the topic and leaves its label at reading size", asy
   expect(await node.evaluate((el) => el.matches(":hover"))).toBe(true);
 });
 
+test("keyboard panning and tabbing follow the magnified drawing", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  const zoom = page.getByTitle("Zoom in");
+  for (let i = 0; i < 6; i++) await zoom.press("Enter");
+  const drawing = page.locator(".diagram");
+  const start = (await drawing.boundingBox())!;
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  const moved = (await drawing.boundingBox())!;
+  expect(moved.x).toBeLessThan(start.x);
+  expect(moved.y).toBeLessThan(start.y);
+  await page.locator(".atlas-preview").focus();
+  for (const item of await drawing.getByRole("button").all()) {
+    await page.keyboard.press("Tab");
+    await expect(item).toBeFocused();
+    await expect(item).toBeInViewport();
+  }
+  await expect(page.getByTitle("Reset zoom")).toHaveText("250%");
+  await page.getByTitle("Fit view").press("Enter");
+  await expect(page.getByTitle("Reset zoom")).toHaveText("100%");
+  await expect(
+    page.getByRole("button", { name: "Pan controls" }),
+  ).toBeDisabled();
+});
+
+test("zooming out with the wheel leaves pan mode", async ({ page }) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  const zoom = page.getByTitle("Zoom in");
+  await zoom.click();
+  const pan = page.getByRole("button", { name: "Pan controls" });
+  await pan.click();
+  await page.locator(".viewport").hover();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Control");
+  await expect(pan).toBeDisabled();
+  await zoom.press("Enter");
+  await zoom.press("Enter");
+  await expect(zoom).toBeFocused();
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+});
+
 test.describe("touch map", () => {
   test.use({
     hasTouch: true,
