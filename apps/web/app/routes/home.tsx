@@ -42,7 +42,7 @@ import { AtlasAside, Cast } from "../Cast";
 import { relatedTopics, requiredItem } from "../catalog";
 import { Dialog, SearchStatus, Share, SkipLink, Topics } from "../Controls";
 import { DiagramDialog, type Sheet, Sources } from "../DiagramDialog";
-import { journeyPath, pageMeta } from "../discovery";
+import { journeyPath, pageMeta, publicOrigin } from "../discovery";
 import { allClaims } from "../evidence.server";
 import { isLinked, visualFor } from "../explore";
 import { features } from "../features.server";
@@ -70,22 +70,30 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   if (!loaderData) return [];
   const id = new URLSearchParams(location.search).get("journey");
   const study = loaderData.studies.find((item) => item.id === id);
-  return study
-    ? pageMeta(
-        journeyPath(study.id),
-        study.title + " · Immune Routes",
-        study.question +
-          " Explore the evidence and test your understanding with a quiz.",
-      )
-    : pageMeta(
-        "/",
-        "Immune Routes — Interactive immunology atlas",
-        "Explore innate and adaptive immunity, from barrier defences to immune memory and disease. Follow guided journeys, check your understanding and inspect the evidence.",
-      );
+  if (study)
+    return pageMeta(
+      journeyPath(study.id),
+      study.title + " · Immune Routes",
+      study.question +
+        " Explore the evidence and test your understanding with a quiz.",
+    );
+  return [
+    ...pageMeta(
+      "/",
+      "Immune Routes — Interactive immunology atlas",
+      "Explore innate and adaptive immunity, from barrier defences to immune memory and disease. Follow guided journeys, check your understanding and inspect the evidence.",
+    ),
+    ...(loaderData.verifyBing
+      ? [{ name: "msvalidate.01", content: "7B5289C14F78632859C8F0DEDF694559" }]
+      : []),
+  ];
 }
 
-export function loader() {
+export function loader({ request }: Route.LoaderArgs) {
   return {
+    verifyBing:
+      process.env.APP_ENV === "production" &&
+      new URL(request.url).host === new URL(publicOrigin).host,
     entries,
     claims: allClaims,
     layout,

@@ -78,6 +78,9 @@ export async function testResponses(origin, host, name, analytics) {
   assert.deepEqual(urls, [
     site + "/",
     site + "/guide",
+    site + "/about",
+    site + "/engineering",
+    site + "/releases",
     site + "/science",
     site + "/evidence",
     site + "/contact",
@@ -85,6 +88,28 @@ export async function testResponses(origin, host, name, analytics) {
     site + "/terms",
     ...journeys,
   ]);
+  for (const [path, card] of [
+    ["/guide", "atlas"],
+    ["/about", "project"],
+    ["/engineering", "project"],
+    ["/releases", "project"],
+  ]) {
+    const head =
+      (await (await request(String(path), 200)).text()).split("</head>")[0] ??
+      "";
+    assert.ok(head.includes(`<link rel="canonical" href="${site}${path}"`));
+    assert.ok(
+      head.includes(`property="og:image" content="${site}/${card}-share.jpg"`),
+    );
+    assert.ok(
+      head.includes('name="twitter:card" content="summary_large_image"'),
+    );
+  }
+  for (const image of ["/project-share.jpg", "/atlas-share.jpg"]) {
+    const response = await request(image, 200);
+    assert.equal(response.headers.get("content-type"), "image/jpeg");
+    await response.body?.cancel();
+  }
   const shared = await (
     await request("/?journey=complement&step=4&token=" + marker, 200)
   ).text();
@@ -247,7 +272,13 @@ export async function testResponses(origin, host, name, analytics) {
         resolve,
       ).on("error", reject);
     });
-    canonical.resume();
+    canonical.setEncoding("utf8");
+    let document = "";
+    for await (const chunk of canonical) document += chunk;
+    assert.equal(
+      document.split("</head>")[0]?.includes('name="msvalidate.01"'),
+      host === "www.immuneroutes.org",
+    );
     assert.equal(canonical.statusCode, 200);
     assert.equal(
       canonical.headers["x-robots-tag"],

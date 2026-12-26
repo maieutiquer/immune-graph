@@ -8,6 +8,7 @@ const pages = [
   ["/privacy", "Privacy"],
   ["/privacy#storage", "Cookie settings"],
   ["/terms", "Terms"],
+  ["/about", "About the creator"],
   ["/contact", "Contact"],
 ] as const;
 
