@@ -117,7 +117,9 @@ case "$1" in
         .after.template[0].containers[0].env = (.before.template[0].containers[0].env | reverse) |
         if $case == "changed-value" then .after.template[0].containers[0].env[0].value = "3" else . end)
     elif $case == "retagged" and $current == "preview" then .resource_changes[0].change.before.traffic_statuses[1].revision = "immune-routes-other"
-    else . end end' ;;
+    else . end end'
+    # Emit a matching revision before failing the post-switch state read.
+    if [[ "$CASE" == failed-final-read && $# == 2 && "$(cat current)" == final ]]; then exit 1; fi ;;
   *) exit 1 ;;
 esac
 TF
@@ -172,6 +174,7 @@ check() {
   fi
   case "$CASE" in
     malformed) grep -Fq "Serving revision changed since rehearsal" diagnostics ;;
+    failed-final-read) grep -Fq "Terraform show failed" diagnostics ;;
     error-*) grep -Fq "Terraform ${CASE#error-} failed" diagnostics ;;
     fail-preview|broken-plan)
       grep -q "Retired verify-123-1. Traffic remains on immune-routes-old" "$GITHUB_STEP_SUMMARY"
@@ -188,6 +191,7 @@ check() {
 }
 for command in init plan show apply; do check "error-$command" fail ""; done
 check error-output fail "apply-preview"
+check failed-final-read fail "apply-preview preview apply-final"
 check malformed fail ""
 for failure in wrong-image wrong-project wrong-account extra drift stale create superseded; do check "$failure" fail ""; done
 check create pass "apply-final provider" true
