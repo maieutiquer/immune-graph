@@ -49,6 +49,10 @@ test("atlas, dialogs and missing page meet automated WCAG checks", async ({
   const dialog = page.getByRole("dialog", { name: "Sign in" });
   await expect(dialog.getByLabel("Email", { exact: true })).toBeVisible();
   await audit(page, "sign-in");
+  await dialog.getByLabel("Password", { exact: true }).focus();
+  await expect(dialog.locator(".book-blink")).toBeVisible();
+  await dialog.getByLabel("Email", { exact: true }).focus();
+  await expect(dialog.locator(".book-blink")).toBeHidden();
   await dialog.getByRole("button", { name: "Create account" }).click();
   const signup = page.getByRole("dialog", { name: "Create account" });
   await expect(signup.getByLabel("Name", { exact: true })).toBeVisible();

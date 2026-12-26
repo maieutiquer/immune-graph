@@ -9,6 +9,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { BookIcon } from "./AtlasBook";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 
@@ -51,10 +52,11 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
     <main className="error-view">
+      <BookIcon size={72} />
       <h1>{missing ? "View not found" : "Couldn’t load the atlas"}</h1>
       <p>
         {missing
-          ? "Check the link or start from the first view."
+          ? "An atlas getting lost. I’ll never hear the end of this. Check the link or start from the first view."
           : "Try reloading the page."}
       </p>
       <a href="/">Open Immune Routes</a>

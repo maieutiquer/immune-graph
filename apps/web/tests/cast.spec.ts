@@ -97,7 +97,7 @@ test("returning to evidence through history closes chat but keeps the script", a
   await expect(page.getByRole("figure")).toContainText("group project");
 });
 
-test("the atlas shares the mute setting and stays out of reference detours", async ({
+test("the atlas shares the mute setting and follows a topic into a reference detour", async ({
   page,
 }) => {
   await withAccountRefresh(page, () =>
@@ -123,5 +123,58 @@ test("the atlas shares the mute setting and stays out of reference detours", asy
     .getByRole("button", { name: /^Cytokines/ })
     .click();
   await expect(page.getByRole("heading", { name: "Cytokines" })).toBeVisible();
-  await expect(aside).toHaveCount(0);
+  await expect(aside).toContainText("This meeting could have been a cytokine.");
+});
+
+test("the selected topic wins over the return journey, even from a shared quiz", async ({
+  page,
+}) => {
+  const line = page.getByRole("figure", { name: "Fictional dialogue" });
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  await withAccountRefresh(page, () =>
+    page.goto("/?journey=barriers&topic=langerhans"),
+  );
+  await expect(line).toContainText("Local courier");
+  await expect(
+    page.getByRole("heading", { name: "Langerhans cell" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "View evidence" }).click();
+  await expect(page.getByRole("dialog")).not.toContainText("Local courier");
+  await page.getByRole("button", { name: "Close" }).click();
+  await toggle.click();
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(page).toHaveURL("/?journey=barriers");
+  await expect(line).toHaveCount(0);
+  await toggle.click();
+  await expect(line).toContainText("tight junctions");
+  await page.goto("/?journey=barriers&step=6&topic=langerhans");
+  await expect(line).toContainText("Local courier");
+  await page.getByRole("button", { name: "Resume journey" }).click();
+  await expect(line).toContainText("answer page");
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await page.getByRole("radio").first().check();
+  await toggle.click();
+  await expect(page.getByRole("radio").first()).toBeChecked();
+  await expect(page).toHaveURL("/?journey=barriers&step=6");
+});
+
+test("finding a meme leaves the real search results and mute setting intact", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  const search = page.getByRole("button", { name: "Search atlas..." });
+  const dialog = page.getByRole("dialog");
+  await search.click();
+  await dialog.getByRole("searchbox").fill("6-7");
+  await expect(dialog).toContainText("dropped my bookmark");
+  await dialog.getByRole("searchbox").fill("MHC II");
+  await expect(dialog).not.toContainText("dropped my bookmark");
+  await expect(
+    dialog.getByRole("button", { name: /^MHC II/ }).first(),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Cast commentary" }).click();
+  await search.click();
+  await dialog.getByRole("searchbox").fill("67");
+  await expect(dialog).not.toContainText("dropped my bookmark");
 });
