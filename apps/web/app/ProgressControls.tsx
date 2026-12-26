@@ -59,7 +59,7 @@ async function sync(owner: string, operation?: Operation) {
 
 type Snapshot = { owner: string; data: SavedProgress | null; error?: string };
 type ProgressControls = {
-  identified: boolean;
+  reader: string | null;
   data: Progress | null;
   record: (change: ProgressChange) => void;
   settings: React.ReactNode;
@@ -173,7 +173,7 @@ export function useProgress(owner: string | null): ProgressControls {
       saving={saving}
     />
   );
-  return { data, record, settings, identified: !!owner };
+  return { data, record, settings, reader: owner };
 }
 
 function ProgressSetting({

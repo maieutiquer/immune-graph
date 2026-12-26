@@ -50,7 +50,18 @@ test("a guest can opt in, continue and clear progress without saving quiz answer
     .getByRole("button", { name: /^Complement / })
     .click();
   await page.getByRole("button", { name: /^Step 4:/ }).click();
+  await page.getByTitle("Expand canvas").click();
   await page.locator('.wn-stage [data-inspect="phagocytosis"]').press("Enter");
+  await expect(page.getByTitle("Show journey")).toBeVisible();
+  await button("Library").click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: /^Phagocytosis / }),
+  ).not.toContainText("Visited");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await page.getByTitle("Show journey").click();
   await button("Library").click();
   const dialog = page.getByRole("dialog");
   await expect(
