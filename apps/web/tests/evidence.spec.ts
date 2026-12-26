@@ -21,6 +21,14 @@ test("guests can search locally, follow a claim and return to their results", as
   await expect(
     source.getByRole("link", { name: /Lanzavecchia/ }),
   ).toHaveAttribute("href", claims["C-003"]!.url);
+  await expect(
+    source.getByRole("link", { name: /Lanzavecchia/ }),
+  ).toHaveAccessibleName(
+    claims["C-003"]!.source +
+      " " +
+      claims["C-003"]!.locator +
+      " (opens in a new tab)",
+  );
   await expect(page).toHaveURL("/evidence");
   expect(requests.some((url) => url.includes("Lanzavecchia"))).toBe(false);
   await source.getByRole("link", { name: /View claim C-003/ }).press("Enter");
