@@ -1,5 +1,5 @@
 .wn {
-  font-family: var(--title);
+  font-family: var(--font-title);
 }
 .wn [role="button"] {
   cursor: pointer;

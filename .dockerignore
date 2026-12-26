@@ -12,6 +12,7 @@
 !apps/web/app/**/*.tsx
 !apps/web/app/**/*.css
 !apps/web/public/**/*.svg
+!apps/web/public/shadcn-license.txt
 !packages/*/package.json
 !packages/typescript-config/base.json
 !packages/typescript-config/react-library.json

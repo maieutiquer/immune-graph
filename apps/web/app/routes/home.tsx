@@ -31,6 +31,11 @@ import {
   useSearchParams,
 } from "react-router";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
 import { useAccount } from "../Account";
 import { isRecord } from "../account-data.ts";
 import { BookIcon } from "../AtlasBook";
@@ -187,9 +192,13 @@ function Quiz({
             {study?.quiz.prompt ?? "What does each cell recognise?"}
           </legend>
           {(study?.quiz.options ?? answers).map((option, i) => (
-            <label className="option" key={option}>
+            <label
+              className="option clear-both mb-2 flex cursor-pointer gap-2 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-selected"
+              key={option}
+            >
               <input
                 type="radio"
+                className="mx-0 my-1 self-start accent-primary"
                 name="answer"
                 value={study ? study.id + "/" + i : i}
                 checked={answer === String(i)}
@@ -200,7 +209,7 @@ function Quiz({
           ))}
         </fieldset>
         {result && (
-          <output className="result">
+          <output className="result my-3.5 block text-sm [&>strong]:text-primary">
             {result.correct && (
               <span className="award" aria-hidden="true">
                 <Trophy />
@@ -213,18 +222,15 @@ function Quiz({
           </output>
         )}
         {result && result.correct ? (
-          <button className="primary" type="button" onClick={restart}>
+          <Button type="button" onClick={restart}>
             <RotateCcw />
             Restart journey
-          </button>
+          </Button>
         ) : (
-          <button
-            className="primary"
-            disabled={!answer || fetcher.state !== "idle"}
-          >
+          <Button disabled={!answer || fetcher.state !== "idle"}>
             {result && result.correct === null ? "Retry" : "Check answer"}
             <ArrowRight />
-          </button>
+          </Button>
         )}
       </fetcher.Form>
       {result && result.correct && (
@@ -467,75 +473,95 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     return () => window.removeEventListener("keydown", shortcut);
   }, [state.evidence, panel, sheet]);
   const viewEvidence = (
-    <button className="evidence" onClick={() => change({ evidence: true })}>
+    <Button
+      variant="ghost"
+      className="evidence mt-4 min-h-9 text-sm font-[550] text-secondary-foreground hover:text-white"
+      onClick={() => change({ evidence: true })}
+    >
       <BookOpen />
       View evidence
       <ChevronRight />
-    </button>
+    </Button>
   );
   const menu = (
     <>
-      <button className={!study || all ? "active" : ""} onClick={openMap}>
+      <Button
+        variant="ghost"
+        className={!study || all ? "active" : ""}
+        onClick={openMap}
+      >
         <Compass />
         Explore
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="ghost"
         className={study && !all ? "active" : ""}
         onClick={() => show("journeys")}
       >
         <RouteIcon />
         Journeys
-      </button>
-      <button onClick={() => show("library")}>
+      </Button>
+      <Button variant="ghost" onClick={() => show("library")}>
         <Library />
         Library
-      </button>
+      </Button>
     </>
   );
   return (
     <>
-      <header>
-        <a className="brand" href="/">
+      <header className="relative z-10 flex h-(--header) items-center border-b bg-header px-[2.45vw] mobile:px-4">
+        <a
+          className="brand flex items-center gap-2.5 font-title text-[21px] font-extrabold tracking-tight whitespace-nowrap mobile:gap-2 mobile:text-[19px] mobile:[&>img]:size-7.25"
+          href="/"
+        >
           <img src="/mark.svg" alt="" width="34" height="34" />
           Immune Routes
         </a>
-        <nav>{menu}</nav>
-        <div className="tools">
-          <div className="search-control">
-            <button
-              className="search"
+        <nav className="flex h-full items-center mobile:hidden">{menu}</nav>
+        <div className="tools ml-auto flex items-center gap-4 mobile:gap-0.75">
+          <div className="relative flex items-center">
+            <Button
+              variant="toolbar"
+              className="w-[clamp(175px,18vw,340px)] justify-start bg-field px-3 text-caption font-normal text-muted-foreground compact:w-9 compact:justify-center compact:p-0 compact:[&>span]:hidden"
               aria-label="Search atlas..."
               aria-keyshortcuts="Meta+k Control+k"
               onClick={() => show("search")}
             >
               <Search />
               <span>Search atlas...</span>
-            </button>
-            <kbd aria-hidden="true">⌘ K</kbd>
+            </Button>
+            <kbd
+              className="pointer-events-none absolute right-3 rounded-sm border bg-card px-1.25 py-px font-sans text-xs text-muted-foreground compact:hidden"
+              aria-hidden="true"
+            >
+              ⌘ K
+            </kbd>
           </div>
-          <button
-            className="share"
+          <Button
+            variant="toolbar"
             aria-label="Share"
             onClick={() => show("share")}
           >
             <Share2 />
             <span>Share</span>
-          </button>
-          <button
-            className="square help"
+          </Button>
+          <Button
+            variant="icon"
+            className="mobile:hidden [&>.lucide]:size-5"
             aria-label="Help and about"
             onClick={() => show("help")}
           >
             <CircleHelp />
-          </button>
+          </Button>
           {controls}
-          <button
-            className="square hamburger"
+          <Button
+            variant="icon"
+            className="hidden mobile:inline-flex mobile:w-9"
             aria-label="Menu"
             onClick={() => show("menu")}
           >
             <Menu />
-          </button>
+          </Button>
         </div>
       </header>
       <main className={canvasExpanded ? "expanded" : ""}>
@@ -579,26 +605,32 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           <Directory {...mapProps} resume={() => go(step)} />
         )}
         {!all && !canvasExpanded && (
-          <aside aria-label="Guided journey">
+          <Card as="aside" className="atlas-panel" aria-label="Guided journey">
             <div className="journey-head">
-              <div className="between">
-                <button className="eyebrow" onClick={() => show("journeys")}>
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  variant="ghost"
+                  className="eyebrow"
+                  onClick={() => show("journeys")}
+                >
                   <RouteIcon />
                   All {routes.length + 1} journeys <ChevronRight />
-                </button>
-                <button
-                  className="square list"
+                </Button>
+                <Button
+                  variant="icon"
+                  className="-my-1 -mr-1.5 h-7.5 w-8 [&>.lucide]:size-5"
                   title="All steps"
                   aria-label="All steps"
                   onClick={() => show("steps")}
                 >
                   <List />
-                </button>
+                </Button>
               </div>
               <h1>{study?.title ?? "Linked recognition"}</h1>
-              <div className="progress">
+              <div className="progress flex items-center gap-1.25">
                 {titles.map((title, i) => (
-                  <button
+                  <Button
+                    variant="ghost"
                     title={title}
                     key={title}
                     className={step > i ? "filled" : ""}
@@ -615,12 +647,12 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
             <div ref={body} className="body">
               {detail && <span className="eyebrow">{detail.kind}</span>}
               {!selected && alternateView && !last && (
-                <button className="subaction" onClick={() => go(step)}>
+                <Button variant="action" onClick={() => go(step)}>
                   <CornerUpLeft />
                   Return to step {step}
-                </button>
+                </Button>
               )}
-              <div className="step-heading">
+              <div className="step-heading grid grid-cols-[1fr_auto] items-center gap-x-2">
                 <h2 aria-live="polite">
                   <span key={lesson}>{detail?.title || titles[step - 1]}</span>
                 </h2>
@@ -653,12 +685,13 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     restart={() => go(1)}
                   />
                   {viewEvidence}
-                  <button
-                    className="subaction browse-all"
+                  <Button
+                    variant="action"
+                    className="mt-2 flex"
                     onClick={() => show("journeys")}
                   >
                     <RouteIcon /> Choose another journey <ArrowRight />
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
@@ -688,18 +721,18 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     </div>
                   )}
                   {selected && overview && overview !== study && (
-                    <button
-                      className="subaction"
+                    <Button
+                      variant="action"
                       onClick={() =>
                         go(overview.topics.indexOf(topic) + 1, overview)
                       }
                     >
                       <RouteIcon /> Join {overview.title} <ArrowRight />
-                    </button>
+                    </Button>
                   )}
                   {selected && !overview && !sceneVisible && (
-                    <button
-                      className="subaction"
+                    <Button
+                      variant="action"
                       onClick={() =>
                         change(
                           anatomy
@@ -729,9 +762,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                         </>
                       )}
                       <ArrowRight />
-                    </button>
+                    </Button>
                   )}
-                  <div className="between topic-heading">
+                  <div className="topic-heading flex flex-wrap items-center justify-between gap-2">
                     <h3>
                       {detail
                         ? "Related concepts"
@@ -745,34 +778,34 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 </>
               )}
             </div>
-            <div className="footer">
+            <div className="footer flex items-center gap-2.5">
               {selected ? (
-                <button className="primary" onClick={() => go(step)}>
+                <Button onClick={() => go(step)}>
                   <CornerUpLeft />
                   Resume journey
-                </button>
+                </Button>
               ) : (
                 <>
                   {step > 1 && (
-                    <button
-                      className="back"
+                    <Button
+                      variant="back"
                       aria-label="Previous step"
                       onClick={() => go(step - 1)}
                     >
                       <ArrowLeft />
                       {last ? "Previous step" : ""}
-                    </button>
+                    </Button>
                   )}
                   {!last && (
-                    <button className="primary" onClick={() => go(step + 1)}>
+                    <Button onClick={() => go(step + 1)}>
                       Next step
                       <ArrowRight />
-                    </button>
+                    </Button>
                   )}
                 </>
               )}
             </div>
-          </aside>
+          </Card>
         )}
       </main>
       {sheet !== null && !state.evidence && (
@@ -819,7 +852,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           close={() => show(null)}
         >
           {commentary && (
-            <div className="book-note">
+            <div className="book-note mb-3 flex items-center gap-2.5 text-sm text-secondary-foreground">
               <BookIcon />
               <span
                 aria-live={
@@ -836,17 +869,17 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           )}
           {panel === "share" && <Share state={state} />}
           {panel === "menu" && (
-            <div className="mobile-menu">
+            <div className="grid gap-1 [&>button]:justify-start [&>button]:p-3">
               {menu}
-              <button onClick={() => show("help")}>
+              <Button variant="ghost" onClick={() => show("help")}>
                 <CircleHelp />
                 Help and about
-              </button>
+              </Button>
             </div>
           )}
           {(panel === "search" || panel === "library") && (
             <>
-              <input
+              <Input
                 type="search"
                 aria-label="Search terms"
                 placeholder="Search cells, molecules, interactions..."
@@ -863,23 +896,25 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           {panel === "steps" && (
             <>
               {titles.map((title, i) => (
-                <button
-                  className="step-link"
+                <Button
+                  variant="row"
+                  className="mt-2"
                   key={title}
                   aria-current={step === i + 1 ? "step" : undefined}
                   onClick={() => go(i + 1)}
                 >
-                  <span className="step-number">{i + 1}</span>
+                  <Badge className="step-number">{i + 1}</Badge>
                   {title}
                   <ChevronRight />
-                </button>
+                </Button>
               ))}
-              <button
-                className="subaction browse-all"
+              <Button
+                variant="action"
+                className="mt-2 flex"
                 onClick={() => show("journeys")}
               >
                 <RouteIcon /> All journeys <ArrowRight />
-              </button>
+              </Button>
             </>
           )}
           {panel === "journeys" && (
@@ -919,10 +954,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Replay and the speed control. Reduced motion starts each
                 sequence paused. Topic tours follow reading order.
               </p>
-              <button className="primary" onClick={() => show("library")}>
+              <Button className="mt-2.5" onClick={() => show("library")}>
                 Open library
                 <ArrowRight />
-              </button>
+              </Button>
             </>
           )}
         </Dialog>

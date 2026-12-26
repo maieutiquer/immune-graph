@@ -35,7 +35,7 @@
   border-color: #449d98;
 }
 .canvas .place .lucide {
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .playback,
 .diagram-sources {
@@ -48,17 +48,8 @@
   border-radius: 10px;
   padding: 3px;
   gap: 2px;
-  background: #121d2d;
-  border: 1px solid #2a384b;
-}
-.playback button {
-  width: 34px;
-  height: 34px;
-  color: #b1bfd0;
-  border-radius: 6px;
-}
-.playback button:hover {
-  background: #203046;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
 }
 .playback .lucide,
 .diagram-sources .lucide {
@@ -110,7 +101,7 @@
 }
 .atlas-preview > .lucide {
   transform: rotate(-90deg);
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .specimens {
   display: flex;
@@ -139,7 +130,7 @@
 }
 .route-intro .lucide {
   width: 16px;
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .study-grid {
   display: flex;
@@ -151,39 +142,10 @@
   scrollbar-width: thin;
   scrollbar-color: #446076 transparent;
 }
-.study-grid button {
-  flex: 1 0 130px;
-  background: #111e30;
-  border: 1px solid #2a394f;
-  border-radius: 11px;
-  justify-content: flex-start;
-  text-align: left;
-  padding: 5px 9px;
-  gap: 8px;
-  min-height: 45px;
-  font-size: 12px;
-  line-height: 1.25;
-  color: #c4cfe0;
-}
-.study-grid button span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
 .study-grid .kind-icon {
   flex: none;
   width: 26px;
   height: 26px;
-}
-.study-grid button:hover {
-  background: #1b3242;
-}
-.study-grid button[aria-current] {
-  background: #12363c;
-  border-color: #42c2b1;
-  color: #c0fff3;
 }
 .directory {
   overflow: hidden;
@@ -195,63 +157,9 @@
 .directory .body {
   padding-top: 4px;
 }
-.index-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.index-tabs button {
-  font-size: 13px;
-  color: #b6c4d6;
-  flex: 1;
-  min-height: 37px;
-  border-radius: 9px;
-  background: #1b2b40;
-  gap: 5px;
-}
-.index-tabs small {
-  font-size: 12px;
-}
-.index-tabs button[aria-pressed="true"] {
-  color: var(--mint);
-  background: #19393f;
-  box-shadow: inset 0 0 0 1px #32645f;
-}
-.index-search {
-  display: flex;
-  align-items: center;
-  background: #091322;
-  border: 1px solid #2a405a;
-  padding-left: 12px;
-  border-radius: 10px;
-  color: var(--muted);
-}
-.index-search input {
-  background: transparent;
-  padding: 10px;
-  width: 100%;
-  min-width: 0;
-  font-size: 16px;
-  color: #fff;
-  border: none;
-}
 .index-items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-}
-.index-items button {
-  justify-content: flex-start;
-  text-align: left;
-  font-weight: 600;
-  line-height: 1.35;
-  border-bottom: 1px solid var(--line);
-  padding: 11px 6px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.index-items button:is(:hover, [data-lit="true"]) {
-  background: #182c3f;
-  color: var(--mint);
 }
 .index-items svg {
   flex: none;
@@ -265,11 +173,11 @@
 }
 .index-items .lucide:last-child {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--color-muted-foreground);
   width: 15px;
 }
 .index-items .lucide:first-child {
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .edge-summary {
   padding: 16px 0;
@@ -284,7 +192,7 @@
 }
 .edge-summary span,
 .index-items em {
-  color: var(--mint);
+  color: var(--color-primary);
   font-style: normal;
   font-weight: 500;
 }
@@ -399,9 +307,6 @@
     left: 16px;
     bottom: calc(10px + var(--end));
   }
-  .study-grid button {
-    flex-basis: 194px;
-  }
   .atlas-preview {
     font-size: 12px;
     gap: 8px;
@@ -486,7 +391,7 @@
   }
 }
 .scene-choice {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--color-border);
 }
 .index-items .scene-choice button {
   width: 100%;
@@ -494,7 +399,7 @@
 }
 .scene-choice details {
   padding: 0 0 8px 34px;
-  color: var(--muted);
+  color: var(--color-muted-foreground);
   font-size: 13px;
 }
 .scene-choice summary {
@@ -502,7 +407,7 @@
   padding: 6px 0;
 }
 .scene-choice summary:hover {
-  color: var(--mint);
+  color: var(--color-primary);
 }
 .canvas[data-paused="true"] .wn-stage,
 .canvas[data-paused="true"] .diagram[data-closeup="true"] > svg {

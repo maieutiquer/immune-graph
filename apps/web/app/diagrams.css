@@ -1,0 +1,82 @@
+.ir-definitions {
+  position: absolute;
+}
+.viewport.zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+.viewport {
+  position: absolute;
+  inset: calc(var(--inset) + 52px) 0 calc(var(--inset) + 47px);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  user-select: none;
+  container-type: size;
+}
+.diagram {
+  width: min(97cqw, 150cqh);
+  aspect-ratio: 3/2;
+  position: relative;
+}
+.diagram > svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.ir-callout,
+.ir-cell {
+  outline: none;
+}
+.ir-cell:is(:hover, :focus-visible) > circle {
+  stroke: #eef4ff;
+  stroke-width: 3;
+}
+.ir-callout:is(:hover, :focus-visible) rect {
+  stroke: #eef4ff;
+  stroke-width: 2.5;
+  stroke-opacity: 1;
+  fill: #203350;
+}
+.ir-callout:is(:hover, :focus-visible) path {
+  stroke-width: 3;
+}
+.network {
+  overflow: visible;
+}
+.target {
+  cursor: pointer;
+  outline: none;
+}
+.target:hover .orbit,
+.target:focus-visible .orbit {
+  stroke-opacity: 1;
+  stroke-width: 2px;
+}
+.target:hover rect,
+.target:focus-visible rect {
+  stroke-opacity: 1;
+  stroke-width: 2px;
+}
+.target:hover .wire,
+.target:focus-visible .wire {
+  stroke-width: 3;
+}
+@media (max-width: 900px) {
+  .viewport {
+    inset: 58px 0 45px;
+  }
+  .diagram {
+    width: min(100cqw, 150cqh);
+  }
+  .network .target text {
+    font-size: 23px;
+  }
+  .network .target > text {
+    font-size: 29px;
+  }
+  .network .target rect {
+    transform: scale(1.36);
+  }
+}

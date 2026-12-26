@@ -11,6 +11,7 @@
     ".react-router/types/**/*"
   ],
   "compilerOptions": {
+    "paths": { "@/*": ["./app/*"] },
     "allowImportingTsExtensions": true,
     "allowJs": true,
     "checkJs": true,

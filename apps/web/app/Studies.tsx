@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import { requiredItem } from "./catalog";
 import { Dialog } from "./Controls";
 import { examples } from "./Examples";
@@ -58,10 +60,15 @@ export function Review({
   const start = answer ? topics.indexOf(answer) : 0;
   return (
     <>
-      <button type="button" className="review" onClick={() => setOpen(true)}>
+      <Button
+        variant="link"
+        type="button"
+        className="review min-h-10 text-sm"
+        onClick={() => setOpen(true)}
+      >
         <PlayCircle />
         {title}
-      </button>
+      </Button>
       {open && (
         <Dialog
           close={() => setOpen(false)}
@@ -118,25 +125,32 @@ export function StudyMap({
   }, [active]);
   return (
     <section className="study-rail" aria-label="Journey overview">
-      <div className="between study-heading">
-        <button className="route-intro" title={study.question} onClick={browse}>
+      <div className="study-heading flex items-center justify-between gap-3">
+        <Button
+          variant="ghost"
+          className="route-intro"
+          title={study.question}
+          onClick={browse}
+        >
           <RouteIcon /> <span>{study.question}</span>
           <ChevronRight />
-        </button>
+        </Button>
         {active && <Review key={study.id} study={study} catalog={catalog} />}
       </div>
       <div className="study-grid" ref={strip}>
         {study.topics.map((id, i) => (
-          <button
+          <Button
+            variant="ghost"
+            className="min-h-11 flex-[1_0_130px] justify-start rounded-lg border bg-card px-2.25 py-1.25 text-left text-xs leading-tight text-secondary-foreground hover:bg-accent aria-[current=step]:border-primary aria-[current=step]:bg-selected aria-[current=step]:text-selected-foreground mobile:basis-[194px]"
             key={id}
             onClick={() => select(id)}
             aria-current={active === id ? "step" : undefined}
           >
             <KindIcon kind={requiredItem(catalog, id).kind} />
-            <span>
+            <span className="line-clamp-2 wrap-anywhere">
               {i + 1} · {requiredItem(catalog, id).title}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
     </section>
@@ -155,31 +169,36 @@ export function StudyList({
   return (
     <>
       <h3>Start here</h3>
-      <button
-        className="step-link"
+
+      <Button
+        variant="row"
+        className="mt-2"
         aria-current={!current ? "true" : undefined}
         onClick={() => start()}
       >
         Linked recognition {!current ? <CircleCheck /> : <ArrowRight />}
-      </button>
+      </Button>
       {[...new Set(studies.map((study) => study.section))].map((section) => (
-        <div className="study-group" key={section}>
-          <h3>{section}</h3>
+        <div className="mt-6" key={section}>
+          <h3 className="text-primary">{section}</h3>
           {studies
             .filter((study) => study.section === section)
             .map((study) => (
-              <button
+              <Button
                 key={study.id}
-                className="step-link"
+                variant="row"
+                className="mt-2"
                 aria-current={study.id === current?.id ? "true" : undefined}
                 onClick={() => start(study)}
               >
                 <span>
-                  <b>{study.title}</b>
-                  <small>{study.question}</small>
+                  <b className="font-semibold">{study.title}</b>
+                  <small className="mt-1 block text-caption text-muted-foreground">
+                    {study.question}
+                  </small>
                 </span>
                 {study.id === current?.id ? <CircleCheck /> : <ArrowRight />}
-              </button>
+              </Button>
             ))}
         </div>
       ))}

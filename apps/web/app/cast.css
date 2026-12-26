@@ -20,7 +20,7 @@
   display: inline-flex;
   vertical-align: middle;
   gap: 3px;
-  color: var(--mint);
+  color: var(--color-primary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -42,14 +42,14 @@
   justify-content: space-between;
   text-align: center;
   padding: 8px 0;
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--color-border);
 }
 .script-picker .eyebrow {
   display: block;
   font-size: 10px;
 }
 .script-picker strong {
-  font: 750 17px var(--title);
+  font: 750 17px var(--font-title);
 }
 .script-picker button {
   width: 44px;
@@ -66,29 +66,6 @@
 .cast-chat h3 {
   text-align: right;
   margin-bottom: 8px;
-}
-.cast-choices {
-  display: grid;
-  gap: 7px;
-  justify-items: end;
-}
-.cast-choices button {
-  color: #b7f9ef;
-  background: #143139;
-  border: 1px solid #29616a;
-  border-radius: 15px 15px 4px 15px;
-  min-height: 44px;
-  padding: 8px 14px;
-  font-size: 14px;
-  text-align: left;
-}
-.cast-choices button:hover {
-  border-color: var(--mint);
-}
-.cast-choices button[aria-pressed="true"],
-.cast-choices button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--mint);
-  color: #072422;
 }
 .cast-answer {
   display: grid;

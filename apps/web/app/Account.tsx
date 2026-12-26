@@ -14,6 +14,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+
 import {
   type AccountData,
   isAccount,
@@ -142,22 +146,29 @@ export async function getAccount(
   return data;
 }
 
+const introClasses = "account-intro mt-0 mb-5 wrap-anywhere";
+const labelClasses = "block font-[550]";
+const detailClasses = "block text-caption text-muted-foreground";
+const alertClasses =
+  "mb-0 rounded-lg bg-destructive-surface p-3 text-destructive-foreground";
+
 function PasswordField({ mode }: { mode: Form }) {
   const [visible, setVisible] = useState(false);
   const newPassword =
     mode === "sign-up/email" || mode === "email-otp/reset-password";
   return (
     <>
-      <label htmlFor="account-password">
+      <label className={labelClasses} htmlFor="account-password">
         {mode === "email-otp/reset-password"
           ? "New password"
           : mode === "email-otp/verify-email"
             ? "Confirm your signup password"
             : "Password"}
       </label>
-      <div className="password-field">
-        <input
+      <div className="password-field relative">
+        <Input
           id="account-password"
+          className="mb-2 pr-14 font-normal"
           name="password"
           type={visible ? "text" : "password"}
           autoComplete={newPassword ? "new-password" : "current-password"}
@@ -166,16 +177,21 @@ function PasswordField({ mode }: { mode: Form }) {
           maxLength={128}
           required
         />
-        <button
+        <Button
           type="button"
-          className="square"
+          variant="icon"
+          className="absolute top-3.5 right-1.5"
           aria-label={visible ? "Hide password" : "Show password"}
           onClick={() => setVisible(!visible)}
         >
           {visible ? <EyeOff /> : <Eye />}
-        </button>
+        </Button>
       </div>
-      {newPassword && <small id="password-hint">Use 15–128 characters.</small>}
+      {newPassword && (
+        <small className={detailClasses} id="password-hint">
+          Use 15–128 characters.
+        </small>
+      )}
     </>
   );
 }
@@ -210,28 +226,31 @@ function Credentials({
   const needsCode = verify || reset;
   const introduction = (
     <>
-      <p className="account-intro">
+      <p className={introClasses}>
         {commentaryAvailable
           ? "Save your place and keep cast commentary on or off across devices."
           : "Save your place across devices."}
       </p>
       {account.google && (
-        <button className="google-login" onClick={social} disabled={busy}>
-          <span aria-hidden="true">G</span>
+        <Button variant="outline" onClick={social} disabled={busy}>
+          <span aria-hidden="true" className="text-[19px] font-[750]">
+            G
+          </span>
           Continue with Google
-        </button>
+        </Button>
       )}
       {login &&
         account.passkeys &&
         typeof PublicKeyCredential !== "undefined" && (
-          <button
-            className="passkey-action"
+          <Button
+            variant="outline"
+            className="mt-2.5"
             disabled={busy}
             onClick={() => submit("passkeyLogin", {})}
           >
-            <KeyRound />
+            <KeyRound className="text-primary" />
             Sign in with a passkey
-          </button>
+          </Button>
         )}
     </>
   );
@@ -240,18 +259,22 @@ function Credentials({
     <>
       {(create || login) && introduction}
       {mode === "email-otp/request-password-reset" && (
-        <p className="account-intro">
+        <p className={introClasses}>
           Enter your account email to request a six-digit reset code.
         </p>
       )}
       {needsCode && (
-        <p className="account-intro">
+        <p className={introClasses}>
           Check <strong>{email}</strong> for a six-digit code. Codes expire in
           five minutes.
         </p>
       )}
       {(account.google || (account.passkeys && login)) && (create || login) && (
-        <div className="account-divider">or use email</div>
+        <div className="my-4.5 flex items-center gap-3 text-caption text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          or use email
+          <span className="h-px flex-1 bg-border" />
+        </div>
       )}
       <form
         method="post"
@@ -272,9 +295,11 @@ function Credentials({
       >
         <fieldset disabled={busy}>
           {create && (
-            <label>
+            <label className={labelClasses} htmlFor="account-name">
               Name
-              <input
+              <Input
+                className="font-normal"
+                id="account-name"
                 name="name"
                 autoComplete="name"
                 maxLength={80}
@@ -284,10 +309,11 @@ function Credentials({
             </label>
           )}
           {needsCode ? (
-            <label>
+            <label className={labelClasses} htmlFor="account-otp">
               Verification code
-              <input
-                className="otp-field"
+              <Input
+                className="text-center text-[20px] font-normal tracking-[0.45em] tabular-nums"
+                id="account-otp"
                 name="otp"
                 type="text"
                 inputMode="numeric"
@@ -298,9 +324,11 @@ function Credentials({
               />
             </label>
           ) : (
-            <label>
+            <label className={labelClasses} htmlFor="account-email">
               Email
-              <input
+              <Input
+                className="font-normal"
+                id="account-email"
                 name="email"
                 type="email"
                 autoComplete="username"
@@ -314,23 +342,25 @@ function Credentials({
             <PasswordField key={mode} mode={mode} />
           )}
           {login && account.emailService && (
-            <button
+            <Button
               type="button"
-              className="forgot-password"
+              variant="link"
+              className="-mt-1 -mb-1.75 ml-auto flex text-caption"
               onClick={() => switchForm("email-otp/request-password-reset")}
             >
               Forgot password?
-            </button>
+            </Button>
           )}
-          <button type="submit" className="primary">
+          <Button type="submit" className="mt-4 text-body">
             {forms[mode].submit}
             <ArrowRight />
-          </button>
+          </Button>
         </fieldset>
       </form>
       {needsCode && (
-        <button
-          className="resend-code"
+        <Button
+          variant="link"
+          className="mt-3 -mb-2.5 w-full"
           disabled={busy}
           onClick={() =>
             verify
@@ -344,29 +374,31 @@ function Credentials({
           }
         >
           Resend code
-        </button>
+        </Button>
       )}
       {login && account.emailService && submissionFailed && email && (
-        <button
-          className="resend-code"
+        <Button
+          variant="link"
+          className="mt-3 -mb-2.5 w-full"
           disabled={busy}
           onClick={() => switchForm("email-otp/verify-email")}
         >
           Enter verification code
-        </button>
+        </Button>
       )}
-      <p className="account-switch">
+      <p className="mt-3.5 -mb-1.75 text-center">
         {create
           ? "Already have an account?"
           : login
             ? "New to Immune Routes?"
             : ""}{" "}
-        <button
+        <Button
+          variant="link"
           disabled={busy}
           onClick={() => switchForm(login ? "sign-up/email" : "sign-in/email")}
         >
           {login ? "Create account" : create ? "Sign in" : "Back to sign in"}
-        </button>
+        </Button>
       </p>
     </>
   );
@@ -413,27 +445,31 @@ function Passkeys({
 }) {
   const [removing, setRemoving] = useState("");
   return (
-    <div className="passkeys">
+    <div className="mt-3">
       {keys === null ? (
-        <button
-          className="passkey-action"
+        <Button
+          variant="outline"
+          className="mt-2.5"
           disabled={busy}
           onClick={() => submit("passkeyList")}
         >
-          <KeyRound /> Manage passkeys
-        </button>
+          <KeyRound className="text-primary" /> Manage passkeys
+        </Button>
       ) : (
         <>
-          <h3>Passkeys</h3>
+          <h3 className="mt-2">Passkeys</h3>
           <p>
             Use your device lock or password manager to sign in. Keep another
             sign-in method available.
           </p>
           {keys.map(({ id, label, createdAt }) => (
-            <div className="passkey-row" key={id}>
-              <span>
+            <div
+              className="flex flex-wrap items-center gap-2 border-t border-border py-2.25"
+              key={id}
+            >
+              <span className="flex-[1_1_160px]">
                 <strong>{label}</strong>
-                <small>
+                <small className={detailClasses}>
                   Added{" "}
                   <time dateTime={createdAt}>
                     {new Date(createdAt).toLocaleString()}
@@ -442,31 +478,44 @@ function Passkeys({
               </span>
               {removing === id ? (
                 <>
-                  <button disabled={busy} onClick={() => setRemoving("")}>
+                  <Button
+                    variant="ghost"
+                    className="min-h-9 px-1.5 text-primary"
+                    disabled={busy}
+                    onClick={() => setRemoving("")}
+                  >
                     Keep
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="min-h-9 px-1.5 text-destructive"
                     disabled={busy}
                     onClick={() => submit("passkeyRemove", { id })}
                   >
                     Confirm removal
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button disabled={busy} onClick={() => setRemoving(id)}>
+                <Button
+                  variant="ghost"
+                  className="min-h-9 px-1.5 text-destructive"
+                  disabled={busy}
+                  onClick={() => setRemoving(id)}
+                >
                   Remove
-                </button>
+                </Button>
               )}
             </div>
           ))}
           {typeof PublicKeyCredential !== "undefined" ? (
-            <button
-              className="passkey-action"
+            <Button
+              variant="outline"
+              className="mt-2.5"
               disabled={busy}
               onClick={() => submit("passkeyAdd")}
             >
-              <KeyRound /> Add a passkey
-            </button>
+              <KeyRound className="text-primary" /> Add a passkey
+            </Button>
           ) : (
             <p>This browser can’t create passkeys.</p>
           )}
@@ -896,8 +945,8 @@ export function useAccount({
         };
   const controls = (
     <>
-      <button
-        className="account-trigger"
+      <Button
+        variant="account"
         aria-label={label}
         aria-haspopup="dialog"
         onClick={() => {
@@ -912,7 +961,7 @@ export function useAccount({
       >
         <UserRound />
         <span>{label}</span>
-      </button>
+      </Button>
       {open && (
         <Dialog
           key={account ? title : "loading"}
@@ -924,51 +973,57 @@ export function useAccount({
             close();
           }}
         >
-          <div className="account-content" aria-busy={busy}>
-            {notice && <output className="account-notice">{notice}</output>}
+          <div
+            className="account-content text-sm [&_p]:text-sm [&_p]:leading-[1.65]"
+            aria-busy={busy}
+          >
+            {notice && (
+              <output className="account-notice mb-3.5 block rounded-lg bg-success-surface p-3 text-success">
+                {notice}
+              </output>
+            )}
             {!account ? (
               <output>{busy ? "Checking your account…" : messages.load}</output>
             ) : user ? (
               <>
-                <div className="account-profile">
-                  <span className="thumb">
-                    <UserRound />
-                  </span>
+                <div className="mb-5.5 flex items-center gap-3.5 border-b border-border pt-1 pb-5 wrap-anywhere">
+                  <UserRound />
                   <span>
-                    <strong>{user.name}</strong>
-                    <small>{user.email}</small>
+                    <strong className="text-base">{user.name}</strong>
+                    <small className={detailClasses}>{user.email}</small>
                   </span>
                 </div>
                 {commentaryAvailable && (
-                  <button
-                    type="button"
-                    className="step-link commentary-setting"
-                    role="switch"
+                  <Switch
                     aria-label="Cast commentary"
-                    aria-checked={pendingCommentary ?? commentaryEnabled}
+                    checked={
+                      pendingCommentary ?? commentaryEnabled ?? user.commentary
+                    }
                     disabled={busy}
                     onClick={toggleCommentary}
                   >
-                    <MessageCircleMore />
+                    <MessageCircleMore className="w-4.25 text-primary" />
                     <span>
                       <strong>Cast commentary</strong>
-                      <small>Jokes and replies across all your devices</small>
+                      <small className={detailClasses}>
+                        Jokes and replies across all your devices
+                      </small>
                     </span>
-                    <span className="switch-track" aria-hidden="true" />
-                  </button>
+                  </Switch>
                 )}
-                <h3>Private bookmark</h3>
+                <h3 className="mt-2">Private bookmark</h3>
                 {bookmark ? (
-                  <button
-                    className="step-link"
+                  <Button
+                    variant="row"
+                    className="mt-2 p-3.5"
                     aria-label="Resume saved view"
                     disabled={busy}
                     onClick={() => void run("resume")}
                   >
-                    <Bookmark />
+                    <Bookmark className="w-4.25 text-primary" />
                     <div>
                       <strong>Resume saved view</strong>
-                      <small>
+                      <small className={detailClasses}>
                         Step {bookmark.step} ·{" "}
                         {catalog[bookmark.topic]?.title ||
                           studies.find((study) => study.id === bookmark.journey)
@@ -977,15 +1032,15 @@ export function useAccount({
                       </small>
                     </div>
                     <ChevronRight />
-                  </button>
+                  </Button>
                 ) : (
                   <p>
                     Save your current view and journey step here. The server
                     checks quiz answers without saving them.
                   </p>
                 )}
-                <button
-                  className="primary"
+                <Button
+                  className="mt-4 text-body"
                   disabled={busy}
                   onClick={() =>
                     void run("save", { place: linkState(state).toString() })
@@ -993,9 +1048,9 @@ export function useAccount({
                 >
                   <Bookmark />
                   Save my place
-                </button>
+                </Button>
                 {saved && (
-                  <output className="saved">
+                  <output className="flex items-center justify-center gap-2 text-primary">
                     <Check /> Place saved.
                   </output>
                 )}
@@ -1006,13 +1061,14 @@ export function useAccount({
                     submit={(task, body) => void run(task, body)}
                   />
                 )}
-                <button
-                  className="sign-out"
+                <Button
+                  variant="ghost"
+                  className="mx-auto mt-3.5 -mb-1.5 flex min-h-10 text-secondary-foreground"
                   disabled={busy}
                   onClick={() => void run("sign-out", {})}
                 >
                   <LogOut /> Sign out
-                </button>
+                </Button>
               </>
             ) : (
               <Credentials
@@ -1036,8 +1092,16 @@ export function useAccount({
                 }}
               />
             )}
-            {error && account && <p role="alert">{error}</p>}
-            {commentaryError && <p role="alert">{commentaryError}</p>}
+            {error && account && (
+              <p role="alert" className={alertClasses}>
+                {error}
+              </p>
+            )}
+            {commentaryError && (
+              <p role="alert" className={alertClasses}>
+                {commentaryError}
+              </p>
+            )}
             <AccountPrivacy />
           </div>
         </Dialog>

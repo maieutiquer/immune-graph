@@ -25,6 +25,8 @@ import {
   useState,
 } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import { BookIcon } from "./AtlasBook";
 import { AtlasMap } from "./AtlasMap";
 import type { Visual } from "./explore";
@@ -109,26 +111,27 @@ export function Canvas(props: CanvasProps) {
   return (
     <section
       ref={root}
-      className="canvas"
+      className="canvas relative isolate flex min-w-0 flex-1 flex-col"
       aria-label="Interactive atlas"
       data-paused={!lesson && paused}
       data-rail={!!children}
     >
-      <div className="top-controls">
-        <div className="switch box">
+      <div className="top-controls absolute z-10 flex items-center justify-between">
+        <div className="switch box flex items-center gap-0.5 rounded-xl border bg-card p-1">
           {modes.map(([id, label, Icon]) => (
-            <button
+            <Button
+              variant="tab"
               key={id}
               aria-pressed={view === id}
               onClick={() => props.switchView(id)}
             >
               <Icon />
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         {preview ? (
-          <button className="atlas-preview" onClick={browse}>
+          <Button variant="ghost" className="atlas-preview" onClick={browse}>
             <span className="specimens">
               {["macrophage", "neutrophil", "nk", "dendritic"].map((id) => (
                 <svg
@@ -148,9 +151,14 @@ export function Canvas(props: CanvasProps) {
               cells · {edges.length} connections
             </span>{" "}
             <ChevronDown />
-          </button>
+          </Button>
         ) : (
-          <button className="place" title={title} onClick={browse}>
+          <Button
+            variant="ghost"
+            className="place"
+            title={title}
+            onClick={browse}
+          >
             {view === "anatomy" ? (
               <MapPin />
             ) : view === "network" ? (
@@ -159,7 +167,7 @@ export function Canvas(props: CanvasProps) {
               <Dna />
             )}
             <span>{title}</span> <ChevronDown />
-          </button>
+          </Button>
         )}
       </div>
       {lesson ? (
@@ -193,15 +201,19 @@ export function Canvas(props: CanvasProps) {
         </div>
       )}
       {!lesson && !props.quiz && (
-        <div className="playback box">
-          <button
+        <div className="playback box flex items-center">
+          <Button
+            variant="control"
+            className="size-8.5 text-secondary-foreground mobile:min-w-0"
             onClick={() => setPaused(!paused)}
             aria-label={paused ? "Play diagram" : "Pause diagram"}
             title={paused ? "Play diagram" : "Pause diagram"}
           >
             {paused ? <Play /> : <Pause />}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="control"
+            className="size-8.5 text-secondary-foreground mobile:min-w-0"
             title="Replay diagram"
             aria-label="Replay diagram"
             onClick={() => {
@@ -210,28 +222,30 @@ export function Canvas(props: CanvasProps) {
             }}
           >
             <RotateCcw />
-          </button>
+          </Button>
         </div>
       )}
       {visual.kind !== "all" && (
-        <button
+        <Button
+          variant="ghost"
           className="diagram-sources"
           aria-label="Diagram sources"
           onClick={props.sources}
         >
           <BookOpen />
           <span>Diagram sources</span>
-        </button>
+        </Button>
       )}
-      <button
-        className="square box expand"
+      <Button
+        variant="icon"
+        className="box expand border bg-card"
         title={expanded ? "Show journey" : "Expand canvas"}
         aria-label={expanded ? "Show journey" : "Expand canvas"}
         onClick={toggle}
       >
         {expanded && mascot && <BookIcon size={28} />}
         {expanded ? <Minimize /> : <Maximize />}
-      </button>
+      </Button>
       {children}
     </section>
   );
@@ -393,33 +407,44 @@ function Stage(props: CanvasProps & { play: number }) {
           />
         )}
       </div>
-      <div className="zoom box">
-        <button
+      <div className="zoom box flex items-center rounded-lg border bg-card p-1">
+        <Button
+          variant="control"
+          className="min-w-8.5"
           title="Zoom out"
           aria-label="Zoom out"
           disabled={zoom <= 75}
           onClick={() => scale(Math.ceil(zoom / 25) * 25 - 25)}
         >
           <Minus />
-        </button>
-        <button title="Reset zoom" onClick={() => scale(100)}>
+        </Button>
+        <Button
+          variant="control"
+          className="w-13 text-caption font-[550]"
+          title="Reset zoom"
+          onClick={() => scale(100)}
+        >
           {zoom}%
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="control"
+          className="min-w-8.5"
           aria-label="Zoom in"
           title="Zoom in"
           disabled={zoom >= max}
           onClick={() => scale(Math.min(max, Math.floor(zoom / 25) * 25 + 25))}
         >
           <Plus />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="control"
+          className="ml-1 w-10 rounded-l-none border-l"
           aria-label="Fit view"
           title="Fit view"
           onClick={() => scale(100)}
         >
           <Scan />
-        </button>
+        </Button>
       </div>
     </>
   );

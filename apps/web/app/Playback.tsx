@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import type { View } from "./journey";
 
 import "./playback.css";
@@ -268,18 +270,20 @@ export function Playback({
           </div>
         </div>
         <div className="transport">
-          <button
+          <Button
+            variant="control"
             type="button"
-            className="run"
+            className="bg-primary text-primary-foreground enabled:hover:bg-primary-hover [&>svg]:w-3.75 [&>svg]:fill-current"
             aria-label={playing ? "Pause animation" : "Play animation"}
             title={playing ? "Pause" : "Play"}
             onClick={() => preference(!playing)}
           >
             {playing ? <Pause /> : <Play />}
-          </button>
+          </Button>
           <div className="chapters">
             {frames.map(({ title }, i) => (
-              <button
+              <Button
+                variant="control"
                 type="button"
                 key={i}
                 title={title}
@@ -300,26 +304,28 @@ export function Playback({
                     />
                   )}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
-          <button
+          <Button
+            variant="control"
             type="button"
             aria-label="Replay animation"
             title="Replay from the start"
             onClick={replay}
           >
             <RotateCcw />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="control"
             type="button"
-            className="speed"
+            className="w-11.5 whitespace-nowrap"
             title="Change playback speed"
             aria-label={`Animation speed, ${rate}×`}
             onClick={settings.changeSpeed}
           >
             {rate}×
-          </button>
+          </Button>
         </div>
       </fieldset>
     </div>

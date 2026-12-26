@@ -87,6 +87,11 @@ export async function testResponses(origin, host, name) {
     assert.doesNotMatch(await document.text(), /<style\b|\sstyle=/);
   }
   // Check what we distribute, including fonts loaded through CSS.
+  // Copied component source has no package entry in Vite's inventory.
+  assert.match(
+    await (await request("/shadcn-license.txt", 200)).text(),
+    /Copyright .* shadcn/,
+  );
   const notices = objects(
     await (await request("/third-party-notices.json", 200)).json(),
   );
@@ -94,6 +99,8 @@ export async function testResponses(origin, host, name) {
     "react",
     "react-router",
     "lucide-react",
+    "clsx",
+    "tailwind-merge",
     "@fontsource-variable/inter",
     "@fontsource-variable/manrope",
   ])

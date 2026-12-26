@@ -3,6 +3,9 @@ import { Artwork, hasArtwork, KindIcon } from "@repo/visualisations/Artwork";
 import { Check, ChevronRight, Copy, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 import { BookIcon } from "./AtlasBook";
 import { requiredItem } from "./catalog";
 import { type AtlasState, linkState } from "./journey";
@@ -46,6 +49,7 @@ export function Dialog({
   }, []);
   return (
     <dialog
+      className="max-h-[85dvh] w-[min(480px,94vw)] rounded-2xl border border-input bg-popover p-0 text-popover-foreground"
       ref={ref}
       aria-label={title}
       onCancel={(e) => {
@@ -54,15 +58,20 @@ export function Dialog({
       }}
       closedby="any"
     >
-      <div className="modal">
-        <div className="between">
+      <div className="modal px-6 pb-6">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-popover pt-4 pb-3">
           <h2>
             {mascot && <BookIcon />}
             {title}
           </h2>
-          <button className="square" aria-label="Close" onClick={close}>
+          <Button
+            variant="icon"
+            className="-mr-2"
+            aria-label="Close"
+            onClick={close}
+          >
             <X />
-          </button>
+          </Button>
         </div>
         {children}
       </div>
@@ -80,22 +89,26 @@ export function Topics({
   select: (id: string) => void;
 }) {
   return (
-    <div className="topics">
+    <div className="topics grid gap-2">
       {ids.map((id) => {
         const entry = requiredItem(catalog, id);
         return (
-          <button key={id} onClick={() => select(id)}>
+          <Button variant="row" key={id} onClick={() => select(id)}>
             {hasArtwork(id) ? (
               <Artwork name={id} size={42} />
             ) : (
               <KindIcon kind={entry.kind} />
             )}
             <span>
-              <b>{entry.title}</b>
-              <small>{captions[id] || entry.kind}</small>
+              <b className="block text-body font-[620] tracking-tight">
+                {entry.title}
+              </b>
+              <small className="block text-caption text-muted-foreground">
+                {captions[id] || entry.kind}
+              </small>
             </span>
             <ChevronRight />
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -125,14 +138,14 @@ export function Share({ state }: { state: AtlasState }) {
         Anyone with this link can open the same view and journey step. The link
         excludes quiz answers.
       </p>
-      <input
+      <Input
         ref={ref}
         aria-label="Share link"
         readOnly
         onClick={(e) => e.currentTarget.select()}
         value={url.href}
       />
-      <button className="primary" onClick={() => void copyLink()}>
+      <Button className="mt-2.5" onClick={() => void copyLink()}>
         {copied ? (
           <>
             <Check />
@@ -144,7 +157,7 @@ export function Share({ state }: { state: AtlasState }) {
             Copy link
           </>
         )}
-      </button>
+      </Button>
     </>
   );
 }
