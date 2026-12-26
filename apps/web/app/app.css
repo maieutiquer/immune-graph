@@ -471,21 +471,14 @@ dialog::backdrop {
 }
 
 @media (forced-colors: active) {
-  /* Gradients and inset rings disappear in contrast themes. Keep the
-     timeline markers in the user's palette, including the moving bar. */
-  .progress button::before,
-  .chapters button span,
-  .chapters i {
+  /* Gradients and inset rings disappear in contrast themes. */
+  .progress button::before {
     forced-color-adjust: none;
     border: 1px solid ButtonText;
     background: Canvas;
   }
-  .progress button.filled::before,
-  .chapters button[aria-pressed="true"] span {
+  .progress button.filled::before {
     background: ButtonText;
-  }
-  .chapters i {
-    border: 0;
   }
   [data-variant="tab"][aria-pressed="true"],
   .study-grid button[aria-current] {

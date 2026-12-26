@@ -203,7 +203,10 @@ test("checking an answer gives keyboard focus to feedback", async ({
 test("contrast themes distinguish current steps, frames and views", async ({
   page,
 }) => {
-  await page.emulateMedia({ forcedColors: "active" });
+  await page.emulateMedia({
+    forcedColors: "active",
+    reducedMotion: "no-preference",
+  });
   await withAccountRefresh(page, () => page.goto("/?step=2"));
   const progress = page.locator(".progress button");
   const marker = (index: number) =>
@@ -213,13 +216,18 @@ test("contrast themes distinguish current steps, frames and views", async ({
     });
   expect(await marker(0)).toEqual(["solid", "5px"]);
   expect(await marker(1)).toEqual(["solid", "10px"]);
-  await expect(page.locator(".chapters [aria-pressed=true] span")).toHaveCSS(
-    "height",
-    "10px",
-  );
-  await expect(
-    page.locator(".chapters [aria-pressed=false] span").first(),
-  ).toHaveCSS("border-style", "solid");
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  const active = page.locator(".chapters [aria-pressed=true] span");
+  const idle = page.locator(".chapters [aria-pressed=false] span").first();
+  await expect(active).toHaveCSS("height", "10px");
+  await expect(idle).toHaveCSS("border-style", "solid");
+  const [ink, paper] = await idle.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.borderColor, style.backgroundColor] as const;
+  });
+  expect(ink).not.toBe(paper);
+  await expect(active).toHaveCSS("background-color", ink);
+  await expect(active.locator("i")).toHaveCSS("background-color", paper);
   await expect(page.locator(".switch [aria-pressed=true]")).toHaveCSS(
     "text-decoration-line",
     "underline",

@@ -126,6 +126,19 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
   animation: countdown var(--beat) linear forwards;
   animation-play-state: var(--running);
 }
+@media (forced-colors: active) {
+  .chapters span,
+  .chapters i {
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+  .chapters span {
+    border: 1px solid ButtonText;
+  }
+  .chapters button[aria-pressed="true"] span {
+    background: ButtonText;
+  }
+}
 @keyframes countdown {
   from {
     scale: 0.95 1;
