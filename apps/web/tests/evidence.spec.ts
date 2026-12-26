@@ -35,6 +35,14 @@ test("guests can search locally, follow a claim and return to their results", as
   await expect(
     page.getByRole("heading", { name: "B-cell receptor", exact: true }),
   ).toBeVisible();
+  const crossReference = page
+    .getByRole("link", { name: "C-002", exact: true })
+    .last();
+  await crossReference.press("Enter");
+  await expect(page.getByRole("heading", { name: "C-002" })).toBeFocused();
+  await page.goBack();
+  await expect(crossReference).toBeFocused();
+  await expect(crossReference).toBeInViewport();
   await page.goBack();
   await expect(input).toHaveValue("Lanzavecchia");
   await expect(
