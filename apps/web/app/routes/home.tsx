@@ -700,8 +700,8 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     : undefined
                 }
               >
-                {panel === "search" || (panel === "library" && filter.trim())
-                  ? searchAside(filter)
+                {panel === "search" || panel === "library"
+                  ? (searchAside(filter) ?? panelLines[panel])
                   : panelLines[panel]}
               </span>
             </div>

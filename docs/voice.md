@@ -24,7 +24,7 @@ In the [study margins](../apps/web/app/margins.ts), Atlas is an opinionated pape
 
 Write one line for every catalogue entry, including concepts from the illustrated journey. Use the same line whether readers arrive from a study, a shared link or a search. On a detour, the selected topic gets the joke. Save the original step for the return trip. A reader opening the Langerhans cell from Surface defences should meet the courier, even though it belongs to Sentinels on duty.
 
-Each quiz gets a separate aside about Atlas taking exams. Never refer to the answer, guess how the reader did or put the joke in a question or response. The book can dress up for the occasion. On account and evidence screens it makes a silent cameo. Search easter eggs can play with a phrase like “knock knock” without changing what the library finds.
+Each quiz gets a separate aside about Atlas taking exams. Never refer to the answer, guess how the reader did or put the joke in a question or response. The book can dress up for the occasion. On account and evidence screens it makes a silent cameo. A missing page offers an optional punchline below the recovery link. Search easter eggs can play with a phrase like “knock knock” without changing what the library finds.
 
 ## Let the cast get one back
 

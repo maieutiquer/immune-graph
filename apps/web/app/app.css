@@ -1398,3 +1398,14 @@ article p {
   color: var(--mint);
   text-decoration: underline;
 }
+
+.error-view:has(details:not([open])) .book-icon {
+  transform: rotate(173deg);
+}
+.error-view details {
+  margin-top: 24px;
+}
+.error-view summary {
+  cursor: pointer;
+  width: fit-content;
+}

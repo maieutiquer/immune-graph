@@ -178,3 +178,41 @@ test("finding a meme leaves the real search results and mute setting intact", as
   await dialog.getByRole("searchbox").fill("67");
   await expect(dialog).not.toContainText("dropped my bookmark");
 });
+
+test("the library keeps its own voice for ordinary queries", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("searchbox");
+  await expect(dialog).toContainText("memory cells are revising");
+  await input.fill("knock knock");
+  await expect(dialog).toContainText("antibody home");
+  await input.fill("Langerhans");
+  await expect(dialog).toContainText("memory cells are revising");
+  await expect(
+    dialog.getByRole("button", { name: /^Langerhans cell/ }),
+  ).toBeVisible();
+});
+
+test("mute also hides silent cameos in evidence, account and expanded canvas", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/"));
+  const toggle = page.getByRole("button", { name: "Cast commentary" });
+  const dialog = page.getByRole("dialog");
+  for (const on of [true, false]) {
+    if (!on) await toggle.click();
+    for (const name of ["View evidence", "Sign in"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator("h2 .book-icon")).toHaveCount(on ? 1 : 0);
+      await dialog.getByRole("button", { name: "Close" }).click();
+    }
+    await page.getByRole("button", { name: "Expand canvas" }).click();
+    const restore = page.getByRole("button", { name: "Show journey" });
+    await expect(restore.locator(".book-icon")).toHaveCount(on ? 1 : 0);
+    await restore.click();
+  }
+});

@@ -56,10 +56,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <h1>{missing ? "View not found" : "Couldn’t load the atlas"}</h1>
       <p>
         {missing
-          ? "An atlas getting lost. I’ll never hear the end of this. Check the link or start from the first view."
+          ? "Check the link or start from the first view."
           : "Try reloading the page."}
       </p>
       <a href="/">Open Immune Routes</a>
+      {missing && (
+        <details>
+          <summary>Ask Atlas what happened</summary>
+          <p>“Ah. I was holding myself upside down.”</p>
+        </details>
+      )}
     </main>
   );
 }
