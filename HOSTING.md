@@ -32,6 +32,10 @@ See the [threat model](./docs/threat-model.md) for trust boundaries, tests and r
 
 Public checks cannot confirm account MFA, private IAM grants, inbox delivery, billing or recovery on a replacement computer. Verify these separately. Keep account contacts, credentials, private Terraform inputs and state out of Git.
 
+### Usage analytics configuration
+
+Use [voluntary usage sharing](./docs/observability.md#voluntary-usage-sharing) for the atlas. On 26 December 2026 the US PostHog project was set to Free, with IP discard enabled and automatic interaction capture, heatmaps and automatic web vitals off. Session replay was declined. The Actions repository variable holds only the public ingestion token. The production CSP permits the specific US capture endpoint for configured deployments. Check these settings on provider changes and repeat the opt-in and withdrawal test. Review actual retention, consent copy and processor agreements before the paid launch.
+
 ### Operator changes on 26 December 2026
 
 - **DNS and recovery.** Published both managed issuers and the wildcard restriction at the apex. All authoritative servers agreed. Imported the three records with read-only credentials and confirmed a clean second plan. Restored both current encrypted archives offline.

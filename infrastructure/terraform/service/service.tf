@@ -1,3 +1,14 @@
+variable "posthog_project_token" {
+  description = "Optional browser-public PostHog token. Never use a personal API key."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = var.posthog_project_token == "" || can(regex("^phc_[a-zA-Z0-9]{20,128}$", var.posthog_project_token))
+    error_message = "Use an empty string or a public project token."
+  }
+}
+
 variable "environment" {
   description = "Environment served by this dedicated project."
   type        = string
@@ -154,6 +165,19 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name  = "RELEASE_SHA"
         value = var.source_sha
+      }
+
+      env {
+        name  = "GOOGLE_CLOUD_PROJECT"
+        value = var.project_id
+      }
+
+      dynamic "env" {
+        for_each = var.posthog_project_token == "" ? [] : [var.posthog_project_token]
+        content {
+          name  = "POSTHOG_PROJECT_TOKEN"
+          value = env.value
+        }
       }
 
       env {

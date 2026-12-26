@@ -25,6 +25,8 @@ The [reading guide](./packages/knowledge-base/README.md) lists the subjects and 
 | Diagnose a slow release without recording study sessions | The [dashboard](./infrastructure/terraform/bootstrap/monitoring.tf) compares latency, errors and capacity. [Request tests](./apps/web/tests/report.test.ts) exercise trace isolation and bounded logging. [Follow an incident](./docs/observability.md) from a support report to the serving commit. |
 | Prove the data can be recovered | [Restore drills](./scripts/recovery/README.md) load encrypted account data into disposable PostgreSQL with the real schema, journal, constraints and restricted grants. Sessions and one-time codes stay out of the backup. |
 
+[Optional product analytics](./docs/observability.md#voluntary-usage-sharing) measure how often consenting visits reach a quiz. The [browser test](./apps/web/tests/analytics.spec.ts) checks exactly what leaves the browser, exercises withdrawal and completes a quiz while event delivery fails.
+
 ### Commits and release notes
 
 We ship one application from private workspaces. Rebase merges preserve [Conventional Commits](./docs/release.md#commits-and-production-release-notes). Small, reviewed changelog entries keep parallel PRs independent. [Deploy](./.github/workflows/release.yml) groups the entries since the actual serving commit and saves Markdown after production verification. The image digest identifies the build. Package version bumps can wait until we publish packages independently. [Git history tests](./scripts/release-notes.test.mjs) cover skipped releases and reverts.
