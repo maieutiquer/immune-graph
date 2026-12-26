@@ -41,10 +41,12 @@ export function SkipLink({
 }
 
 export function SearchStatus({
+  heading: Heading = "h3",
   id,
   count,
   empty,
 }: {
+  heading?: "h2" | "h3";
   id: string;
   count: number;
   empty: string;
@@ -55,7 +57,7 @@ export function SearchStatus({
     ? count + (count === 1 ? " result" : " results")
     : empty;
   return (
-    <h3
+    <Heading
       id={id}
       aria-labelledby={id + "-text"}
       className={
@@ -67,7 +69,7 @@ export function SearchStatus({
       <output aria-live="polite" aria-atomic="true">
         <span id={id + "-text"}>{summary}</span>
       </output>
-    </h3>
+    </Heading>
   );
 }
 
