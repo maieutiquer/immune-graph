@@ -41,6 +41,7 @@ await test("verification and recovery codes are single use, and resetting revoke
     const recipients = Array.isArray(message.to) ? message.to : [message.to];
     assert.ok(recipients.length === 1 && recipients[0] === email);
     code = message.text.match(/\b\d{6}\b/)?.[0];
+    await new Promise((resolve) => setTimeout(resolve, 150));
     return Response.json({ id: randomUUID() });
   };
   function takeCode() {
@@ -82,11 +83,24 @@ await test("verification and recovery codes are single use, and resetting revoke
       },
       body: JSON.stringify({ email, ...data }),
     });
+    const start = performance.now();
     const response = await action(
       { request, params: { "*": path } } as Parameters<typeof action>[0],
       () => services,
     );
     assert.equal(response.status, status, `Unexpected status for ${path}`);
+    if (
+      status === 200 &&
+      [
+        "sign-up/email",
+        "email-otp/send-verification-otp",
+        "email-otp/request-password-reset",
+      ].includes(path)
+    )
+      assert.ok(
+        performance.now() - start >= 3950,
+        "missing mail response floor",
+      );
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -262,6 +276,67 @@ await test("verification and recovery codes are single use, and resetting revoke
       );
     },
   );
+});
+
+await test("password recovery keeps Google-only accounts on their original sign-in method", async (t) => {
+  assert.equal(process.env.TEST_DATABASE, "1");
+  const services = createServices({
+    resendKey: "fake",
+    from: "noreply@example.org",
+  });
+  const { pool, db, baseURL } = services;
+  t.after(() => pool.end());
+  services.guard = createAuthGuard(db, randomUUID(), "local", true).guard;
+  const id = randomUUID();
+  const social = id + "@example.org";
+  await pool.query(
+    `INSERT INTO "user" (id,name,email,"emailVerified") VALUES ($1,'Test',$2,true)`,
+    [id, social],
+  );
+  await pool.query(
+    `INSERT INTO account (id,"accountId","providerId","userId","updatedAt") VALUES ($1,$1,'google',$1,now())`,
+    [id],
+  );
+  const handler = t.mock.method(services.auth, "handler", async () =>
+    Response.json({}),
+  );
+  const post = async (path: string, payload: object) => {
+    const request = new Request(baseURL + "/api/auth/" + path, {
+      method: "POST",
+      headers: { Origin: baseURL, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return action(
+      { request, params: { "*": path } } as Parameters<typeof action>[0],
+      () => services,
+    );
+  };
+  await Promise.all(
+    [social, randomUUID() + "@example.org"].map(async (email) => {
+      const start = performance.now();
+      const response = await post("email-otp/request-password-reset", {
+        email,
+      });
+      assert.ok(
+        performance.now() - start >= 3950,
+        "missing mail response floor",
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true });
+    }),
+  );
+  const reset = await post("email-otp/reset-password", {
+    email: social,
+    otp: "123456",
+    password: randomUUID(),
+  });
+  assert.equal(reset.status, 400);
+  assert.equal(
+    handler.mock.callCount(),
+    0,
+    "ineligible requests must not reach the password writer",
+  );
+  assert.equal(await services.hasCredential(social), false);
 });
 
 await test("auth throttles use shared atomic, private counters across instances", async (t) => {

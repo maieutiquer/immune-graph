@@ -499,6 +499,7 @@ await test("busy password routes reject before consuming database quotas", async
   const handler = t.mock.method(services.auth, "handler", async () =>
     Response.json({}),
   );
+  t.mock.method(services, "hasCredential", async () => true);
   const paths = ["sign-up/email", "sign-in/email", "email-otp/reset-password"];
   const requests = paths.map(post);
   await occupied;

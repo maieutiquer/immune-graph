@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { verifyPassword } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { and, defineRelations, eq } from "drizzle-orm";
+import { and, defineRelations, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
@@ -122,7 +122,7 @@ function mailPlugin(
       const result = await fetch("https://api.resend.com/emails", {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(3000),
         headers: {
           Authorization: "Bearer " + mail.resendKey,
           "Content-Type": "application/json",
@@ -228,6 +228,7 @@ export function createServices(testMail?: Mail) {
           .where(
             and(
               eq(schema.account.userId, user.id),
+              eq(schema.account.accountId, user.id),
               eq(schema.account.providerId, "credential"),
             ),
           );
@@ -269,6 +270,25 @@ export function createServices(testMail?: Mail) {
     auth,
     verifyEmail: (request: Request, password: string) =>
       confirmation.run(password, () => auth.handler(request)),
+    // Match the identity accepted by password sign-in without loading
+    // password hashes or any of the user's provider tokens.
+    hasCredential: async (email: string) => {
+      const { user, account } = schema;
+      const [credential] = await db
+        .select({ id: account.id })
+        .from(user)
+        .innerJoin(account, eq(account.userId, user.id))
+        .where(
+          and(
+            eq(user.email, email.toLowerCase()),
+            eq(account.providerId, "credential"),
+            eq(account.accountId, user.id),
+            isNotNull(account.password),
+          ),
+        )
+        .limit(1);
+      return Boolean(credential);
+    },
     // The cookie remains the only credential. Bind dialog actions to the
     // session that opened it, even if another tab has since changed the cookie.
     accountSession: async (request: Request, checkTag = true) => {
