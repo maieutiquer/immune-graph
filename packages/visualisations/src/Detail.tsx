@@ -175,7 +175,8 @@ function Label({
   const selected = focus === id && (id !== "location" || text === "T–B border");
   return (
     <g
-      className="ir-callout" data-cue={phase}
+      className="ir-callout"
+      data-cue={phase}
       data-focus={selected ? id : undefined}
       aria-current={selected || undefined}
       {...control(id, text, inspect)}

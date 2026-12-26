@@ -103,7 +103,6 @@
   bottom: calc(var(--inset) + var(--end));
 }
 .atlas-preview {
-
   white-space: nowrap;
   min-height: 46px;
   padding: 3px 15px 3px 8px;
@@ -405,7 +404,7 @@
     bottom: calc(10px + var(--end));
   }
   .study-grid button {
-    flex-basis: 138px;
+    flex-basis: 194px;
   }
   .atlas-preview {
     font-size: 12px;
@@ -509,6 +508,7 @@
 .scene-choice summary:hover {
   color: var(--mint);
 }
+.canvas[data-paused="true"] .wn-stage,
 .canvas[data-paused="true"] .diagram[data-closeup="true"] > svg {
   animation: none;
 }
@@ -542,5 +542,37 @@
   .canvas:has(> .ir-playback) .diagram-sources {
     top: auto;
     left: auto;
+  }
+}
+.map-key {
+  position: absolute;
+  inset: auto 0 var(--inset);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 42px;
+  color: #b6cadd;
+  font-size: 12px;
+  pointer-events: none;
+}
+.map-key span::before {
+  content: "";
+  display: inline-block;
+  background: #80bcff;
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.map-key span:first-child::before {
+  background: #ffbd72;
+}
+.map-key span:nth-child(2)::before {
+  background: #c89cff;
+}
+@container (min-width: 800px) {
+  .map-key {
+    display: flex;
   }
 }

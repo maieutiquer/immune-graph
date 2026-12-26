@@ -167,6 +167,9 @@ export function DiagramDialog({
         {items.map(({ item, id }) => {
           const open = (topic: string) =>
             pick(sheet, topic, places ? item.id : undefined);
+          const count =
+            item.topics.length +
+            (item.topics.length === 1 ? " topic" : " topics");
           return (
             <div className="scene-choice" key={item.id}>
               <button onClick={() => open(id)}>
@@ -181,9 +184,8 @@ export function DiagramDialog({
                 <ChevronRight />
               </button>
               <details>
-                <summary aria-label={`Topics in ${item.title}`}>
-                  {item.topics.length}{" "}
-                  {item.topics.length === 1 ? "topic" : "topics"}
+                <summary aria-label={`${count} in ${item.title}`}>
+                  {count}
                 </summary>
                 {item.topics.map((topic) => (
                   <button key={topic} onClick={() => open(topic)}>

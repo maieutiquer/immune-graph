@@ -4,20 +4,28 @@ import { type Claim, type Entry, normalizeLabel } from "./model.ts";
 export function validateContent(
   catalog: Record<string, Entry>,
   evidence: Record<string, Claim>,
+  drawings: { claims: string[] }[] = [],
 ): string[] {
   const issues: string[] = [];
   const labels = new Map<string, string>();
   const cited = new Set<string>();
 
-  for (const [id, entry] of Object.entries(catalog)) {
-    if (!entry.kind.trim() || !entry.description.trim())
-      issues.push(`${id}: incomplete entry`);
-    if (!entry.claims.length) issues.push(`${id}: missing evidence`);
-    for (const ref of entry.claims) {
+  function checkCitations(id: string, claims: string[]) {
+    if (!claims.length) issues.push(`${id}: missing evidence`);
+    for (const ref of claims) {
       if (!Object.hasOwn(evidence, ref))
         issues.push(`${id}: unknown claim ${ref}`);
       cited.add(ref);
     }
+  }
+
+  for (const [i, drawing] of drawings.entries())
+    checkCitations("diagram-" + i, drawing.claims);
+
+  for (const [id, entry] of Object.entries(catalog)) {
+    if (!entry.kind.trim() || !entry.description.trim())
+      issues.push(`${id}: incomplete entry`);
+    checkCitations(id, entry.claims);
     for (const label of [entry.title, ...entry.aliases]) {
       const key = normalizeLabel(label);
       const owner = labels.get(key);

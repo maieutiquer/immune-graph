@@ -78,17 +78,17 @@ await test("each connection and scene cites registered evidence and every claim 
       0,
     ),
   );
-  const drawings = Object.fromEntries(
-    [...edges, ...sites, ...mechanisms].map((item, i) => [
-      "diagram-" + i,
-      {
-        title: "Diagram " + i,
-        kind: "Diagram",
-        description: "Illustration",
-        aliases: [],
-        claims: item.claims,
-      },
-    ]),
+  assert.deepEqual(
+    validateContent(entries, all, [...edges, ...sites, ...mechanisms]),
+    [],
   );
-  assert.deepEqual(validateContent({ ...entries, ...drawings }, all), []);
+});
+
+await test("landmarks separate source, transport and target cells", () => {
+  const marker = (id: string) =>
+    siteFor(id).points.find((point) => point[3].includes(id))!;
+  assert.equal(marker("plasma")[0], "Plasma cell");
+  assert.ok(marker("plasma")[2] > marker("pigr")[2]);
+  assert.equal(marker("apoptosis")[0], "Tumour cells");
+  assert.notEqual(marker("apoptosis"), marker("cd8"));
 });

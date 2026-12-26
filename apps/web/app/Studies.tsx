@@ -118,10 +118,11 @@ export function StudyMap({
   }, [active]);
   return (
     <section className="study-rail" aria-label="Journey overview">
-      <div className="between study-heading"><button className="route-intro" title={study.question} onClick={browse}>
-        <RouteIcon /> <span>{study.question}</span>
-        <ChevronRight />
-      </button>
+      <div className="between study-heading">
+        <button className="route-intro" title={study.question} onClick={browse}>
+          <RouteIcon /> <span>{study.question}</span>
+          <ChevronRight />
+        </button>
         {active && <Review key={study.id} study={study} catalog={catalog} />}
       </div>
       <div className="study-grid" ref={strip}>

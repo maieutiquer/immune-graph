@@ -29,7 +29,9 @@ export function isLinked(id: string) {
 
 export function visualFor(state: AtlasState, focus: string) {
   const { view, map, scene, site } = state;
-  if (map === "all" && view === "network") return { kind: "all" } as const;
+  // Never spotlight a possible answer on an unanswered study quiz.
+  if ((map === "all" && view === "network") || (state.journey && !focus))
+    return { kind: "all" } as const;
   const original = !focus || (map !== "focus" && !site && isLinked(focus));
   if (view === "network") {
     return !focus || (original && linked.includes(focus))
@@ -43,7 +45,16 @@ export function visualFor(state: AtlasState, focus: string) {
       siteFor(focus);
     return { kind: "site", place, focus } as const;
   }
-  if (original) return { kind: "detail", scene, view } as const;
+  // Legacy links can pair a topic with an unrelated numbered scene.
+  // Keep the URL intact and use its dedicated illustration in that case.
+  const actors =
+    scene === 2
+      ? ["bcell", "antigen", "bcr", "capture"]
+      : scene === 3
+        ? ["bcell", "mhc", "peptide", "processing"]
+        : ["bcell", "tcell", "mhc", "peptide", "tcr", "recognition"];
+  if (original && (!focus || actors.includes(focus)))
+    return { kind: "detail", scene, view } as const;
   return { kind: "mechanism", mechanism: mechanismFor(focus), focus } as const;
 }
 

@@ -152,7 +152,9 @@ export function PlaybackSettings({ children }: { children: ReactNode }) {
   );
 }
 
-export function usePlaybackSettings() { return useContext(Settings)!; }
+export function usePlaybackSettings() {
+  return useContext(Settings)!;
+}
 
 export function Playback({
   frames = network,

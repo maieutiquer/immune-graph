@@ -336,10 +336,9 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     });
   };
   const focus = topic || studyTopic;
-  // A quiz keeps its journey context without selecting its correct answer.
-  const sceneTopic = focus || study?.topics[0] || "";
+  const sceneTopic = focus || "";
   const visual = visualFor(state, sceneTopic);
-  const all = visual.kind === "all";
+  const all = state.map === "all";
   const openMap = () => {
     setExpanded(false);
     change({ view: "network", map: "all", site: undefined, topic: "" });
@@ -349,7 +348,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     const keepSite =
       fromCanvas && visual.kind === "site" && visual.place.topics.includes(id);
     const follow =
-      all ||
+      visual.kind === "all" ||
       state.map === "focus" ||
       visual.kind === "network" ||
       visual.kind === "site" ||
@@ -550,10 +549,14 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
           toggle={() => setExpanded(!expanded)}
           sources={() => setSheet("sources")}
           browse={() =>
-            view === "network" ? (all ? go(step) : openMap()) : setSheet(view)
+            visual.kind === "all" || view === "network"
+              ? all
+                ? go(step)
+                : openMap()
+              : setSheet(view)
           }
           switchView={(mode) => {
-            if (all && mode !== "network") setSheet(mode);
+            if (visual.kind === "all" && mode !== "network") setSheet(mode);
             else change({ view: mode });
           }}
         >
@@ -675,7 +678,11 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                   </p>
                   {overview && focus && (
                     <div className="study">
-                      <Example id={focus} catalog={catalog} inspecting={!!topic} />
+                      <Example
+                        id={focus}
+                        catalog={catalog}
+                        inspecting={!!topic}
+                      />
                     </div>
                   )}
                   {selected && overview && overview !== study && (
