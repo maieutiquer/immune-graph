@@ -337,7 +337,7 @@ body:has(dialog[open]) .canvas .diagram *,
     padding: 3px;
   }
 }
-@media (max-width: 440px) {
+@media (max-width: 480px) {
   .canvas .zoom button {
     min-width: 26px;
     width: 28px;
@@ -349,8 +349,12 @@ body:has(dialog[open]) .canvas .diagram *,
     width: 30px;
     margin-left: 1px;
   }
+  .canvas .place {
+    max-width: 78%;
+  }
   .canvas .diagram-sources {
-    width: 29px;
+    z-index: 11;
+    width: 36px;
     top: 49px;
     left: 6px;
     right: auto;
@@ -388,9 +392,6 @@ body:has(dialog[open]) .canvas .diagram *,
   .canvas .playback,
   .canvas:has(.expand .book-icon) .playback {
     right: 46px;
-  }
-  .canvas .place {
-    max-width: 78%;
   }
   .atlas-preview .specimens svg:nth-child(3) {
     display: none;

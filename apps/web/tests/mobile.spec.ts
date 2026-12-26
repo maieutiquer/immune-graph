@@ -107,3 +107,20 @@ test("long cell names, icons and study commentary fit without motion", async ({
     ),
   ).toBe(true);
 });
+
+test("diagram sources are reachable on a phone and the expanded lesson fits in landscape", async ({
+  page,
+}) => {
+  await withAccountRefresh(page, () => page.goto("/?topic=allograft"));
+  await page.getByRole("button", { name: "Diagram sources" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Diagram sources" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await withAccountRefresh(page, () => page.goto("/"));
+  await page.getByRole("button", { name: "Expand canvas" }).click();
+  const drawing = page.locator(".diagram");
+  await expect(drawing).toBeInViewport({ ratio: 1 });
+  expect((await drawing.boundingBox())!.height).toBeGreaterThan(170);
+  await expect(page.locator(".playback-panel")).toBeInViewport({ ratio: 1 });
+});

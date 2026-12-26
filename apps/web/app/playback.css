@@ -375,3 +375,31 @@ body:has(dialog[open]) .ir-playback:not(dialog *) {
     min-width: 24px;
   }
 }
+
+/* Leave room for the lesson itself when the phone turns sideways. */
+@media (max-width: 900px) {
+  .expanded .canvas:has(.playback-panel) {
+    min-height: 484px;
+  }
+}
+@media (min-width: 560px) and (max-width: 900px) and (max-height: 540px) {
+  .expanded .canvas:has(.playback-panel) {
+    min-height: 308px;
+    --caption-width: clamp(256px, 40vw, 340px);
+  }
+  .expanded .canvas:has(.playback-panel) .top-controls {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .expanded .canvas .place {
+    max-width: 34%;
+  }
+  .expanded .canvas .ir-playback[data-phase] .viewport {
+    inset: 62px calc(var(--caption-width) + 24px) 55px 0;
+  }
+  .expanded .canvas > .ir-playback > .playback-panel {
+    inset: 62px var(--inset) 55px auto;
+    align-content: center;
+    width: var(--caption-width);
+  }
+}
