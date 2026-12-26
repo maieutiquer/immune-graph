@@ -62,6 +62,7 @@ import { panelLines, searchAside } from "../margins";
 import { hostedOrigin } from "../origin.server";
 import { readQuizAnswer } from "../quiz.server";
 import { Example, Review, StudyList, StudyMap } from "../Studies";
+import { useUsage } from "../Usage";
 import type { Route } from "./+types/home";
 
 export function loader() {
@@ -172,21 +173,40 @@ const related: Record<string, string[]> = {
 };
 function Quiz({
   catalog,
+  visit,
   restart,
   study,
 }: {
   catalog: Record<string, Entry>;
+  visit: ReturnType<typeof useUsage>["visit"];
   restart: () => void;
   study: Study | undefined;
 }) {
   const fetcher = useFetcher<typeof clientAction>();
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const pendingVisit = useRef<typeof visit>(null);
+  useEffect(() => {
+    if (fetcher.state !== "idle") return;
+    if (
+      visit &&
+      pendingVisit.current === visit &&
+      fetcher.data?.correct != null
+    )
+      visit("quiz_submitted");
+    pendingVisit.current = null;
+  }, [fetcher.data, fetcher.state, visit]);
   const result =
     submitted === answer && fetcher.state === "idle" && fetcher.data;
   return (
     <>
-      <fetcher.Form method="post" onSubmit={() => setSubmitted(answer)}>
+      <fetcher.Form
+        method="post"
+        onSubmit={() => {
+          pendingVisit.current = visit;
+          setSubmitted(answer);
+        }}
+      >
         <fieldset disabled={fetcher.state !== "idle"}>
           <legend>
             {study?.quiz.prompt ?? "What does each cell recognise?"}
@@ -276,8 +296,20 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const [expanded, setExpanded] = useState(false);
   const [highlight, hover] = useState("");
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const all = state.map === "all";
   const canvasExpanded = expanded;
   const body = useRef<HTMLDivElement>(null);
+  const { visit, setting } = useUsage(
+    loaderData.features.analytics,
+    panel === "account",
+    last &&
+      !topic &&
+      !all &&
+      !sheet &&
+      !canvasExpanded &&
+      !panel &&
+      !state.evidence,
+  );
   const show = (next: Panel) => {
     setFilter("");
     setPanel(next);
@@ -326,6 +358,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   });
   const commentary = voice?.enabled ?? false;
   const go = (n: number, route: Study | null | undefined = study) => {
+    visit?.("journey_started");
     setExpanded(false);
     change({
       journey: route?.id,
@@ -344,7 +377,6 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
   const focus = topic || studyTopic;
   const sceneTopic = focus || "";
   const visual = visualFor(state, sceneTopic);
-  const all = state.map === "all";
   const openMap = () => {
     setExpanded(false);
     change({ view: "network", map: "all", site: undefined, topic: "" });
@@ -476,7 +508,10 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
     <Button
       variant="ghost"
       className="evidence mt-4 min-h-9 text-sm font-[550] text-secondary-foreground hover:text-white"
-      onClick={() => change({ evidence: true })}
+      onClick={() => {
+        visit?.("evidence_opened");
+        change({ evidence: true });
+      }}
     >
       <BookOpen />
       View evidence
@@ -682,6 +717,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                     key={study?.id}
                     study={study}
                     catalog={catalog}
+                    visit={visit}
                     restart={() => go(1)}
                   />
                   {viewEvidence}
@@ -954,6 +990,7 @@ export default function Atlas({ loaderData }: Route.ComponentProps) {
                 Replay and the speed control. Reduced motion starts each
                 sequence paused. Topic tours follow reading order.
               </p>
+              {setting}
               <Button className="mt-2.5" onClick={() => show("library")}>
                 Open library
                 <ArrowRight />
